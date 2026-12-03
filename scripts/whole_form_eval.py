@@ -15,9 +15,43 @@ where the form asks.
     ./.venv/bin/python scripts/whole_form_eval.py            # all thirty
     ./.venv/bin/python scripts/whole_form_eval.py --only 4 7 # a few
     ./.venv/bin/python scripts/whole_form_eval.py --verbose  # every row
+    ./.venv/bin/python scripts/whole_form_eval.py --note "tightened dates"
+    ./.venv/bin/python scripts/whole_form_eval.py --history  # every past run
+    ./.venv/bin/python scripts/whole_form_eval.py --compare A B  # two runs
 
-Needs a backend on :8000 with ANTHROPIC_API_KEY set, and
-FORMFILL_SHOW_INTERNAL=1 for the wizard cases.
+Needs a backend on :8000 with ANTHROPIC_API_KEY set, and node (see the PATH
+line in CLAUDE.md).
+
+---------------------------------------------------------------------------
+Which path this measures
+---------------------------------------------------------------------------
+
+The EXTENSION's, end to end, which is the one a doctor uses:
+
+  1. scripts/eval_redact.mjs runs the shipped extension/privacy/parse.js and
+     redact.js — the browser's own code — over the note. The case's patient
+     stands in for the doctor's corrections on the check step.
+  2. Each schema field is sent as the control `locate.enrich` would produce on
+     a page the bank fully describes: the schema's label, its description as
+     the instruction, its options. The live-page scoring itself is not
+     exercised here — `locate.test.js` covers that.
+  3. POST /map-redacted with the tokenised note and those fields.
+  4. The answers are localised as panel.js does: tokens remerged from the
+     browser's map, a token the model invented blanks the row, demographic
+     rows filled from the record.
+
+Until 2026-12-03 this posted to /parse and /map, the website's path, whose
+redaction is the server's and whose demographic rows are filled server-side.
+
+---------------------------------------------------------------------------
+Where results go
+---------------------------------------------------------------------------
+
+Every run is saved to evals/whole_form/runs/<UTC time>__<commit>.json —
+every answer, every fault and miss, plus the commit, whether the tree was
+dirty, and a fingerprint of the code under test — and is compared with the
+previous run straight away: what got fixed, what broke. HISTORY.md beside it
+is regenerated each time as one row per run. Commit both; they are the record.
 
 ---------------------------------------------------------------------------
 How a case is scored
@@ -45,13 +79,38 @@ Every identifier below is invented. Repo fixtures are synthetic only.
 from __future__ import annotations
 
 import argparse
+import glob
+import hashlib
 import json
+import os
+import re
+import shutil
+import subprocess
 import sys
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from pathlib import Path
 
 BASE = "http://localhost:8000"
+ROOT = Path(__file__).resolve().parent.parent
+SCHEMAS = ROOT / "backend" / "schemas"
+RESULTS = ROOT / "evals" / "whole_form"
+RUNS = RESULTS / "runs"
+
+# What "the algorithm" is, for the fingerprint: change any of these and two
+# runs are no longer measuring the same thing, committed or not.
+UNDER_TEST = [
+    "backend/mapping.py",
+    "backend/main.py",
+    "backend/demographics.py",
+    "backend/redaction.py",
+    "backend/schemas/*.json",
+    "extension/privacy/*.js",
+    "extension/privacy/patterns.json",
+    "extension/fill/locate.js",
+]
 
 # A patient record needs these four whatever the note says, so each case
 # supplies them and the parse fills in the rest. That is also the real flow:
@@ -491,34 +550,152 @@ def post(path: str, body: dict, timeout: int = 240) -> dict:
         return json.loads(response.read())
 
 
-def run_case(spec: dict) -> dict:
-    """Parse, map, score. The parse is real rather than skipped: a demographic
-    the parse missed is a demographic the mapping call is missing too."""
-    result = {"id": spec["id"], "probe": spec["probe"], "faults": [],
-              "misses": [], "notes": []}
-    try:
-        parsed = post("/parse", {"text": spec["note"],
-                                 "full_name": spec["patient"]["full_name"]})
-    except (urllib.error.URLError, OSError) as exc:
-        result["faults"].append(f"parse failed: {type(exc).__name__}")
+def load_schemas() -> dict[str, dict]:
+    """Read off disk rather than GET /forms, which hides the wizard fixture
+    unless FORMFILL_SHOW_INTERNAL is set on the server."""
+    schemas = {}
+    for path in sorted(SCHEMAS.glob("*.json")):
+        schema = json.loads(path.read_text(encoding="utf-8"))
+        schemas[schema["form_id"]] = schema
+    return schemas
+
+
+def find_node() -> str:
+    # nvm loads for interactive shells only, so `node` is often not on PATH.
+    found = shutil.which("node")
+    if found:
+        return found
+    installed = sorted(glob.glob(os.path.expanduser("~/.nvm/versions/node/*/bin/node")))
+    if installed:
+        return installed[-1]
+    sys.exit("node not found: export the nvm PATH line from CLAUDE.md first")
+
+
+def browser_redact(cases: list[dict]) -> dict[int, dict]:
+    """Parse and redact every note with the extension's own code, in one node
+    process. See scripts/eval_redact.mjs."""
+    payload = [{"id": c["id"], "note": c["note"], "patient": c["patient"]} for c in cases]
+    done = subprocess.run(
+        [find_node(), str(ROOT / "scripts" / "eval_redact.mjs")],
+        input=json.dumps(payload), capture_output=True, text=True, check=True,
+    )
+    return {entry["id"]: entry for entry in json.loads(done.stdout)}
+
+
+def display_label(field: dict) -> str:
+    """mapping.FormField.display_label, which is what GET /forms hands the
+    panel and so what enrich sends."""
+    if field.get("label"):
+        return field["label"]
+    words = field["id"].replace("_", " ")
+    return words[:1].upper() + words[1:]
+
+
+def live_fields(schema: dict) -> list[dict]:
+    """Every schema field as `locate.enrich` hands on a control it matched: the
+    schema's label, the schema's description as the instruction, its options.
+    Exactly what leaves the browser on a page the bank fully describes."""
+    return [
+        {
+            "label": display_label(field),
+            "type": field.get("type", "text"),
+            "description": field.get("description") or display_label(field),
+            "options": field.get("options") or [],
+        }
+        for field in schema["fields"]
+    ]
+
+
+TOKEN = re.compile(r"\[[A-Z][A-Z0-9_]*\]")
+DMY = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{2,4})")
+
+
+def remerge(text, token_map: dict):
+    if not isinstance(text, str):
+        return text
+    return TOKEN.sub(lambda m: token_map.get(m.group(0), m.group(0)), text)
+
+
+def localise(rows: list[dict], record: dict, token_map: dict) -> list[dict]:
+    """panel.js `localise`, so the score is of what the doctor would review."""
+    out = []
+    for row in rows:
+        row = dict(row)
+        if row.get("fill_from"):
+            raw = record.get(row["fill_from"]) or ""
+            if row["fill_from"] == "dob":
+                iso = re.fullmatch(r"(\d{4})-(\d{2})-(\d{2})", raw)
+                raw = f"{iso[3]}/{iso[2]}/{iso[1]}" if iso else raw
+            dmy = DMY.fullmatch(raw.strip())
+            row["value"] = raw or None
+            # dateRecheck: held only where day and month could be swapped.
+            row["needs_review"] = bool(
+                row.get("field_type") == "date" and dmy and int(dmy[1]) <= 12
+            )
+        else:
+            value = remerge(row.get("value"), token_map)
+            if isinstance(value, str) and TOKEN.search(value):
+                # A token the model invented: blanked and held, never written.
+                row.update(value=None, status="missing", needs_review=True)
+            else:
+                row["value"] = value
+        out.append(row)
+    return out
+
+
+def state_of(result: dict) -> str:
+    if result["errors"]:
+        return "error"
+    if result["faults"]:
+        return "fault"
+    return "miss" if result["misses"] else "clean"
+
+
+def run_case(spec: dict, browser: dict, schemas: dict) -> dict:
+    """Redacted in the browser's code, mapped by /map-redacted, localised as
+    the panel does, then scored.
+
+    `errors` is new and separate from `faults`: a timeout or a 502 means the
+    run produced no answer, which is not the model answering wrongly, and
+    counting it as a fault made a flaky network look like a regression."""
+    result = {"id": spec["id"], "probe": spec["probe"], "form": spec["form"],
+              "faults": [], "misses": [], "errors": []}
+
+    redacted = browser.get(spec["id"]) or {"error": "no output"}
+    if "error" in redacted:
+        # Fail closed, as the panel does: nothing is sent.
+        result["errors"].append(f"browser redaction refused: {redacted['error']}")
         return result
 
-    patient = {k: v for k, v in parsed.items()
-               if k not in ("sources", "choices") and v}
-    patient.update(spec["patient"])          # the doctor's corrections win
-    patient["clinical_text"] = spec["note"]
+    schema = schemas.get(spec["form"])
+    if schema is None:
+        result["faults"].append(f"{spec['form']}: no such schema")
+        return result
 
     try:
-        mapped = post("/map", {"form_id": spec["form"], "patient": patient})
+        mapped = post("/map-redacted", {"fields": live_fields(schema),
+                                        "redacted_text": redacted["redacted_text"]})
     except urllib.error.HTTPError as exc:
-        result["faults"].append(f"map HTTP {exc.code}: {exc.read()[:120]!r}")
+        result["errors"].append(f"map HTTP {exc.code}: {exc.read()[:120]!r}")
         return result
     except (urllib.error.URLError, OSError) as exc:
-        result["faults"].append(f"map failed: {type(exc).__name__}")
+        result["errors"].append(f"map failed: {type(exc).__name__}")
         return result
 
-    rows = {r["field_id"]: r for r in mapped["fields"]}
-    result["rows"] = rows
+    if len(mapped["fields"]) != len(schema["fields"]):
+        result["errors"].append(
+            f"{len(mapped['fields'])} rows for {len(schema['fields'])} fields")
+        return result
+
+    # Rows come back in field order, under slugs of the labels; key them by
+    # the schema's own ids, which is what the cases are written against.
+    localised = localise(mapped["fields"], redacted["record"], redacted["map"])
+    rows = {field["id"]: row for field, row in zip(schema["fields"], localised)}
+    result["answers"] = {
+        fid: {"value": row["value"], "status": row["status"],
+              "needs_review": row["needs_review"]}
+        for fid, row in rows.items()
+    }
 
     def value_of(field):
         row = rows.get(field)
@@ -550,7 +727,7 @@ def run_case(spec: dict) -> dict:
         if field in rows and not rows[field]["needs_review"]:
             result["faults"].append(f"{field}: not held for review")
 
-    haystack = " ".join(str(r["value"]) for r in mapped["fields"] if r["value"])
+    haystack = " ".join(str(r["value"]) for r in rows.values() if r["value"])
     for banned in spec.get("forbid", []):
         if banned.lower() in haystack.lower():
             result["faults"].append(f"leaked {banned!r} into a value")
@@ -561,11 +738,228 @@ def run_case(spec: dict) -> dict:
             if banned.lower() in got.lower():
                 result["faults"].append(f"{field}: contains {banned!r}")
 
-    filled = sum(1 for r in mapped["fields"]
-                 if r["value"] not in (None, "", False))
-    result["filled"] = filled
-    result["total"] = len(mapped["fields"])
+    result["filled"] = sum(1 for r in rows.values() if r["value"] not in (None, "", False))
+    result["total"] = len(rows)
     return result
+
+
+# ---------------------------------------------------------------------------
+# Recording a run, and comparing it with the ones before
+# ---------------------------------------------------------------------------
+
+
+def git(*args: str) -> str:
+    try:
+        return subprocess.run(["git", *args], cwd=ROOT, capture_output=True,
+                              text=True, check=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return ""
+
+
+def fingerprint() -> str:
+    """A hash of the code under test, so two runs on a dirty tree can still be
+    told apart — and two runs on the same code are known to be the same."""
+    digest = hashlib.sha256()
+    for pattern in UNDER_TEST:
+        for path in sorted(ROOT.glob(pattern)):
+            if path.name.endswith(".test.js"):
+                continue
+            digest.update(str(path.relative_to(ROOT)).encode())
+            digest.update(path.read_bytes())
+    return digest.hexdigest()[:12]
+
+
+def model_in_use() -> str:
+    # What THIS shell would send. The server reads its own environment, so
+    # this is right only if the backend was started from the same one.
+    if os.environ.get("FORMFILL_MAPPING_MODEL"):
+        return os.environ["FORMFILL_MAPPING_MODEL"]
+    source = (ROOT / "backend" / "mapping.py").read_text(encoding="utf-8")
+    found = re.search(r'"FORMFILL_MAPPING_MODEL",\s*"([^"]+)"', source)
+    return found[1] if found else "unknown"
+
+
+def summarise(cases: list[dict]) -> dict:
+    by_form: dict[str, dict] = {}
+    for case in cases:
+        form = by_form.setdefault(case["form"], {"cases": 0, "clean": 0})
+        form["cases"] += 1
+        form["clean"] += case["state"] == "clean"
+    return {
+        "cases": len(cases),
+        "clean": sum(c["state"] == "clean" for c in cases),
+        "faults": sum(len(c["faults"]) for c in cases),
+        "misses": sum(len(c["misses"]) for c in cases),
+        "errors": sum(len(c["errors"]) for c in cases),
+        "by_form": by_form,
+    }
+
+
+def build_run(results: list[dict], args) -> dict:
+    now = datetime.now(timezone.utc)
+    commit = git("rev-parse", "--short", "HEAD") or "nocommit"
+    cases = []
+    for r in sorted(results, key=lambda r: r["id"]):
+        cases.append({
+            "id": r["id"], "form": r["form"], "probe": r["probe"],
+            "state": state_of(r), "faults": r["faults"], "misses": r["misses"],
+            "errors": r["errors"], "filled": r.get("filled", 0),
+            "total": r.get("total", 0), "answers": r.get("answers", {}),
+        })
+    return {
+        "run_id": f"{now:%Y-%m-%dT%H-%M-%SZ}__{commit}",
+        "timestamp": now.isoformat(timespec="seconds"),
+        "commit": commit,
+        "branch": git("rev-parse", "--abbrev-ref", "HEAD"),
+        # Uncommitted changes to the code under test: the commit alone does
+        # not describe what ran when this is non-empty.
+        "dirty_files": [line[3:] for line in
+                        git("status", "--porcelain", "--", *UNDER_TEST).splitlines()],
+        "fingerprint": fingerprint(),
+        "endpoint": "/map-redacted",
+        "model": model_in_use(),
+        "note": args.note,
+        "partial": bool(args.only),
+        "summary": summarise(cases),
+        "cases": cases,
+    }
+
+
+def load_runs() -> list[dict]:
+    # The ids start with an ISO timestamp, so name order is time order.
+    return [json.loads(p.read_text(encoding="utf-8")) for p in sorted(RUNS.glob("*.json"))]
+
+
+def find_run(name: str, runs: list[dict]) -> dict:
+    if name == "latest" and runs:
+        return runs[-1]
+    hits = [r for r in runs if r["run_id"].startswith(name) or name in r["run_id"]]
+    if len(hits) != 1:
+        sys.exit(f"{name!r} matches {len(hits)} runs; use more of the id "
+                 f"(see --history)")
+    return hits[0]
+
+
+def previous_for(run: dict, runs: list[dict]) -> dict | None:
+    """The latest earlier run that covered every case this one did, so a full
+    run is not compared with a two-case `--only`. Falls back to the latest."""
+    ids = {c["id"] for c in run["cases"]}
+    earlier = [r for r in runs if r["run_id"] < run["run_id"]]
+    for old in reversed(earlier):
+        if ids <= {c["id"] for c in old["cases"]}:
+            return old
+    return earlier[-1] if earlier else None
+
+
+def problem_key(text: str) -> str:
+    # "admission_period: '12/03' — must be blank" and the same fault with a
+    # different wrong value are one problem, not a fix and a new break.
+    return text.split(":", 1)[0]
+
+
+def compare(old: dict, new: dict) -> None:
+    before = {c["id"]: c for c in old["cases"]}
+    after = {c["id"]: c for c in new["cases"]}
+    common = sorted(set(before) & set(after))
+
+    print(f"\n{'=' * 72}\nvs {old['run_id']}"
+          + (f"  — {old['note']}" if old.get("note") else ""))
+    if len(common) < len(after):
+        print(f"   (on the {len(common)} cases both runs share)")
+    if old["fingerprint"] == new["fingerprint"]:
+        print("   same code under test: every difference below is the model "
+              "varying between runs")
+
+    def tally(table):
+        cases = [table[i] for i in common]
+        return [sum(c["state"] == "clean" for c in cases),
+                sum(len(c["faults"]) for c in cases),
+                sum(len(c["misses"]) for c in cases),
+                sum(len(c["errors"]) for c in cases)]
+
+    for (label, higher_is_better), was, now in zip(
+        [("clean cases", True), ("faults", False), ("misses", False), ("errors", False)],
+        tally(before), tally(after),
+    ):
+        verdict = "" if was == now else (
+            "better" if (now > was) == higher_is_better else "WORSE")
+        print(f"   {label:12} {was:>3} -> {now:<3} {verdict}")
+
+    fixed = [i for i in common
+             if before[i]["state"] != "clean" and after[i]["state"] == "clean"]
+    broke = [i for i in common
+             if before[i]["state"] == "clean" and after[i]["state"] != "clean"]
+    print(f"   now clean   : {', '.join(map(str, fixed)) or '-'}")
+    print(f"   newly broken: {', '.join(map(str, broke)) or '-'}")
+
+    for i in common:
+        was = {problem_key(t): t for t in before[i]["faults"] + before[i]["misses"]
+               + before[i]["errors"]}
+        now = {problem_key(t): t for t in after[i]["faults"] + after[i]["misses"]
+               + after[i]["errors"]}
+        gone = [was[k] for k in was if k not in now]
+        new_ = [now[k] for k in now if k not in was]
+        if gone or new_:
+            print(f"   case {i:>2}")
+            for text in new_:
+                print(f"          + {text}")
+            for text in gone:
+                print(f"          - {text}")
+
+
+MARK = {"clean": "✓", "miss": "m", "fault": "F", "error": "E"}
+
+
+def write_history(runs: list[dict]) -> Path:
+    """HISTORY.md: one row per run, then each case across the recent runs, so
+    a case that flips between runs is visible at a glance."""
+    lines = [
+        "# Whole-form eval history",
+        "",
+        "Regenerated by `scripts/whole_form_eval.py` after every run — do not "
+        "edit by hand. Newest first. Every answer of every run is in `runs/`.",
+        "",
+        "`Code` is a hash of the code under test: two runs with the same hash "
+        "differ only by the model's own variance. `*` after a commit means the "
+        "tree had uncommitted changes to that code.",
+        "",
+        "| Run (UTC) | Commit | Code | Model | Clean | Faults | Misses | Errors | Note |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    for run in reversed(runs):
+        s = run["summary"]
+        partial = " (partial)" if run.get("partial") else ""
+        commit = run["commit"] + ("*" if run.get("dirty_files") else "")
+        lines.append(
+            f"| {run['timestamp'].replace('T', ' ')[:16]} | `{commit}` | "
+            f"`{run['fingerprint']}` | {run['model']} | "
+            f"{s['clean']}/{s['cases']}{partial} | {s['faults']} | {s['misses']} | "
+            f"{s['errors']} | {run.get('note', '')} |")
+
+    recent = runs[-10:]
+    ids = sorted({c["id"] for run in recent for c in run["cases"]})
+    probes = {c["id"]: c["probe"] for run in recent for c in run["cases"]}
+    lines += [
+        "",
+        "## Each case, last runs",
+        "",
+        "✓ clean · m miss · F fault · E error · blank not run. Oldest on the left.",
+        "",
+        "| Case | " + " | ".join(r["timestamp"][5:16].replace("T", " ") for r in recent)
+        + " | Probes |",
+        "|---|" + "---|" * len(recent) + "---|",
+    ]
+    for i in ids:
+        cells = []
+        for run in recent:
+            hit = next((c for c in run["cases"] if c["id"] == i), None)
+            cells.append(MARK[hit["state"]] if hit else "")
+        lines.append(f"| {i} | " + " | ".join(cells) + f" | {probes[i][:60]} |")
+
+    path = RESULTS / "HISTORY.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
 
 
 def main() -> int:
@@ -573,33 +967,67 @@ def main() -> int:
     parser.add_argument("--only", nargs="*", type=int)
     parser.add_argument("--verbose", action="store_true")
     parser.add_argument("--workers", type=int, default=5)
+    parser.add_argument("--note", default="",
+                        help="what changed since the last run, for HISTORY.md")
+    parser.add_argument("--no-save", action="store_true",
+                        help="score and compare, but do not record the run")
+    parser.add_argument("--history", action="store_true",
+                        help="regenerate and print HISTORY.md, run nothing")
+    parser.add_argument("--compare", nargs=2, metavar=("OLD", "NEW"),
+                        help="compare two saved runs by id prefix, or 'latest'")
     args = parser.parse_args()
 
-    todo = [c for c in CASES if not args.only or c["id"] in args.only]
-    with ThreadPoolExecutor(max_workers=args.workers) as pool:
-        results = list(pool.map(run_case, todo))
+    if args.history:
+        print(write_history(load_runs()).read_text(encoding="utf-8"))
+        return 0
+    if args.compare:
+        runs = load_runs()
+        compare(find_run(args.compare[0], runs), find_run(args.compare[1], runs))
+        return 0
 
-    clean = 0
+    todo = [c for c in CASES if not args.only or c["id"] in args.only]
+    schemas = load_schemas()
+    browser = browser_redact(todo)
+    with ThreadPoolExecutor(max_workers=args.workers) as pool:
+        results = list(pool.map(lambda c: run_case(c, browser, schemas), todo))
+
     for r in sorted(results, key=lambda r: r["id"]):
-        state = "FAULT" if r["faults"] else ("miss " if r["misses"] else "ok   ")
-        if not r["faults"] and not r["misses"]:
-            clean += 1
+        state = {"clean": "ok   ", "miss": "miss ", "fault": "FAULT",
+                 "error": "ERROR"}[state_of(r)]
         counts = f"{r.get('filled', 0)}/{r.get('total', 0)}"
         print(f"{state} {r['id']:>2}  {counts:>7}  {r['probe'][:64]}")
+        for error in r["errors"]:
+            print(f"          ERROR  {error}")
         for fault in r["faults"]:
             print(f"          FAULT  {fault}")
         for miss in r["misses"]:
             print(f"          miss   {miss}")
-        if args.verbose and r.get("rows"):
-            for fid, row in r["rows"].items():
+        if args.verbose and r.get("answers"):
+            for fid, row in r["answers"].items():
                 if row["value"] not in (None, "", False):
                     print(f"                 {row['status'][:4]} {fid:26} "
                           f"{str(row['value'])[:56]!r}")
 
-    faults = sum(len(r["faults"]) for r in results)
-    print(f"\n{clean}/{len(results)} clean, {faults} faults, "
-          f"{sum(len(r['misses']) for r in results)} misses")
-    return 1 if faults else 0
+    run = build_run(results, args)
+    s = run["summary"]
+    print(f"\n{s['clean']}/{s['cases']} clean, {s['faults']} faults, "
+          f"{s['misses']} misses, {s['errors']} errors")
+
+    runs = load_runs()
+    previous = previous_for(run, runs)
+    if not args.no_save:
+        RUNS.mkdir(parents=True, exist_ok=True)
+        path = RUNS / f"{run['run_id']}.json"
+        path.write_text(json.dumps(run, indent=1, ensure_ascii=False) + "\n",
+                        encoding="utf-8")
+        write_history(runs + [run])
+        print(f"saved {path.relative_to(ROOT)}  (history: "
+              f"{(RESULTS / 'HISTORY.md').relative_to(ROOT)})")
+    if previous:
+        compare(previous, run)
+    else:
+        print("first recorded run: nothing to compare with yet")
+    return 1 if (s["faults"] or s["errors"]) else 0
 
 
 if __name__ == "__main__":
