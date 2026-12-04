@@ -31,15 +31,10 @@ export default function Hero() {
             each one with the line from your note that supports it, and writes
             in only what you confirm. It never submits.
           </p>
-          <div className="cta-row">
-            <a className="act act-white" href={GET_ROUTE}>
-              Get BreezeFill
-              <Arrow />
-            </a>
-            <a className="act act-quiet" href="#/demo">
-              Watch it fill a form
-            </a>
-          </div>
+          <a className="act act-white" href={GET_ROUTE}>
+            Get BreezeFill
+            <Arrow />
+          </a>
         </div>
       </div>
       <HeroShot />
@@ -104,7 +99,6 @@ interface Field {
   value: string;
   status: Status;
   sources: string[];
-  note: string;
   choices?: string[];
 }
 
@@ -115,7 +109,6 @@ const FIELDS: Field[] = [
     value: "",
     status: "choose",
     sources: ["hp", "tel"],
-    note: "Two in the note — pick the patient's",
     choices: ["9123 4567", "6123 4567"],
   },
   {
@@ -124,7 +117,6 @@ const FIELDS: Field[] = [
     value: "Acute tonsillitis",
     status: "quoted",
     sources: ["imp"],
-    note: "Quoted from your note",
   },
   {
     id: "icd",
@@ -132,7 +124,6 @@ const FIELDS: Field[] = [
     value: "J03.9",
     status: "inferred",
     sources: ["imp"],
-    note: "Inferred — needs your click",
   },
   {
     id: "adm",
@@ -140,7 +131,6 @@ const FIELDS: Field[] = [
     value: "02/08/2026",
     status: "quoted",
     sources: ["adm"],
-    note: "Quoted from your note",
   },
   {
     id: "dis",
@@ -148,7 +138,6 @@ const FIELDS: Field[] = [
     value: "",
     status: "missing",
     sources: [],
-    note: "Not in your note — left blank",
   },
 ];
 
@@ -356,7 +345,6 @@ function SampleClaim() {
                 }
                 onChoose={(v) => setChosen((c) => (c === v ? null : v))}
               />
-              <span className="sc-status">{field.note}</span>
             </li>
           ))}
         </ol>
