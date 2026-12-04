@@ -8,78 +8,221 @@
 <link rel="icon" type="image/png" sizes="32x32" href="/website-favicon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/website-apple-touch-180.png">
 <style>
+  /* The website's world (frontend/src/home.css, DESIGN.md): a sky tile for the
+     header, the navy band to close, Bricolage Grotesque over Figtree. Static on
+     purpose, so the policy reads even if the app bundle does not — which is why
+     the tokens are restated here rather than imported. The WORDS below are not
+     styling: they must agree with the store listing's disclosures line for
+     line, so restyle freely and edit text only deliberately. */
+  @font-face { font-family: "Bricolage Grotesque"; font-weight: 200 800; font-display: swap; src: url("/fonts/bricolage-grotesque-latin.woff2") format("woff2"); }
+  @font-face { font-family: "Figtree"; font-weight: 300 900; font-display: swap; src: url("/fonts/figtree-latin.woff2") format("woff2"); }
+  @font-face { font-family: "JetBrains Mono"; font-weight: 100 800; font-display: swap; src: url("/fonts/jetbrains-mono-latin.woff2") format("woff2"); }
+
   :root {
-    --bg: #ffffff;
-    --fg: #1a1d21;
-    --muted: #5b6570;
-    --rule: #e3e7eb;
-    --accent: #0f6f5c;
-    --panel: #f6f8f9;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #14171a;
-      --fg: #e8ecef;
-      --muted: #9aa5b1;
-      --rule: #2a3036;
-      --accent: #4fbfa5;
-      --panel: #1c2126;
-    }
+    --sky-hi: #74c6f1;
+    --sky: #3aa0dc;
+    --sky-lo: #2b92da;
+    --sky-tint: #e3f2fc;
+    --sky-wash: #f2f9fe;
+    --navy: #0a2238;
+    --ink: #0a2238;
+    --ink-2: #3a5570;
+    /* Full navy on the tile: #0b2a47 measured 4.3:1 at the gradient's darkest
+       stop, under AA for the date line. */
+    --ink-on-sky: #0a2238;
+    --on-navy: #eaf4fc;
+    --on-navy-2: #a9c8e2;
+    --line: #d7e6f2;
+    --ground: #f3f8fc;
+    --link: #1a6fb8;
+    --display: "Bricolage Grotesque", "Figtree", ui-sans-serif, system-ui, sans-serif;
+    --text: "Figtree", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    scrollbar-color: var(--sky) #e4f0f9;
   }
   * { box-sizing: border-box; }
+  ::selection { background: var(--sky); color: var(--navy); }
   body {
     margin: 0;
-    padding: 3rem 1.25rem 5rem;
-    background: var(--bg);
-    color: var(--fg);
-    font: 16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    padding: 12px;
+    background: var(--ground);
+    color: var(--ink);
+    font: 17px/1.7 var(--text);
+    -webkit-font-smoothing: antialiased;
   }
-  main { max-width: 46rem; margin: 0 auto; }
-  h1 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 .4rem; }
-  h2 {
-    font-size: 1.2rem;
-    margin: 2.6rem 0 .75rem;
-    padding-top: 1.4rem;
-    border-top: 1px solid var(--rule);
+  :focus-visible { outline: 3px solid var(--navy); outline-offset: 3px; border-radius: 6px; }
+
+  /* The header: one sky tile, like the homepage and #/get. */
+  .tile {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    padding: clamp(28px, 5vw, 56px) clamp(20px, 5vw, 64px) clamp(96px, 11vw, 132px);
+    border-radius: 32px;
+    background:
+      radial-gradient(120% 90% at 0% 0%, rgba(255,255,255,.34), transparent 55%),
+      linear-gradient(140deg, var(--sky-hi) 0%, var(--sky) 46%, var(--sky-lo) 100%);
+    color: var(--ink-on-sky);
   }
-  h3 { font-size: 1rem; margin: 1.6rem 0 .4rem; }
-  .updated { color: var(--muted); margin: 0 0 2rem; font-size: .9rem; }
+  .tile-inner { max-width: 48rem; margin: 0 auto; }
+  .wind {
+    position: absolute; right: -4%; top: -8%; z-index: -1;
+    width: min(52vw, 640px); color: #fff; opacity: .24;
+  }
+  .wind path { fill: none; stroke: currentColor; stroke-width: 27; stroke-linecap: round; }
+  .brand {
+    display: inline-flex; align-items: center; gap: 9px;
+    margin-bottom: clamp(28px, 5vw, 56px);
+    padding: 6px 14px 6px 6px; border-radius: 999px;
+    background: var(--navy); color: #fff; text-decoration: none;
+    font: 700 .98rem/1 var(--display); letter-spacing: -.02em;
+    transition: box-shadow .3s cubic-bezier(.16,1,.3,1);
+  }
+  .brand:hover { box-shadow: 0 10px 20px -12px rgba(10,34,56,.7); }
+  .brand img { width: 26px; height: 26px; border-radius: 7px; }
+  h1 {
+    margin: 0 0 14px;
+    max-width: 14ch;
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: clamp(2.6rem, 6vw, 4.6rem);
+    line-height: .96;
+    letter-spacing: -.04em;
+    text-wrap: balance;
+  }
+  .updated { margin: 0; font-weight: 600; }
+
+  /* The short version, as a white card lifted over the tile's lower edge. */
+  main { max-width: 48rem; margin: 0 auto; padding: 0 8px; }
   .lede {
-    background: var(--panel);
-    border-left: 3px solid var(--accent);
-    padding: 1rem 1.25rem;
-    border-radius: 0 6px 6px 0;
-    margin: 0 0 1rem;
+    position: relative;
+    margin: clamp(-96px, -9vw, -64px) 0 0;
+    padding: clamp(24px, 3.4vw, 40px);
+    border-radius: 26px;
+    background: #fff;
+    box-shadow: 0 30px 60px -30px rgba(10,34,56,.45);
   }
+  .lede p { margin: 0 0 1em; color: var(--ink-2); }
   .lede p:last-child { margin-bottom: 0; }
-  table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: .93rem; }
-  th, td { text-align: left; padding: .6rem .7rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
-  th { font-weight: 600; }
+  .lede strong { color: var(--ink); }
+
+  h2 {
+    position: relative;
+    margin: clamp(56px, 7vw, 80px) 0 16px;
+    padding-top: 34px;
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: clamp(1.6rem, 2.8vw, 2.1rem);
+    line-height: 1.1;
+    letter-spacing: -.03em;
+    text-wrap: balance;
+    scroll-margin-top: 24px;
+  }
+  /* The logo's curl, as the section mark. */
+  h2::before {
+    content: "";
+    position: absolute; top: 0; left: 0;
+    width: 40px; height: 22px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 26'%3E%3Cpath d='M3 20 H30 A8 8 0 1 0 22 12' fill='none' stroke='%233aa0dc' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat left center / contain;
+  }
+  h3 {
+    margin: 32px 0 8px;
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: 1.3rem;
+    line-height: 1.25;
+    letter-spacing: -.02em;
+  }
+  p { margin: 0 0 1em; text-wrap: pretty; }
+  main > p, main > ul, li { color: var(--ink-2); }
+  main strong, main em { color: var(--ink); }
+  ul { padding-left: 0; list-style: none; margin: 0 0 1em; }
+  li { position: relative; margin: 10px 0; padding-left: 26px; }
+  li::before {
+    content: ""; position: absolute; left: 4px; top: .7em;
+    width: 8px; height: 8px; border-radius: 50%; background: var(--sky);
+  }
+  a { color: var(--link); text-decoration-thickness: 1.5px; text-underline-offset: .2em; }
+  a:hover { text-decoration-thickness: 3px; }
   code {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: .88em;
-    background: var(--panel);
-    padding: .12em .35em;
-    border-radius: 3px;
+    font-family: var(--mono); font-size: .84em;
+    padding: .1em .4em; border-radius: 5px;
+    background: var(--sky-tint); color: var(--ink);
   }
-  a { color: var(--accent); }
-  ul { padding-left: 1.2rem; }
-  li { margin: .35rem 0; }
-  .scroll { overflow-x: auto; }
+
+  /* Tables as white cards. */
+  .scroll, table { margin: 20px 0; }
+  .scroll {
+    overflow-x: auto;
+    border-radius: 20px;
+    background: #fff;
+    box-shadow: 0 0 0 1px var(--line);
+  }
+  .scroll table { margin: 0; }
+  table {
+    width: 100%;
+    border-collapse: separate; border-spacing: 0;
+    font-size: .94rem; line-height: 1.6;
+    background: #fff; border-radius: 20px;
+    box-shadow: 0 0 0 1px var(--line);
+  }
+  .scroll table { box-shadow: none; }
+  th, td { text-align: left; vertical-align: top; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+  tr:last-child td { border-bottom: 0; }
+  th {
+    background: var(--sky-wash);
+    font: 650 .82rem/1.3 var(--text);
+    letter-spacing: .01em; color: var(--ink-2);
+  }
+  thead tr:first-child th:first-child { border-top-left-radius: 20px; }
+  thead tr:first-child th:last-child { border-top-right-radius: 20px; }
+  td { color: var(--ink-2); }
+
+  /* The close: the homepage's navy band. */
   footer {
-    margin-top: 3.5rem;
-    padding-top: 1.4rem;
-    border-top: 1px solid var(--rule);
-    color: var(--muted);
-    font-size: .9rem;
+    margin: clamp(72px, 9vw, 112px) -20px 0;
+    padding: clamp(32px, 5vw, 56px) clamp(24px, 4vw, 48px);
+    border-radius: 32px;
+    background:
+      radial-gradient(60% 50% at 100% 0%, rgba(58,160,220,.2), transparent 70%),
+      var(--navy);
+    color: var(--on-navy-2);
+    font-size: .95rem;
   }
+  footer p:last-child { margin: 0; }
+  footer a {
+    display: inline-flex; align-items: center; gap: 10px;
+    margin-top: 6px; padding: 12px 20px; border-radius: 999px;
+    background: var(--sky); color: var(--navy);
+    font-weight: 650; text-decoration: none;
+    transition: box-shadow .3s cubic-bezier(.16,1,.3,1), transform .3s cubic-bezier(.16,1,.3,1);
+  }
+  footer a:hover { transform: translateY(-1px); box-shadow: 0 14px 26px -14px rgba(0,0,0,.5); }
+
+  @media (max-width: 640px) {
+    body { padding: 8px; font-size: 16px; }
+    .tile { border-radius: 24px; }
+    .wind { display: none; }
+    footer { margin-left: -8px; margin-right: -8px; border-radius: 24px; }
+    th, td { padding: 12px 14px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
+<header class="tile">
+  <svg class="wind" viewBox="120 150 360 300" aria-hidden="true" focusable="false">
+    <path d="M193 246 H285 A29 29 0 1 0 258 227"/>
+    <path d="M150 303 H401 A29 29 0 1 0 374 284"/>
+    <path d="M177 361 H321 A29 29 0 1 1 294 380"/>
+  </svg>
+  <div class="tile-inner">
+    <a class="brand" href="/"><img src="/website-logo-128.png" alt="" width="26" height="26">BreezeFill</a>
+    <h1>BreezeFill Privacy Policy</h1>
+    <p class="updated">Last updated 10 October 2026</p>
+  </div>
+</header>
 <main>
-
-<h1>BreezeFill Privacy Policy</h1>
-<p class="updated">Last updated 10 October 2026</p>
 
 <div class="lede">
   <p><strong>The short version.</strong> BreezeFill helps a doctor fill an
