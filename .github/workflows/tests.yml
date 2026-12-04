@@ -2,9 +2,8 @@
 #
 # Why this matters more here than in most repos: `main` IS production. Vercel
 # deploys every push to it, so until now a commit that broke the backend went
-# live and the first thing to notice was a 500 in front of a doctor. This does
-# not stop that yet — it reports. Gating the deploy on a green run is a
-# separate change.
+# live and the first thing to notice was a 500 in front of a doctor. On a
+# push this only reports; a tagged release (release.yml) is gated on it.
 #
 # Three jobs rather than three steps in one, because "Website (vitest) failed"
 # in the checks list says more than "Tests failed" and they run in parallel.
@@ -23,6 +22,9 @@ on:
     paths-ignore: ["**.md"]
   pull_request:
     paths-ignore: ["**.md"]
+  # release.yml runs these same suites before it deploys, and deploys only if
+  # all three pass.
+  workflow_call:
 
 jobs:
   backend:
