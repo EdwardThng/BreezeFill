@@ -1419,5 +1419,27 @@ def download_extension() -> Response:
 # so every API route above wins; the catch-all only sees what they didn't
 # match. Absent in local dev (Vite serves the frontend on :5173 instead).
 
+class SiteFiles(StaticFiles):
+    """StaticFiles that never answers an HTML page "not modified".
+
+    Starlette derives a file's ETag and Last-Modified from its mtime and size
+    only. On Vercel every deployed file has the same fixed mtime, and
+    index.html is the same length in every build (the asset hashes inside it
+    change, their length does not), so its ETag never changed across deploys:
+    a returning visitor revalidated, got 304, and kept the previous site.
+    Found 2026-12-04, when the redesign was live and the owner still saw the
+    old page.
+
+    HTML is a few hundred bytes and names everything else by hash, so it is
+    simply sent again. Hashed assets keep their 304s — a name that never
+    changes content is exactly what "not modified" is for.
+    """
+
+    def is_not_modified(self, response_headers, request_headers) -> bool:
+        if response_headers.get("content-type", "").startswith("text/html"):
+            return False
+        return super().is_not_modified(response_headers, request_headers)
+
+
 if FRONTEND_DIR.is_dir():
-    app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
+    app.mount("/", SiteFiles(directory=FRONTEND_DIR, html=True), name="frontend")
