@@ -1216,6 +1216,60 @@ describe("looking back at a finished step", () => {
     expect($("back-to-review").hidden).toBe(true);
   });
 
+  // A tick says the step was finished: its Next was pressed and what it asked
+  // for is still there. It used to mean only "this step comes before the one on
+  // screen", so a doctor who emptied the name after mapping, or jumped back to
+  // the review, saw three ticks over steps holding nothing.
+  const ticked = (title) =>
+    doneRow(title).querySelector(".done-check").classList.contains("is-done");
+
+  test("a step nobody finished carries no tick", async () => {
+    const panel = loadPanel();
+    await settle();
+    panel.showStep("page");
+
+    for (const title of ["Patient", "Consultation note", "Verify"]) {
+      expect(doneRow(title)).toBeDefined();   // still a way back to the step
+      expect(ticked(title)).toBe(false);
+    }
+  });
+
+  test("a step is ticked once its Next succeeds, and not before", async () => {
+    const panel = loadPanel();
+    await settle();
+    panel.showStep("name");
+
+    // An empty name: Next refuses, so there is nothing finished to tick.
+    $("name-next").click();
+    expect($("step-note").hidden).toBe(true);
+
+    $("full-name").value = "Chua Beng Huat";
+    $("name-next").click();
+    expect(ticked("Patient")).toBe(true);
+
+    $("paste").value = "Patient: Chua Beng Huat\n\nWard class B1.";
+    $("note-next").click();
+    expect(ticked("Patient")).toBe(true);
+    expect(ticked("Consultation note")).toBe(true);
+  });
+
+  test("emptying a finished step takes its tick away", async () => {
+    // The positive case alongside the refusal: a tick that was earned stays
+    // while the value does, and goes when the value goes.
+    const panel = loadPanel();
+    await settle();
+    panel.showStep("name");
+    $("full-name").value = "Chua Beng Huat";
+    $("name-next").click();
+    $("paste").value = "Ward class B1.";
+    $("note-next").click();
+    expect(ticked("Patient")).toBe(true);
+
+    $("full-name").value = "";
+    panel.showStep("note");
+    expect(ticked("Patient")).toBe(false);
+  });
+
   test("the row carries the value, so there is nothing to expand", async () => {
     const panel = loadPanel();
     await settle();
