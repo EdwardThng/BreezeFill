@@ -1059,6 +1059,9 @@ async function onMap() {
       body: JSON.stringify(request),
     });
     if (!response.ok) {
+      // The one refusal that asks the doctor for something, so the box that
+      // takes it comes out with it. Hidden otherwise; see revealLicence.
+      if (response.status === 402) revealLicence();
       // Fixed strings keyed on status, never the response body: the backend
       // keeps clinical text out of its own errors and echoing an uninspected
       // body would reintroduce it.
@@ -1067,6 +1070,7 @@ async function onMap() {
           // Plain sentences, not diagnoses. The old 503 told a GP to set
           // ANTHROPIC_API_KEY in a terminal and restart it — a developer's
           // note on a doctor's screen. The code carries that detail instead.
+          402: "This copy of BreezeFill needs a licence key. Paste the one from breezefill.com into the Subscription box below.",
           502: reportable("BreezeFill could not reach the service that reads notes.", "BF-502"),
           503: reportable("BreezeFill's server is not set up to answer yet.", "BF-503"),
           404: reportable("BreezeFill's server does not know this form.", "BF-404"),
@@ -2060,6 +2064,17 @@ async function loadLicence() {
   showLicence();
 }
 
+/**
+ * Bring the subscription box out, open, because the server just refused a
+ * mapping for want of a licence. The only way it is ever shown to a doctor.
+ */
+function revealLicence() {
+  const box = $("licence-box");
+  if (!box) return;
+  box.hidden = false;
+  box.open = true;
+}
+
 /** Persist what the doctor typed. Trimmed, because a pasted key carries. */
 async function saveLicence(value) {
   state.licence = String(value || "").trim();
@@ -2433,33 +2448,15 @@ async function onFill() {
 
 // ---------------------------------------------------------------------------
 
-/**
- * Whether this copy was loaded from source rather than installed from the
- * Chrome Web Store.
- *
- * Chrome writes `update_url` into the manifest of a store-installed item and
- * leaves it absent on an unpacked one, so the manifest answers this on its own
- * — no `management` permission, and nothing new in the permissions story a
- * reviewer reads. It is a heuristic and it is not a security boundary: getting
- * it wrong shows a doctor a text box, which is the behaviour that shipped until
- * today. Anything that must not reach a doctor needs a real check, not this.
- */
-function loadedFromSource() {
-  try {
-    return !("update_url" in chrome.runtime.getManifest());
-  } catch {
-    // No chrome.runtime at all means a test harness or a plain page. Treat that
-    // as "not a developer install": hidden is the safe default here, and the
-    // panel tests reveal it explicitly when they need it.
-    return false;
-  }
-}
-
-// The Backend URL override, and the only thing behind Advanced. A doctor who
-// changes it points the panel at a server that is not there, and they have no
-// reason to want to — the default is production. It stays in the DOM either way
-// so `api-base` is always readable; only its visibility moves.
-if (loadedFromSource()) $("advanced").hidden = false;
+// The Backend URL override, and the only thing behind Advanced. Hidden from
+// everyone; a developer reveals it by Option-clicking (Alt-clicking) the
+// header. It used to appear on any unpacked install, and stopped meaning
+// "developer" once doctors were installing the /download zip, which is
+// unpacked too. It stays in the DOM either way so `api-base` is always
+// readable; only its visibility moves.
+document.querySelector(".head")?.addEventListener("click", (event) => {
+  if (event.altKey) $("advanced").hidden = false;
+});
 
 $("api-base").value = DEFAULT_API_BASE;
 $("licence-key").addEventListener("input", (event) => saveLicence(event.target.value));
