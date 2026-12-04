@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { DOWNLOAD_URL, PRICE, STORE_URL } from "./Landing";
 import { openCheckout, claimLicence } from "./api";
+import { Arrow } from "./landing/Hero";
+import Logo from "./landing/Logo";
+import WindMark from "./landing/WindMark";
 
 /**
  * The one way in: subscribe, then install.
@@ -20,9 +23,9 @@ import { openCheckout, claimLicence } from "./api";
  * seeing this page. A website cannot gate a store listing, and no arrangement
  * of this file can change that.
  *
- * The gate that would work lives in the panel: a licence key checked against
- * Stripe before the extension will map anything (docs/decisions/next-steps.md, 2c). It
- * is not built. Until it is, **the extension works without paying**, and this
+ * The gate that would work lives on the server: a licence key the panel sends
+ * with every mapping (backend/licence.py). It is built but switched off
+ * (FORMFILL_REQUIRE_LICENCE). Until it is on, **the extension works without paying**, and this
  * page is a funnel rather than a lock.
  *
  * That is why the copy below says "supports" and "keeps" and never "unlocks",
@@ -64,16 +67,52 @@ function Step({
   state: "open" | "shut" | "done";
   children: React.ReactNode;
 }) {
+  // The homepage's grammar: dashed means not yet, solid navy means done.
   return (
-    <li className={`get-step ${state}`}>
+    <li className={`get-step is-${state}`}>
       <span className="get-step-index" aria-hidden="true">
-        {state === "done" ? "✓" : index}
+        {state === "done" ? (
+          <svg viewBox="0 0 16 16" focusable="false">
+            <path
+              d="M3.5 8.5 6.5 11.5 12.5 4.5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        ) : (
+          index
+        )}
       </span>
       <div className="get-step-body">
         <h2>{title}</h2>
         {children}
       </div>
     </li>
+  );
+}
+
+/** The key, with a way to copy it that does not depend on selecting text. */
+function LicenceKey({ value }: { value: string }) {
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // No clipboard permission: the key is still on screen to select by hand.
+    }
+  }
+  return (
+    <div className="licence-row">
+      <code className="licence-key">{value}</code>
+      <button type="button" className="licence-copy" onClick={copy}>
+        {copied ? "Copied" : "Copy"}
+      </button>
+    </div>
   );
 }
 
@@ -128,170 +167,153 @@ export default function Subscribe() {
   const paid = Boolean(licence);
 
   return (
-    <div className="landing get-page">
-      <header className="get-head">
-        <a className="get-back" href="#/">
-          ← BreezeFill
-        </a>
-        <p className="eyebrow">Get BreezeFill</p>
-        <h1>Subscribe, then install.</h1>
-        <p className="lede">
-          One subscription per clinic. {PRICE.currency} {PRICE.amount} a{" "}
-          {PRICE.period}, billed monthly, cancel any time.
-        </p>
+    <div className="home get">
+      <header className="get-tile">
+        <WindMark className="get-mark" />
+        <div className="get-intro">
+          <a className="get-back" href="#/">
+            <Logo />
+            <span>BreezeFill</span>
+          </a>
+          <h1>Subscribe, then install.</h1>
+          {/* "One subscription per clinic" until 2026-12-04: the owner's call
+              is one user per subscription, as on the landing page. */}
+          <p className="get-price">
+            <span className="price-currency">{PRICE.currency}</span>
+            <span className="price-amount">{PRICE.amount}</span>
+            <span className="get-price-period">per {PRICE.period}, one user</span>
+          </p>
+          <p className="get-terms">Billed monthly through Stripe. Cancel any time.</p>
+        </div>
+
+        <ol className="get-steps">
+          <Step index={1} title="Subscribe" state={paid ? "done" : "open"}>
+            {paid ? (
+              <>
+                <p>Thank you — your subscription is active.</p>
+                <p>
+                  <strong>This is your licence key.</strong> Keep it: it is the
+                  only copy, and it is a credential — anyone holding it can map
+                  claims on your subscription. Paste it into the BreezeFill
+                  panel when the panel asks for one.
+                </p>
+                <LicenceKey value={licence} />
+                <p className="get-note">
+                  Lost it? Open the link in your Stripe receipt again and this
+                  page will re-issue the same key.
+                </p>
+              </>
+            ) : claiming ? (
+              <p className="get-note">Confirming your payment with Stripe…</p>
+            ) : failed ? (
+              <>
+                {/* Never a dead end. Whatever went wrong, the doctor has either
+                    already paid or has not, and both need a way forward. */}
+                <p className="get-error">{failed}</p>
+                <button className="act act-navy" type="button" onClick={subscribe}>
+                  Try again
+                </button>
+              </>
+            ) : (
+              <>
+                <p>We never see your card.</p>
+                <button
+                  className="act act-navy"
+                  type="button"
+                  onClick={subscribe}
+                  disabled={opening}
+                >
+                  {opening ? "Opening Stripe…" : "Subscribe"}
+                  {opening ? null : <Arrow />}
+                </button>
+                {checkoutError ? <p className="get-error">{checkoutError}</p> : null}
+              </>
+            )}
+          </Step>
+
+          {/* STOPGAP, 2026-08-17. This step pointed at the Chrome Web Store,
+              and it will again the moment the store serves a build production
+              accepts: today the published item is older than
+              `min_extension_version`, so a store install refuses before it does
+              anything. The download is the current build, zipped from source.
+              Its real conditions — Developer mode, no auto-update — are stated
+              rather than hidden under a store label. */}
+          <Step
+            index={2}
+            title="Install"
+            /* Opens on a licence the SERVER signed, never on a session id in
+               the URL. That is the difference between a funnel and a gate. */
+            state={paid ? "open" : "shut"}
+          >
+            {paid ? (
+              <>
+                <p>
+                  The Chrome Web Store copy is one update behind and will not
+                  run, so install this build instead. Chrome will not update it
+                  for you.
+                </p>
+                <a className="act act-navy" href={DOWNLOAD_URL}>
+                  Download BreezeFill (.zip)
+                </a>
+                <ol className="install-steps">
+                  <li>Unzip it. You get a <code>breezefill-extension</code> folder.</li>
+                  <li>
+                    Open <code>chrome://extensions</code> and turn on{" "}
+                    <strong>Developer mode</strong>, top right.
+                  </li>
+                  <li>
+                    Click <strong>Load unpacked</strong> and choose that folder.
+                  </li>
+                  <li>
+                    On an insurer's claim form, click the BreezeFill icon and
+                    paste the consultation.
+                  </li>
+                </ol>
+                <p className="get-note">
+                  Once the store copy is updated, install from{" "}
+                  <a href={STORE_URL} target="_blank" rel="noopener noreferrer">
+                    the Chrome Web Store
+                  </a>{" "}
+                  and remove this one — the store copy updates itself.
+                </p>
+              </>
+            ) : (
+              <p className="get-note">Available once your subscription is confirmed.</p>
+            )}
+          </Step>
+        </ol>
       </header>
-
-      <ol className="get-steps">
-        <Step index={1} title="Subscribe" state={paid ? "done" : "open"}>
-          {paid ? (
-            <>
-              <p className="get-note">
-                Thank you — your subscription is active. A receipt is on its way
-                to the address you gave Stripe.
-              </p>
-              <p>
-                <strong>This is your licence key.</strong> Paste it into the
-                BreezeFill panel once, under Advanced. Keep it — it is the only
-                copy, and it is a credential: anyone holding it can map claims
-                on your subscription.
-              </p>
-              <code className="licence-key">{licence}</code>
-              <p className="get-note">
-                Lost it? Open the link in your Stripe receipt again and this
-                page will re-issue the same key.
-              </p>
-            </>
-          ) : claiming ? (
-            <p className="get-note">Confirming your payment with Stripe…</p>
-          ) : failed ? (
-            <>
-              {/* Never a dead end. Whatever went wrong, the doctor has either
-                  already paid or has not, and both need a way forward. */}
-              <p className="get-error">{failed}</p>
-              <button className="btn btn-primary btn-large" type="button" onClick={subscribe}>
-                Try again
-              </button>
-            </>
-          ) : (
-            <>
-              <p>
-                Checkout is handled by Stripe. We never see your card, and the
-                subscription is the only record either of us keeps.
-              </p>
-              <button
-                className="btn btn-primary btn-large"
-                type="button"
-                onClick={subscribe}
-                disabled={opening}
-              >
-                {opening
-                  ? "Opening Stripe…"
-                  : `Subscribe — ${PRICE.currency} ${PRICE.amount}/${PRICE.period}`}
-              </button>
-              {checkoutError ? <p className="get-error">{checkoutError}</p> : null}
-            </>
-          )}
-        </Step>
-
-        {/* STOPGAP, 2026-08-17. This step pointed at the Chrome Web Store, and
-            it will again the moment 0.3.0 is approved.
-
-            Why it cannot right now: the published item is 0.2.1, production
-            publishes `min_extension_version: "0.3.0"`, and so the panel on every
-            store install refuses to send before it does anything else. Sending a
-            doctor to the store today hands them an extension that cannot work.
-            The download below is the current build, zipped from the source tree
-            on request, so it is 0.3.0 and it passes the floor.
-
-            What this step must NOT do is keep the old label over the new
-            target. "Install from the Chrome Web Store" on a control that
-            downloads a zip is a lie to the person least able to check it, and
-            the by-hand install has real conditions attached — Developer Mode,
-            and no auto-update — which are exactly what the store install exists
-            to avoid. So the label changed and the conditions are stated. The
-            layout, the classes and the funnel are untouched. */}
-        <Step
-          index={2}
-          title="Install the current build"
-          /* Opens on a licence the SERVER signed, never on a session id in
-             the URL. That is the difference between a funnel and a gate, and
-             it is one line. */
-          state={paid ? "open" : "shut"}
-        >
-          {paid ? (
-            <>
-              <p>
-                The Chrome Web Store listing is one version behind while an
-                update is in review, and that older version will not run. This
-                downloads the current build instead. It takes a few more steps
-                than the store, and Chrome will not keep it up to date.
-              </p>
-              <a className="btn btn-primary btn-large" href={DOWNLOAD_URL}>
-                Download BreezeFill (.zip)
-              </a>
-              <ol className="install-steps">
-                <li>Unzip it. You will get a <code>breezefill-extension</code> folder.</li>
-                <li>
-                  Open <code>chrome://extensions</code> and turn on{" "}
-                  <strong>Developer mode</strong>, top right.
-                </li>
-                <li>
-                  Click <strong>Load unpacked</strong> and select that folder.
-                </li>
-                <li>
-                  Open an insurer's claim form, click the BreezeFill icon on that
-                  tab, and paste the consultation into the panel.
-                </li>
-              </ol>
-              <p className="get-note">
-                Once the update is approved, install from{" "}
-                <a href={STORE_URL} target="_blank" rel="noopener noreferrer">
-                  the Chrome Web Store
-                </a>{" "}
-                instead and remove this copy — the store version updates itself,
-                and this one will not.
-              </p>
-            </>
-          ) : (
-            <p className="get-note">
-              Available once your subscription is confirmed.
-            </p>
-          )}
-        </Step>
-      </ol>
 
       {/* The honest paragraph, and the reason it is on the page rather than in
           a FAQ: a doctor about to enter card details is exactly who is owed
           it. See the header of this file for why softening it would be the
-          worst change anyone could make here. */}
-      <section className="get-honest">
-        <h2>What you are paying for, and what you are not</h2>
-        <p>
-          Your subscription is what funds this and keeps the backend running.
-          The licence key above is what the BreezeFill panel asks for, and it
-          is checked against your subscription every time a claim is mapped.
-        </p>
-        <p>
-          Being straight about one thing: enforcement is being switched on, and
-          until it is, a copy of the extension obtained another way will still
-          work. We are not going to backdate a charge to anyone who installed
-          it while that was true, and you will always be asked before anything
-          is charged.
-        </p>
-        <p>
-          The refusals that make this trustworthy — it never submits, it leaves
-          a field blank rather than guess, identifiers never reach the model
-          that answers the form — are identical at every price, including free.
-          A subscription buys the service, never a change in how carefully it
-          behaves.
-        </p>
+          worst change anyone could make here.
+
+          It used to say the key "is checked against your subscription every
+          time a claim is mapped". It is not: the server checks a signature,
+          and nothing is enforced while FORMFILL_REQUIRE_LICENCE is off. */}
+      <section className="section get-honest" aria-labelledby="honest-title">
+        <h2 id="honest-title">What you are paying for.</h2>
+        <div className="get-honest-body">
+          <p>Your subscription is what funds BreezeFill and keeps it running.</p>
+          <p>
+            Being straight about one thing: enforcement is being switched on,
+            and until it is, a copy of the extension obtained another way will
+            still work. We are not going to backdate a charge to anyone who
+            installed it while that was true, and you will always be asked
+            before anything is charged.
+          </p>
+          <p>
+            It never submits, it leaves a field blank rather than guess, and
+            identifiers never reach the model that answers the form — at every
+            price, including free.
+          </p>
+        </div>
       </section>
 
-      <p className="fineprint">
-        Prefer not to install from the store?{" "}
-        <a href="#/demo">Watch it fill a form first</a>, or read the{" "}
-        <a href="/privacy">privacy policy</a>.
-      </p>
+      <footer className="get-foot">
+        <a href="/privacy">Privacy policy</a>
+      </footer>
     </div>
   );
 }
