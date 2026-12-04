@@ -12,11 +12,11 @@ import { useEffect, useRef, useState } from "react";
  * two candidates in the note, and the doctor picking which is the patient's.
  */
 const DEMO_ROWS = [
-  { label: "Patient name", value: "Tan Wei Ling", note: "Typed by you at step 1" },
-  { label: "NRIC", value: "S8012345D", note: "Found by pattern, not by the model" },
-  { label: "Date of admission", value: "02/08/2026", note: "Quoted from your note" },
-  { label: "Diagnosis", value: "Acute tonsillitis", note: "Quoted from your note" },
-  { label: "Contact number", value: "", note: "Two in the note — you choose", choose: ["9123 4567", "6123 4567"] },
+  { label: "Patient name", value: "Tan Wei Ling" },
+  { label: "NRIC", value: "S8012345D" },
+  { label: "Date of admission", value: "02/08/2026" },
+  { label: "Diagnosis", value: "Acute tonsillitis" },
+  { label: "Contact number", value: "", choose: ["9123 4567", "6123 4567"] },
 ];
 
 const DEMO_STAGES = [
@@ -140,11 +140,6 @@ export default function ScrollDemo() {
                     <span className="scroll-demo-value">
                       {done ? row.value : asking ? "" : <i aria-hidden="true" />}
                     </span>
-                    {(done || asking) && (
-                      <span className="scroll-demo-note">
-                        {done ? row.note : "2 found in the note — pick the patient's:"}
-                      </span>
-                    )}
                     {asking && (
                       <span className="scroll-demo-choices">
                         {row.choose!.map((c) => (
