@@ -1,5 +1,3 @@
-import { Arrow } from "./Hero";
-
 /**
  * The three steps, as cards that stack as the page scrolls.
  *
@@ -34,10 +32,6 @@ export default function HowItWorks() {
     <section className="section how" id="how" aria-labelledby="how-title">
       <div className="how-head">
         <h2 id="how-title">Three steps, and you can stop at any of them.</h2>
-        <a className="act act-sky" href="#/demo">
-          Watch it happen on a sample claim
-          <Arrow />
-        </a>
       </div>
       <div className="stack">
         {STEPS.map((step, i) => (
@@ -86,7 +80,6 @@ function ProposeArt() {
     <div className="art-propose">
       <div className="art-quote">
         <span className="art-quote-src">Imp: acute tonsillitis.</span>
-        <span className="art-quote-from">from your note</span>
       </div>
       <svg className="art-propose-wind" viewBox="0 0 120 60" focusable="false">
         <path d="M10 6 C10 34 70 38 96 38 H104 A8 8 0 1 0 96.5 32.7" />
@@ -122,7 +115,6 @@ function ConfirmArt() {
       </ul>
       <span className="art-submit">
         <span>Submit claim</span>
-        <em>yours to press</em>
       </span>
     </div>
   );
