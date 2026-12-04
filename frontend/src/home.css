@@ -123,8 +123,7 @@ html:has(.home) {
   text-underline-offset: 0.22em;
 }
 
-.home button,
-.home button:hover:not(:disabled) {
+.home button {
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -133,6 +132,16 @@ html:has(.home) {
   font: inherit;
   font-weight: inherit;
   cursor: pointer;
+}
+
+/* Cancels ONE thing: styles.css's `button:hover:not(:disabled)` fill.
+   :where() holds this at exactly that rule's specificity, so it wins only by
+   coming later, and every class-level hover below outranks it. It used to sit
+   in the reset above at (0,3,1), restating padding and font on hover — which
+   beat each button's own padding, so "Fill from note" lost its padding on
+   hover and shrank the card and the hero with it (2026-12-04). */
+:where(.home) button:hover:not(:disabled) {
+  background: none;
 }
 
 .home :focus-visible {
@@ -215,10 +224,13 @@ html:has(.home) {
   color: var(--navy);
 }
 
+/* Hover never changes the colour of an action: it lifts, its shadow deepens
+   and its arrow moves. A darker or lighter fill read as a different, muddier
+   button (the owner's call, 2026-12-04). Transforms only, so nothing reflows. */
 .home .act-navy:hover {
-  background: var(--navy-2);
+  background: var(--navy);
   transform: translateY(-1px);
-  box-shadow: 0 16px 30px -14px rgba(10, 34, 56, 0.65);
+  box-shadow: 0 18px 32px -14px rgba(10, 34, 56, 0.7);
 }
 
 .home .act-white {
@@ -233,7 +245,7 @@ html:has(.home) {
 }
 
 .home .act-white:hover {
-  background: #f2f9fe;
+  background: #fff;
   transform: translateY(-1px);
   box-shadow: 0 18px 32px -16px rgba(10, 34, 56, 0.6);
 }
@@ -249,7 +261,8 @@ html:has(.home) {
 }
 
 .home .act-sky:hover {
-  background: var(--sky-hi);
+  background: var(--sky);
+  box-shadow: 0 16px 30px -14px rgba(0, 0, 0, 0.45);
   transform: translateY(-1px);
 }
 
@@ -351,11 +364,11 @@ html:has(.home) {
   font-weight: 650;
   font-size: 0.92rem;
   text-decoration: none;
-  transition: background-color 0.2s;
+  transition: box-shadow 0.25s var(--ease-out);
 }
 
 .home .topbar-cta:hover {
-  background: var(--sky-hi);
+  box-shadow: 0 0 0 3px rgba(58, 160, 220, 0.35);
 }
 
 /* --- hero: the sky tile ------------------------------------------------- */
@@ -790,14 +803,22 @@ html:has(.home) {
   font-size: 0.86rem;
   font-weight: 650;
   transition:
-    background-color 0.2s,
+    box-shadow 0.3s var(--ease-out),
     transform 0.3s var(--ease-out);
 }
 
 .home button.sc-fill:hover:not(:disabled) {
-  background: var(--navy-2);
-  border-radius: 999px;
+  background: var(--navy);
   transform: translateY(-1px);
+  box-shadow: 0 12px 22px -12px rgba(10, 34, 56, 0.75);
+}
+
+.home .sc-fill-glyph {
+  transition: transform 0.35s var(--ease-out);
+}
+
+.home button.sc-fill:hover:not(:disabled) .sc-fill-glyph {
+  transform: translateX(-3px);
 }
 
 .home button.sc-fill:disabled {
@@ -2034,11 +2055,12 @@ html:has(.home) {
   font-size: 0.98rem;
   letter-spacing: -0.02em;
   text-decoration: none;
-  transition: background-color 0.2s;
+  transition: box-shadow 0.3s var(--ease-out);
 }
 
 .home .get-back:hover {
-  background: var(--navy-2);
+  background: var(--navy);
+  box-shadow: 0 10px 20px -12px rgba(10, 34, 56, 0.7);
 }
 
 .home.get h1 {
@@ -2211,11 +2233,15 @@ html:has(.home) {
   color: #fff;
   font-weight: 650;
   font-size: 0.9rem;
+  transition:
+    box-shadow 0.3s var(--ease-out),
+    transform 0.3s var(--ease-out);
 }
 
 .home button.licence-copy:hover:not(:disabled) {
-  background: var(--navy-2);
-  border-radius: 12px;
+  background: var(--navy);
+  box-shadow: 0 10px 20px -12px rgba(10, 34, 56, 0.7);
+  transform: translateY(-1px);
 }
 
 .home .install-steps {
