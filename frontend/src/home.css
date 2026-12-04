@@ -625,7 +625,7 @@ html:has(.home) {
 
 .home .sc-fields li {
   display: grid;
-  grid-template-columns: minmax(6.5rem, 0.7fr) minmax(0, 1fr) minmax(0, 0.72fr);
+  grid-template-columns: minmax(7.5rem, 0.62fr) minmax(0, 1fr);
   align-items: center;
   column-gap: 14px;
   margin: 0 -10px;
@@ -652,33 +652,15 @@ html:has(.home) {
   justify-self: start;
 }
 
-.home .sc-value,
-.home .sc-status {
+.home .sc-value {
   transition:
     opacity 0.5s var(--ease-out) calc(0.75s + var(--i) * 0.42s),
     transform 0.5s var(--ease-out) calc(0.75s + var(--i) * 0.42s);
 }
 
-.home .sc[data-phase="idle"] .sc-value,
-.home .sc[data-phase="idle"] .sc-status {
+.home .sc[data-phase="idle"] .sc-value {
   opacity: 0;
   transform: translateY(5px);
-}
-
-.home .sc-status {
-  font-size: 0.72rem;
-  font-weight: 600;
-  line-height: 1.35;
-  text-align: right;
-  color: var(--link-blue);
-}
-
-.home li[data-status="inferred"] .sc-status {
-  color: var(--amber);
-}
-
-.home li[data-status="missing"] .sc-status {
-  color: #56687a;
 }
 
 .home .sc-proposal,
@@ -1077,16 +1059,6 @@ html:has(.home) {
   border: 0;
 }
 
-.home .scroll-demo-note {
-  font-size: 0.76rem;
-  font-weight: 600;
-  color: var(--link-blue);
-}
-
-.home .scroll-demo-rows .is-asking .scroll-demo-note {
-  color: var(--amber);
-}
-
 .home .scroll-demo-choices {
   display: flex;
   gap: 8px;
@@ -1117,7 +1089,7 @@ html:has(.home) {
 }
 
 .home .how-head h2 {
-  max-width: 16ch;
+  max-width: 20ch;
   color: #fff;
 }
 
@@ -1272,12 +1244,6 @@ html:has(.home) {
   box-shadow: inset 0 -2px 0 var(--sky);
 }
 
-.home .art-quote-from {
-  font-size: 0.74rem;
-  font-weight: 600;
-  color: var(--ink-2);
-}
-
 .home .art-propose-wind {
   width: 120px;
   height: 60px;
@@ -1389,13 +1355,6 @@ html:has(.home) {
   background: #fff;
   font-weight: 600;
   color: #4b6278;
-}
-
-.home .art-submit em {
-  font-family: var(--display);
-  font-style: normal;
-  font-weight: 600;
-  color: var(--navy);
 }
 
 /* --- privacy: four opening panels -------------------------------------- */
@@ -1923,9 +1882,6 @@ html:has(.home) {
     row-gap: 6px;
   }
 
-  .home .sc-status {
-    text-align: left;
-  }
 
   .home .problem-head,
   .home .privacy-head,
