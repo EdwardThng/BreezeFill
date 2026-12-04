@@ -27,6 +27,7 @@ Other rules enforced here:
 
 from __future__ import annotations
 
+import hashlib
 import io
 import logging
 import os
@@ -1430,15 +1431,29 @@ class SiteFiles(StaticFiles):
     Found 2026-12-04, when the redesign was live and the owner still saw the
     old page.
 
-    HTML is a few hundred bytes and names everything else by hash, so it is
-    simply sent again. Hashed assets keep their 304s — a name that never
-    changes content is exactly what "not modified" is for.
+    Two halves, and the second is the one that fixed production. The app
+    never answers HTML "not modified" itself — but Vercel's edge ALSO answers
+    304 on its own whenever the browser's If-None-Match equals the ETag the
+    function returned, so refusing in the app changed nothing while the ETag
+    stayed the same. HTML therefore carries an ETag hashed from its CONTENT,
+    which moves exactly when the page does, and no Last-Modified (the fixed
+    mtime makes it meaningless). Hashed assets keep Starlette's behaviour and
+    their 304s — a name that never changes content is what those are for.
     """
 
     def is_not_modified(self, response_headers, request_headers) -> bool:
         if response_headers.get("content-type", "").startswith("text/html"):
             return False
         return super().is_not_modified(response_headers, request_headers)
+
+    def file_response(self, full_path, stat_result, scope, status_code=200):
+        response = super().file_response(full_path, stat_result, scope, status_code)
+        if response.headers.get("content-type", "").startswith("text/html"):
+            digest = hashlib.md5(Path(full_path).read_bytes()).hexdigest()
+            response.headers["etag"] = f'"{digest}"'
+            if "last-modified" in response.headers:
+                del response.headers["last-modified"]
+        return response
 
 
 if FRONTEND_DIR.is_dir():
