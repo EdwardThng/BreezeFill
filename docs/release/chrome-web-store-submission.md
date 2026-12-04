@@ -152,7 +152,7 @@ HOW IT WORKS
 
 1. Name the patient. BreezeFill never guesses a name — a name has no shape a pattern can find, so you type it.
 2. Paste the consultation exactly as it sits in your clinical system. Messy is fine.
-3. BreezeFill pulls the patient's details out of the paste by pattern matching, never by an AI model.
+3. BreezeFill pulls the patient's details out of the paste by pattern matching, inside your browser, never by an AI model.
 4. Check what it found, and correct anything wrong.
 5. Review every proposed answer, with the part of your note that supports it.
 6. Fill. The values are written into the form on your screen.
@@ -169,9 +169,9 @@ These are deliberate, and they are the point of the product:
 
 PRIVACY
 
-- The patient's name, ID number, date of birth, phone, address and policy number are removed from the consultation note before any of it is sent for processing. Those details are found by pattern matching in the extension's backend, never by an AI model, and they are used as the dictionary the note is scrubbed against.
-- The de-identified clinical text is then processed by an AI model to map it onto the form's questions.
-- Nothing is stored. The service keeps no record of a claim after the request that carried it.
+- The patient's name, ID number, date of birth, phone, address and policy number are found by pattern matching inside your browser, never by an AI model, and removed from the consultation note there, before any of it leaves your computer. They are used as the dictionary the note is scrubbed against; the details themselves are never sent.
+- The de-identified text is sent to BreezeFill's server, which checks it again for anything shaped like an identifier. An AI checking pass then reads it for anything the patterns missed, and an AI model maps it onto the form's questions. The model that answers the form is never told who the patient is.
+- Nothing about a patient is stored. The service keeps no record of a claim after the request that carried it.
 - The extension requests no access to any website until you click its icon on the tab you want filled, and the only thing it writes to disk is your subscription licence key — no part of a consultation note ever is.
 
 Full privacy policy: https://breezefill.com/privacy
