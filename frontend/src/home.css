@@ -1433,27 +1433,42 @@ html:has(.home) {
   font-size: inherit;
 }
 
+/* Closed: the title reads bottom-to-top along the tile's left edge and sits at
+   the TOP, just under the curl. It is drawn rotated 180°, so pre-rotation
+   flex-end and padding-bottom are what land at the visual top. */
 .home .guarantee h3 button {
   display: flex;
-  justify-content: flex-start;
+  justify-content: flex-end;
   align-items: flex-start;
   width: 100%;
   height: 100%;
-  padding: 28px 26px;
+  padding: 28px 26px 72px;
   font-family: var(--display);
   font-weight: 700;
   font-size: 1.32rem;
   line-height: 1.15;
   letter-spacing: -0.02em;
-  text-align: left;
+  /* end, because pre-rotation end is the visual top: a title long enough to
+     wrap to a second line still starts under the curl. */
+  text-align: end;
   writing-mode: vertical-rl;
   transform: rotate(180deg);
 }
 
+/* Open: title, then the text directly under it — not the text pinned to the
+   tile's bottom with a gap between (2026-12-04). */
+.home .guarantee.is-open h3 {
+  position: relative;
+  inset: auto;
+}
+
 .home .guarantee.is-open h3 button {
+  justify-content: flex-start;
+  text-align: left;
+  height: auto;
   writing-mode: horizontal-tb;
   transform: none;
-  padding: 34px 36px;
+  padding: 34px 36px 16px;
   font-size: clamp(1.6rem, 2.2vw, 2.1rem);
   color: #fff;
   cursor: default;
@@ -1477,6 +1492,11 @@ html:has(.home) {
 }
 
 .home .guarantee.is-open .guarantee-body {
+  position: relative;
+  left: auto;
+  bottom: auto;
+  width: min(592px, calc(100vw - 148px));
+  padding: 0 36px 34px;
   opacity: 1;
   transform: none;
   pointer-events: auto;
@@ -1947,6 +1967,8 @@ html:has(.home) {
 
   .home .guarantee h3 button,
   .home .guarantee.is-open h3 button {
+    justify-content: flex-start;
+    text-align: left;
     writing-mode: horizontal-tb;
     transform: none;
     height: auto;
@@ -1963,6 +1985,8 @@ html:has(.home) {
 
   .home .guarantee.is-open .guarantee-body {
     display: block;
+    width: auto;
+    padding: 0 24px 24px;
   }
 
   .home .faq-list details p {
