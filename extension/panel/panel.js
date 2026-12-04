@@ -199,6 +199,12 @@ const state = {
   filled: false,
   /** Which step the panel is showing. Presentation only. */
   step: "name",
+  /**
+   * Steps whose Next was pressed and accepted. Half of what earns a tick in
+   * the ledger — the other half is that the step still holds what it asked
+   * for; see isFinished.
+   */
+  finished: new Set(),
   /** field_id -> doctor's value, when they have changed one. */
   edited: new Map(),
   /** field_ids the doctor has explicitly confirmed. */
@@ -1467,6 +1473,24 @@ function updateBackToReview() {
 }
 
 
+/**
+ * Whether a step has earned its tick: its Next was accepted, AND what it asked
+ * for is still there.
+ *
+ * A row in the ledger used to be ticked for nothing more than standing before
+ * the step on screen. Jumping back to a review, or emptying the name after a
+ * mapping, then showed three ticks over steps that held nothing. The row is
+ * still drawn either way, because it is also the way back to its step — only
+ * the tick is earned.
+ */
+function isFinished(key) {
+  if (!state.finished.has(key)) return false;
+  if (key === "name") return Boolean($("full-name").value.trim());
+  if (key === "note") return Boolean($("paste").value.trim());
+  if (key === "check") return REQUIRED_FIELDS.every((id) => $(id).value.trim());
+  return false;
+}
+
 /** A finished step in one line: what actually went into it. */
 function summaryOf(key) {
   if (key === "name") return $("full-name").value.trim() || "\u2014";
@@ -1509,9 +1533,12 @@ function doneRow(step) {
   row.className = "done-row";
   row.dataset.key = step.key;
 
+  const finished = isFinished(step.key);
   const check = document.createElement("span");
-  check.className = "done-check";
-  check.textContent = "\u2713";
+  check.className = "done-check" + (finished ? " is-done" : "");
+  // An unfinished step draws an empty ring rather than nothing, so the rows
+  // still line up and the difference between the two reads at a glance.
+  check.textContent = finished ? "\u2713" : "";
   // Decoration. Without this a screen reader reads the row as "tick Patient
   // Tan Wei Ling chevron" — the glyphs are the visual form of "done" and "go
   // back", and both are already said by the label below.
@@ -1532,7 +1559,10 @@ function doneRow(step) {
 
   // Named outright, because the visible parts otherwise run together into
   // "PatientTan Wei Ling" with nothing between them.
-  row.setAttribute("aria-label", `${step.title}: ${summaryOf(step.key)}. Go back to this step.`);
+  row.setAttribute(
+    "aria-label",
+    `${step.title}: ${summaryOf(step.key)}. ${finished ? "Done." : "Not finished."} Go back to this step.`
+  );
   row.append(check, name, value, go);
   row.addEventListener("click", () => showStep(step.key));
   return row;
@@ -2500,6 +2530,7 @@ $("name-next").addEventListener("click", () => {
     $("full-name").focus();
     return;
   }
+  state.finished.add("name");
   showStep("note");
 });
 $("note-next").addEventListener("click", () => {
@@ -2507,6 +2538,7 @@ $("note-next").addEventListener("click", () => {
     $("paste").focus();
     return;
   }
+  state.finished.add("note");
   showStep("check");
 });
 
@@ -2535,6 +2567,7 @@ $("check-next").addEventListener("click", () => {
     return;
   }
   setStatus($("check-status"), "");
+  state.finished.add("check");
   showStep("page");
   scanPage();
 });
