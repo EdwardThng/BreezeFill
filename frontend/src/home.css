@@ -2004,8 +2004,8 @@ html:has(.home) {
 
 .home .get-mark {
   position: absolute;
-  right: -8%;
-  bottom: -26%;
+  right: -6%;
+  bottom: -48%;
   z-index: -1;
   width: min(40vw, 560px);
   color: #fff;
