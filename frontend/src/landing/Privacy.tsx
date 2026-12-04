@@ -36,10 +36,15 @@ const GUARANTEES = [
   },
 ];
 
-/** How long the cursor must rest on a box before it opens. */
-const HOVER_INTENT_MS = 150;
-/** The width transition in home.css (.guarantee flex-grow, 0.7s). */
-const SETTLE_MS = 700;
+/**
+ * How long the cursor must rest on a box before it opens. Long enough that a
+ * sweep across the row opens nothing on the way; short enough to feel
+ * immediate. It was 150ms, and with the old animation timings the text took
+ * ~580ms to become readable after the cursor stopped (2026-12-04).
+ */
+const HOVER_INTENT_MS = 70;
+/** Most of the width transition in home.css (.guarantee flex-grow, 0.45s). */
+const SETTLE_MS = 300;
 
 export default function Privacy() {
   const [open, setOpen] = useState(0);
@@ -55,8 +60,10 @@ export default function Privacy() {
    *    ignored.
    * 2. The cursor has to rest for HOVER_INTENT_MS, so sweeping across the row
    *    opens nothing on the way.
-   * 3. While a box is still widening (SETTLE_MS), hover is ignored, so the
-   *    cursor cannot chase a box that is moving under it.
+   * 3. While a box is still widening (SETTLE_MS), a hover is deferred to the
+   *    moment it settles rather than acted on, so the cursor cannot chase a
+   *    box that is moving under it — and the hover is not lost, so nobody has
+   *    to nudge the mouse again to get it.
    */
   const timer = useRef<number | undefined>(undefined);
   const settledAt = useRef(0);
@@ -69,9 +76,10 @@ export default function Privacy() {
 
   const onMove = (i: number) => (event: React.MouseEvent) => {
     if (!event.movementX && !event.movementY) return;
-    if (i === open || Date.now() < settledAt.current) return;
+    if (i === open) return;
+    const wait = Math.max(HOVER_INTENT_MS, settledAt.current - Date.now());
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => openBox(i), HOVER_INTENT_MS);
+    timer.current = window.setTimeout(() => openBox(i), wait);
   };
 
   const onLeave = () => window.clearTimeout(timer.current);

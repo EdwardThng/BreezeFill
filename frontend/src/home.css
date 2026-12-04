@@ -1416,7 +1416,7 @@ html:has(.home) {
   background: var(--sky-tint);
   overflow: hidden;
   transition:
-    flex-grow 0.7s var(--ease-out),
+    flex-grow 0.45s var(--ease-out),
     background-color 0.35s var(--ease-out),
     border-color 0.35s var(--ease-out);
 }
@@ -1507,8 +1507,8 @@ html:has(.home) {
   transform: translateY(10px);
   pointer-events: none;
   transition:
-    opacity 0.3s var(--ease-out),
-    transform 0.4s var(--ease-out);
+    opacity 0.15s var(--ease-out),
+    transform 0.25s var(--ease-out);
 }
 
 .home .guarantee.is-open .guarantee-body {
@@ -1520,7 +1520,9 @@ html:has(.home) {
   opacity: 1;
   transform: none;
   pointer-events: auto;
-  transition-delay: 0.28s;
+  /* Just long enough for the box to widen past the text's first line. It was
+     0.28s, and was most of why the text felt a second late. */
+  transition-delay: 0.02s;
 }
 
 .home .guarantee-body p {
