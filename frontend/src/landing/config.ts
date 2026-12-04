@@ -24,8 +24,9 @@ export const STORE_URL = `https://chromewebstore.google.com/detail/${STORE_ID}`;
  *   listing exists to remove and the thing a GP is least likely to finish.
  * - It does NOT auto-update. That is the stale-build trap in CLAUDE.md, walked
  *   into deliberately with a note on the page telling people to switch.
- * - An unpacked install has no `update_url`, so the panel shows the developer
- *   Advanced drawer to anyone who installs this way.
+ * - An unpacked install has no `update_url`. The panel used to read that as
+ *   "developer" and show the Advanced drawer; since 2026-12-04 Advanced opens
+ *   only on an Option-click of the panel header, so this no longer leaks.
  *
  * Revert step 2 to STORE_URL the day the review clears.
  */
