@@ -1,10 +1,12 @@
-# Deploys production when a version tag is pushed:
+# Deploys production when a version tag is pushed, after the suites pass:
 #
 #   git tag v0.4.0 && git push origin v0.4.0
 #
-# One tag, one GitHub deployment, one entry in the repo's Deployments list.
-# Pushing to main without a tag deploys nothing once vercel.json sets
-# "main": false.
+# NOT the only way production deploys, and not meant to be. Every push to main
+# deploys too, through Vercel's Git integration ("main": true in vercel.json) —
+# the owner's call, 2026-12-04, so a change can be seen on the domain the
+# moment it is pushed. Do not set "main": false to make this the sole route.
+# A tag on a commit that is already live redeploys it; that is harmless.
 #
 # The build still happens on Vercel: `vercel deploy` uploads the checkout and
 # Vercel builds it with vercel.json, the same as a GitHub-integration deploy.
