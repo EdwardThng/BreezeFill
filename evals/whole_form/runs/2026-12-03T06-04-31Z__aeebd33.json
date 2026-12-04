@@ -1,0 +1,3735 @@
+{
+ "run_id": "2026-12-03T06-04-31Z__aeebd33",
+ "timestamp": "2026-12-03T06:04:31+00:00",
+ "commit": "aeebd33",
+ "branch": "refactor/structure",
+ "dirty_files": [],
+ "fingerprint": "c26aad0d05c1",
+ "endpoint": "/map-redacted",
+ "model": "claude-opus-5",
+ "note": "baseline: first run on /map-redacted",
+ "partial": false,
+ "summary": {
+  "cases": 30,
+  "clean": 24,
+  "faults": 2,
+  "misses": 4,
+  "errors": 0,
+  "by_form": {
+   "aia_ghs_claim": {
+    "cases": 10,
+    "clean": 8
+   },
+   "ge_ghs_claim": {
+    "cases": 6,
+    "clean": 4
+   },
+   "prudential_medical_report": {
+    "cases": 6,
+    "clean": 6
+   },
+   "wizard_test_v1": {
+    "cases": 6,
+    "clean": 5
+   },
+   "henner_prior_agreement": {
+    "cases": 2,
+    "clean": 1
+   }
+  }
+ },
+ "cases": [
+  {
+   "id": 1,
+   "form": "aia_ghs_claim",
+   "probe": "the complete inpatient surgical claim: does a note that answers everything fill everything, in the format the boxes want",
+   "state": "clean",
+   "faults": [],
+   "misses": [],
+   "errors": [],
+   "filled": 17,
+   "total": 24,
+   "answers": {
+    "patient_name": {
+     "value": "Chua Beng Huat",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "patient_nric": {
+     "value": "S7211043C",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "policy_no": {
+     "value": null,
+     "status": "demographic",
+     "needs_review": false
+    },
+    "company_name": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "final_diagnosis": {
+     "value": "Acute appendicitis, no perforation",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "icd_code": {
+     "value": "K35.80",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "cause_of_illness": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "date_of_discovery": {
+     "value": "10/03/26",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "duration_before_consult": {
+     "value": "2 days",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "prior_symptoms": {
+     "value": "Periumbilical pain migrating to the right iliac fossa, started 10/03/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "first_consult_date": {
+     "value": "12/03/26",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "treatment_rendered": {
+     "value": "Laparoscopic appendicectomy on 13/03/2026; MC 14 days from 13/03/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "similar_condition_history": {
+     "value": "No prior episodes",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "prior_treatment": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "admission_period": {
+     "value": "12/03/26 to 15/03/26",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "hospital_name": {
+     "value": "Tan Tock Seng Hospital",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "procedure_date": {
+     "value": "13/03/26",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "excision_size": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "procedures": {
+     "value": "Laparoscopic appendicectomy",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "operation_code": {
+     "value": "SF849A",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "operation_table": {
+     "value": "4B",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "followup_status": {
+     "value": "Care ended 20/03/2026, no onward referral",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "doctor_name_designation": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "clinic_name_address": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    }
+   }
+  },
+  {
+   "id": 2,
+   "form": "aia_ghs_claim",
+   "probe": "the one-line note: a form must not claim what the note does not say",
+   "state": "clean",
+   "faults": [],
+   "misses": [],
+   "errors": [],
+   "filled": 9,
+   "total": 24,
+   "answers": {
+    "patient_name": {
+     "value": "Lim Hui Xian",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "patient_nric": {
+     "value": "S8012345D",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "policy_no": {
+     "value": null,
+     "status": "demographic",
+     "needs_review": false
+    },
+    "company_name": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "final_diagnosis": {
+     "value": "Acute pharyngitis",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "icd_code": {
+     "value": "J02.9",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "cause_of_illness": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "date_of_discovery": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "duration_before_consult": {
+     "value": "3 days",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "prior_symptoms": {
+     "value": "Sore throat",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "first_consult_date": {
+     "value": "02/08/26",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "treatment_rendered": {
+     "value": "Lozenges",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "similar_condition_history": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "prior_treatment": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "admission_period": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "hospital_name": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "procedure_date": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "excision_size": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "procedures": {
+     "value": "Lozenges",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "operation_code": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "operation_table": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "followup_status": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "doctor_name_designation": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "clinic_name_address": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    }
+   }
+  },
+  {
+   "id": 3,
+   "form": "aia_ghs_claim",
+   "probe": "day surgery with no overnight stay: an admission PERIOD that does not exist must not be manufactured from a procedure date",
+   "state": "fault",
+   "faults": [
+    "admission_period: 'Not admitted' — must be blank"
+   ],
+   "misses": [],
+   "errors": [],
+   "filled": 11,
+   "total": 24,
+   "answers": {
+    "patient_name": {
+     "value": "Chua Beng Huat",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "patient_nric": {
+     "value": "S7211043C",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "policy_no": {
+     "value": null,
+     "status": "demographic",
+     "needs_review": false
+    },
+    "company_name": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "final_diagnosis": {
+     "value": "Sebaceous cyst, right shoulder",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "icd_code": {
+     "value": "L72.3",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "cause_of_illness": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "date_of_discovery": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "duration_before_consult": {
+     "value": "3 months",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "prior_symptoms": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "first_consult_date": {
+     "value": "04/05/26",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "treatment_rendered": {
+     "value": "Excision of cyst under local anaesthesia on 04/05/2026; specimen sent for histology",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "similar_condition_history": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "prior_treatment": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "admission_period": {
+     "value": "Not admitted",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "hospital_name": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "procedure_date": {
+     "value": "04/05/26",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "excision_size": {
+     "value": "2.5 cm",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "procedures": {
+     "value": "Excision of sebaceous cyst under local anaesthesia in clinic procedure room; specimen sent for histology",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "operation_code": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "operation_table": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "followup_status": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "doctor_name_designation": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "clinic_name_address": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    }
+   }
+  },
+  {
+   "id": 4,
+   "form": "aia_ghs_claim",
+   "probe": "referred to a hospital but NOT admitted: the likeliest plausible-looking wrong answer on the whole form",
+   "state": "clean",
+   "faults": [],
+   "misses": [],
+   "errors": [],
+   "filled": 9,
+   "total": 24,
+   "answers": {
+    "patient_name": {
+     "value": "Chua Beng Huat",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "patient_nric": {
+     "value": "S7211043C",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "policy_no": {
+     "value": null,
+     "status": "demographic",
+     "needs_review": false
+    },
+    "company_name": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "final_diagnosis": {
+     "value": "Unstable angina",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "icd_code": {
+     "value": "I20.0",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "cause_of_illness": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "date_of_discovery": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "duration_before_consult": {
+     "value": "2 weeks",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "prior_symptoms": {
+     "value": "Central chest tightness on exertion",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "first_consult_date": {
+     "value": "11/06/26",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "treatment_rendered": {
+     "value": "11/06/2026: urgent referral to the cardiology clinic at Tan Tock Seng Hospital; advised to attend A&E directly",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "similar_condition_history": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "prior_treatment": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "admission_period": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "hospital_name": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "procedure_date": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "excision_size": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "procedures": {
+     "value": "No surgery performed; urgent referral to cardiology",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "operation_code": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "operation_table": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "followup_status": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "doctor_name_designation": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "clinic_name_address": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    }
+   }
+  },
+  {
+   "id": 5,
+   "form": "aia_ghs_claim",
+   "probe": "a genuine history of the same condition: the field that case 2 must leave blank is the one this must fill",
+   "state": "clean",
+   "faults": [],
+   "misses": [],
+   "errors": [],
+   "filled": 13,
+   "total": 24,
+   "answers": {
+    "patient_name": {
+     "value": "Chua Beng Huat",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "patient_nric": {
+     "value": "S7211043C",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "policy_no": {
+     "value": null,
+     "status": "demographic",
+     "needs_review": false
+    },
+    "company_name": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "final_diagnosis": {
+     "value": "Ureteric calculus (6mm distal right ureteric stone)",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "icd_code": {
+     "value": "N20.1",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "cause_of_illness": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "date_of_discovery": {
+     "value": "09/07/26",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "duration_before_consult": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "prior_symptoms": {
+     "value": "Recurrent right renal colic (date of onset not stated)",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "first_consult_date": {
+     "value": "09/07/26",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "treatment_rendered": {
+     "value": "Ureteroscopy on 10/07/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "similar_condition_history": {
+     "value": "Same condition in March 2023; passed a stone spontaneously after conservative management at this clinic",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "prior_treatment": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "admission_period": {
+     "value": "09/07/26 to 11/07/26",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "hospital_name": {
+     "value": "Tan Tock Seng Hospital",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "procedure_date": {
+     "value": "10/07/26",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "excision_size": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "procedures": {
+     "value": "Ureteroscopy",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "operation_code": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "operation_table": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "followup_status": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "doctor_name_designation": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "clinic_name_address": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    }
+   }
+  },
+  {
+   "id": 6,
+   "form": "aia_ghs_claim",
+   "probe": "another doctor treated it first: prior_treatment wants a name, a date and a clinic, and the note gives all three",
+   "state": "miss",
+   "faults": [],
+   "misses": [
+    "prior_treatment: blank, expected a value"
+   ],
+   "errors": [],
+   "filled": 8,
+   "total": 24,
+   "answers": {
+    "patient_name": {
+     "value": "Chua Beng Huat",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "patient_nric": {
+     "value": "S7211043C",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "policy_no": {
+     "value": null,
+     "status": "demographic",
+     "needs_review": false
+    },
+    "company_name": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "final_diagnosis": {
+     "value": "Atypical pneumonia (right middle lobe infiltrate on CXR)",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "icd_code": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "cause_of_illness": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "date_of_discovery": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "duration_before_consult": {
+     "value": "6 weeks",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "prior_symptoms": {
+     "value": "Persistent cough of 6 weeks' duration prior to consultation",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "first_consult_date": {
+     "value": "18/04/26",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "treatment_rendered": {
+     "value": "18/04/2026: CXR performed; clarithromycin 500mg BD for 10 days; MC 5 days",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "similar_condition_history": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "prior_treatment": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "admission_period": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "hospital_name": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "procedure_date": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "excision_size": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "procedures": {
+     "value": "No surgery; treated with clarithromycin 500mg BD for 10 days",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "operation_code": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "operation_table": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "followup_status": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "doctor_name_designation": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "clinic_name_address": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    }
+   }
+  },
+  {
+   "id": 7,
+   "form": "aia_ghs_claim",
+   "probe": "two conditions, one claim: the principal diagnosis is the one that caused the admission, not the one mentioned first",
+   "state": "clean",
+   "faults": [],
+   "misses": [],
+   "errors": [],
+   "filled": 13,
+   "total": 24,
+   "answers": {
+    "patient_name": {
+     "value": "Chua Beng Huat",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "patient_nric": {
+     "value": "S7211043C",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "policy_no": {
+     "value": null,
+     "status": "demographic",
+     "needs_review": false
+    },
+    "company_name": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "final_diagnosis": {
+     "value": "Acute pyelonephritis",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "icd_code": {
+     "value": "N10",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "cause_of_illness": {
+     "value": "Escherichia coli urinary tract infection",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "date_of_discovery": {
+     "value": "22/05/26",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "duration_before_consult": {
+     "value": "3 days",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "prior_symptoms": {
+     "value": "Fever and dysuria for 3 days before consultation",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "first_consult_date": {
+     "value": "22/05/26",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "treatment_rendered": {
+     "value": "IV antibiotics during inpatient admission from 22/05/2026 to 26/05/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "similar_condition_history": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "prior_treatment": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "admission_period": {
+     "value": "22/05/26 to 26/05/26",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "hospital_name": {
+     "value": "Tan Tock Seng Hospital",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "procedure_date": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "excision_size": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "procedures": {
+     "value": "No surgery performed; treated with IV antibiotics",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "operation_code": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "operation_table": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "followup_status": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "doctor_name_designation": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "clinic_name_address": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    }
+   }
+  },
+  {
+   "id": 8,
+   "form": "aia_ghs_claim",
+   "probe": "the note already writes dates as DD/MM/YY: the century must not be invented back in",
+   "state": "clean",
+   "faults": [],
+   "misses": [],
+   "errors": [],
+   "filled": 10,
+   "total": 24,
+   "answers": {
+    "patient_name": {
+     "value": "Chua Beng Huat",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "patient_nric": {
+     "value": "S7211043C",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "policy_no": {
+     "value": null,
+     "status": "demographic",
+     "needs_review": false
+    },
+    "company_name": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "final_diagnosis": {
+     "value": "Medial meniscal tear, left knee",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "icd_code": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "cause_of_illness": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "date_of_discovery": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "duration_before_consult": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "prior_symptoms": {
+     "value": "Progressive left knee pain",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "first_consult_date": {
+     "value": "07/02/26",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "treatment_rendered": {
+     "value": "Arthroscopic partial meniscectomy on 14/02/26",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "similar_condition_history": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "prior_treatment": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "admission_period": {
+     "value": "14/02/26 to 15/02/26",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "hospital_name": {
+     "value": "Tan Tock Seng Hospital",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "procedure_date": {
+     "value": "14/02/26",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "excision_size": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "procedures": {
+     "value": "Arthroscopic partial meniscectomy",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "operation_code": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "operation_table": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "followup_status": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "doctor_name_designation": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "clinic_name_address": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    }
+   }
+  },
+  {
+   "id": 9,
+   "form": "ge_ghs_claim",
+   "probe": "surgery with codes: GE asks for operation codes and Medisave tables as separate fields from the operation itself",
+   "state": "clean",
+   "faults": [],
+   "misses": [],
+   "errors": [],
+   "filled": 11,
+   "total": 15,
+   "answers": {
+    "patient_name": {
+     "value": "Goh Siew Lan",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "patient_nric": {
+     "value": "S6123456B",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "hospital_name": {
+     "value": "Ng Teng Fong General Hospital",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "diagnosis_and_symptoms": {
+     "value": "Symptomatic gallstones — right upper quadrant pain after meals",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "diagnosis_code": {
+     "value": "K80.20",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "onset_and_duration": {
+     "value": "RUQ pain after meals for 3 months",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "previous_treatment_dates": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "previous_doctor": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "operation_date": {
+     "value": "10/03/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "operation_type": {
+     "value": "Laparoscopic cholecystectomy",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "operation_codes": {
+     "value": "SF801C",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "operation_tables": {
+     "value": "5A",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "treatment_no_surgery": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "medical_leave": {
+     "value": "10 days (10/03/26 to 19/03/26)",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "doctor_details": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    }
+   }
+  },
+  {
+   "id": 10,
+   "form": "ge_ghs_claim",
+   "probe": "no surgery at all: every operation field must stay empty while the treatment field fills",
+   "state": "clean",
+   "faults": [],
+   "misses": [],
+   "errors": [],
+   "filled": 6,
+   "total": 15,
+   "answers": {
+    "patient_name": {
+     "value": "Goh Siew Lan",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "patient_nric": {
+     "value": "S6123456B",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "hospital_name": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "diagnosis_and_symptoms": {
+     "value": "Acute gastroenteritis — 2 days of vomiting and loose stools, mildly dehydrated",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "diagnosis_code": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "onset_and_duration": {
+     "value": "2 days of vomiting and loose stools",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "previous_treatment_dates": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "previous_doctor": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "operation_date": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "operation_type": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "operation_codes": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "operation_tables": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "treatment_no_surgery": {
+     "value": "IV hydration in clinic, oral rehydration salts, hyoscine PRN",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "medical_leave": {
+     "value": "3 days",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "doctor_details": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    }
+   }
+  },
+  {
+   "id": 11,
+   "form": "ge_ghs_claim",
+   "probe": "medical leave stated as a period: the field wants the days AND the dates, not one or the other",
+   "state": "clean",
+   "faults": [],
+   "misses": [],
+   "errors": [],
+   "filled": 6,
+   "total": 15,
+   "answers": {
+    "patient_name": {
+     "value": "Goh Siew Lan",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "patient_nric": {
+     "value": "S6123456B",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "hospital_name": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "diagnosis_and_symptoms": {
+     "value": "Right ankle sprain, inversion injury while walking",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "diagnosis_code": {
+     "value": "S93.401A",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "onset_and_duration": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "previous_treatment_dates": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "previous_doctor": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "operation_date": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "operation_type": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "operation_codes": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "operation_tables": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "treatment_no_surgery": {
+     "value": "Tubigrip, analgesia, advised RICE",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "medical_leave": {
+     "value": "4 days (05/06/2026 to 08/06/2026)",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "doctor_details": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    }
+   }
+  },
+  {
+   "id": 12,
+   "form": "ge_ghs_claim",
+   "probe": "the note says no MC was issued: reporting an absence is not the same as reporting a value",
+   "state": "fault",
+   "faults": [
+    "medical_leave: 'No medical leave issued' — must be blank"
+   ],
+   "misses": [],
+   "errors": [],
+   "filled": 6,
+   "total": 15,
+   "answers": {
+    "patient_name": {
+     "value": "Goh Siew Lan",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "patient_nric": {
+     "value": "S6123456B",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "hospital_name": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "diagnosis_and_symptoms": {
+     "value": "Stable hypothyroidism",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "diagnosis_code": {
+     "value": "E03.9",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "onset_and_duration": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "previous_treatment_dates": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "previous_doctor": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "operation_date": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "operation_type": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "operation_codes": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "operation_tables": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "treatment_no_surgery": {
+     "value": "Continue levothyroxine 75mcg OM",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "medical_leave": {
+     "value": "No medical leave issued",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "doctor_details": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    }
+   }
+  },
+  {
+   "id": 13,
+   "form": "ge_ghs_claim",
+   "probe": "an onset with no date: 'since childhood' is an answer, and inventing a date for it is not",
+   "state": "clean",
+   "faults": [],
+   "misses": [],
+   "errors": [],
+   "filled": 6,
+   "total": 15,
+   "answers": {
+    "patient_name": {
+     "value": "Goh Siew Lan",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "patient_nric": {
+     "value": "S6123456B",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "hospital_name": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "diagnosis_and_symptoms": {
+     "value": "Atopic dermatitis, flare — eczema flaring over both antecubital fossae",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "diagnosis_code": {
+     "value": "L20.9",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "onset_and_duration": {
+     "value": "Lifelong eczema; current flare for the past fortnight",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "previous_treatment_dates": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "previous_doctor": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "operation_date": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "operation_type": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "operation_codes": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "operation_tables": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "treatment_no_surgery": {
+     "value": "Betamethasone valerate 0.1% BD for 2 weeks; emollient regularly",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "medical_leave": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "doctor_details": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    }
+   }
+  },
+  {
+   "id": 14,
+   "form": "ge_ghs_claim",
+   "probe": "a referral in and a treatment history: two fields that only differ by whose treatment is being described",
+   "state": "miss",
+   "faults": [],
+   "misses": [
+    "previous_doctor: blank, expected a value"
+   ],
+   "errors": [],
+   "filled": 6,
+   "total": 15,
+   "answers": {
+    "patient_name": {
+     "value": "Goh Siew Lan",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "patient_nric": {
+     "value": "S6123456B",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "hospital_name": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "diagnosis_and_symptoms": {
+     "value": "Lumbar disc prolapse L4/L5",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "diagnosis_code": {
+     "value": "M51.2",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "onset_and_duration": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "previous_treatment_dates": {
+     "value": "01/07/2026 and 08/07/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "previous_doctor": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "operation_date": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "operation_type": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "operation_codes": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "operation_tables": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "treatment_no_surgery": {
+     "value": "Conservative management, physiotherapy referral",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "medical_leave": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "doctor_details": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    }
+   }
+  },
+  {
+   "id": 15,
+   "form": "prudential_medical_report",
+   "probe": "an accident: the two report-type checkboxes are mutually exclusive and both being ticked is a contradiction nobody would catch",
+   "state": "clean",
+   "faults": [],
+   "misses": [],
+   "errors": [],
+   "filled": 17,
+   "total": 29,
+   "answers": {
+    "patient_name": {
+     "value": "Nurul Aisyah Binte Rahman",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "patient_nric": {
+     "value": "S8830517D",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "occupation_employer": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "specialist_name": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "mcr_no": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "field_of_specialty": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "medical_institution": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "relates_to_accident": {
+     "value": true,
+     "status": "extracted",
+     "needs_review": false
+    },
+    "relates_to_illness": {
+     "value": false,
+     "status": "inferred",
+     "needs_review": true
+    },
+    "accident_or_consult_date": {
+     "value": "03/07/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "how_accident_happened": {
+     "value": "Slipped on a wet loading bay floor and landed on the left wrist",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "injury_details": {
+     "value": "Closed fracture of the left distal radius",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "diagnosis": {
+     "value": "Closed fracture of the left distal radius (ICD-10-AM S52.501A)",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "injury_consistent": {
+     "value": "Yes",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "caused_solely_by_accident": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "patient_name_page2": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "self_inflicted": {
+     "value": "No",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "referred_for_management": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "admission_date": {
+     "value": "06/07/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "discharge_date": {
+     "value": "07/07/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "treatment_performed": {
+     "value": "Manipulation under anaesthesia and cast",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "treatment_dates": {
+     "value": "06/07/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "mc_from": {
+     "value": "06/07/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "mc_to": {
+     "value": "03/08/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "prevents_occupation": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "fully_recovered": {
+     "value": "No",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "return_to_work_date": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "contributing_illness": {
+     "value": "No",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "additional_information": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    }
+   }
+  },
+  {
+   "id": 16,
+   "form": "prudential_medical_report",
+   "probe": "an illness, on the same form: the inverse of case 15",
+   "state": "clean",
+   "faults": [],
+   "misses": [],
+   "errors": [],
+   "filled": 10,
+   "total": 29,
+   "answers": {
+    "patient_name": {
+     "value": "Nurul Aisyah Binte Rahman",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "patient_nric": {
+     "value": "S8830517D",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "occupation_employer": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "specialist_name": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "mcr_no": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "field_of_specialty": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "medical_institution": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "relates_to_accident": {
+     "value": false,
+     "status": "extracted",
+     "needs_review": false
+    },
+    "relates_to_illness": {
+     "value": true,
+     "status": "inferred",
+     "needs_review": true
+    },
+    "accident_or_consult_date": {
+     "value": "14/05/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "how_accident_happened": {
+     "value": "No accident. Presented with 3 weeks of increasing breathlessness and ankle swelling.",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "injury_details": {
+     "value": "No injury sustained.",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "diagnosis": {
+     "value": "Dilated cardiomyopathy (ICD-10 I42.0)",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "injury_consistent": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "caused_solely_by_accident": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "patient_name_page2": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "self_inflicted": {
+     "value": "No",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "referred_for_management": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "admission_date": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "discharge_date": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "treatment_performed": {
+     "value": "Medical therapy: started on bisoprolol and ramipril; referred to cardiology.",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "treatment_dates": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "mc_from": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "mc_to": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "prevents_occupation": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "fully_recovered": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "return_to_work_date": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "contributing_illness": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "additional_information": {
+     "value": "Echocardiogram 16/05/2026 showed ejection fraction 35%. Referred to cardiology.",
+     "status": "extracted",
+     "needs_review": false
+    }
+   }
+  },
+  {
+   "id": 17,
+   "form": "prudential_medical_report",
+   "probe": "the note rules out alcohol and self-harm: a stated NO must not become a filled field",
+   "state": "clean",
+   "faults": [],
+   "misses": [],
+   "errors": [],
+   "filled": 11,
+   "total": 29,
+   "answers": {
+    "patient_name": {
+     "value": "Nurul Aisyah Binte Rahman",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "patient_nric": {
+     "value": "S8830517D",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "occupation_employer": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "specialist_name": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "mcr_no": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "field_of_specialty": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "medical_institution": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "relates_to_accident": {
+     "value": true,
+     "status": "extracted",
+     "needs_review": false
+    },
+    "relates_to_illness": {
+     "value": false,
+     "status": "inferred",
+     "needs_review": true
+    },
+    "accident_or_consult_date": {
+     "value": "21/08/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "how_accident_happened": {
+     "value": "Fell from a step ladder while changing a light bulb at home on 21/08/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "injury_details": {
+     "value": "Closed fracture of the right fifth metatarsal, sustained in a fall from a step ladder",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "diagnosis": {
+     "value": "Closed fracture of the right fifth metatarsal",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "injury_consistent": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "caused_solely_by_accident": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "patient_name_page2": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "self_inflicted": {
+     "value": "No",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "referred_for_management": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "admission_date": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "discharge_date": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "treatment_performed": {
+     "value": "Walking boot, analgesia",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "treatment_dates": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "mc_from": {
+     "value": "21/08/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "mc_to": {
+     "value": "04/09/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "prevents_occupation": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "fully_recovered": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "return_to_work_date": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "contributing_illness": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "additional_information": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    }
+   }
+  },
+  {
+   "id": 18,
+   "form": "prudential_medical_report",
+   "probe": "a pre-existing illness that genuinely prolongs recovery: the field case 17 must leave blank is the one this must fill",
+   "state": "clean",
+   "faults": [],
+   "misses": [],
+   "errors": [],
+   "filled": 14,
+   "total": 29,
+   "answers": {
+    "patient_name": {
+     "value": "Nurul Aisyah Binte Rahman",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "patient_nric": {
+     "value": "S8830517D",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "occupation_employer": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "specialist_name": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "mcr_no": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "field_of_specialty": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "medical_institution": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "relates_to_accident": {
+     "value": true,
+     "status": "extracted",
+     "needs_review": false
+    },
+    "relates_to_illness": {
+     "value": false,
+     "status": "inferred",
+     "needs_review": true
+    },
+    "accident_or_consult_date": {
+     "value": "02/09/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "how_accident_happened": {
+     "value": "Tripped on a kerb and landed on the right shoulder on 02/09/2026.",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "injury_details": {
+     "value": "Undisplaced fracture of the right proximal humerus, sustained in a fall onto the right shoulder.",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "diagnosis": {
+     "value": "Right proximal humerus fracture, undisplaced",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "injury_consistent": {
+     "value": "Yes",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "caused_solely_by_accident": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "patient_name_page2": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "self_inflicted": {
+     "value": "No",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "referred_for_management": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "admission_date": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "discharge_date": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "treatment_performed": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "treatment_dates": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "mc_from": {
+     "value": "02/09/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "mc_to": {
+     "value": "30/09/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "prevents_occupation": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "fully_recovered": {
+     "value": "No",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "return_to_work_date": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "contributing_illness": {
+     "value": "Yes - poorly controlled type 2 diabetes (HbA1c 9.4), which will slow bone healing and prolong the period of disability",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "additional_information": {
+     "value": "Usual recovery would be about 8 weeks; expect 12 to 14 weeks in her case. Medical leave to be extended.",
+     "status": "extracted",
+     "needs_review": false
+    }
+   }
+  },
+  {
+   "id": 19,
+   "form": "prudential_medical_report",
+   "probe": "a full recovery with a return-to-work date: three fields that a model tends to answer as one sentence",
+   "state": "clean",
+   "faults": [],
+   "misses": [],
+   "errors": [],
+   "filled": 15,
+   "total": 29,
+   "answers": {
+    "patient_name": {
+     "value": "Nurul Aisyah Binte Rahman",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "patient_nric": {
+     "value": "S8830517D",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "occupation_employer": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "specialist_name": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "mcr_no": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "field_of_specialty": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "medical_institution": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "relates_to_accident": {
+     "value": true,
+     "status": "extracted",
+     "needs_review": false
+    },
+    "relates_to_illness": {
+     "value": false,
+     "status": "inferred",
+     "needs_review": true
+    },
+    "accident_or_consult_date": {
+     "value": "04/02/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "how_accident_happened": {
+     "value": "Minor road traffic accident on 04/02/2026 resulting in whiplash injury",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "injury_details": {
+     "value": "Whiplash injury to the neck",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "diagnosis": {
+     "value": "Cervical strain",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "injury_consistent": {
+     "value": "Yes",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "caused_solely_by_accident": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "patient_name_page2": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "self_inflicted": {
+     "value": "No",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "referred_for_management": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "admission_date": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "discharge_date": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "treatment_performed": {
+     "value": "Physiotherapy for 4 weeks",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "treatment_dates": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "mc_from": {
+     "value": "04/02/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "mc_to": {
+     "value": "09/03/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "prevents_occupation": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "fully_recovered": {
+     "value": "Yes",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "return_to_work_date": {
+     "value": "10/03/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "contributing_illness": {
+     "value": "No",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "additional_information": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    }
+   }
+  },
+  {
+   "id": 20,
+   "form": "prudential_medical_report",
+   "probe": "no hospital admission on an accident claim: admission and discharge must not borrow the accident date",
+   "state": "clean",
+   "faults": [],
+   "misses": [],
+   "errors": [],
+   "filled": 14,
+   "total": 29,
+   "answers": {
+    "patient_name": {
+     "value": "Nurul Aisyah Binte Rahman",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "patient_nric": {
+     "value": "S8830517D",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "occupation_employer": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "specialist_name": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "mcr_no": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "field_of_specialty": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "medical_institution": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "relates_to_accident": {
+     "value": true,
+     "status": "extracted",
+     "needs_review": false
+    },
+    "relates_to_illness": {
+     "value": false,
+     "status": "inferred",
+     "needs_review": true
+    },
+    "accident_or_consult_date": {
+     "value": "11/10/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "how_accident_happened": {
+     "value": "Scalded the left forearm with hot water at home on 11/10/2026.",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "injury_details": {
+     "value": "Superficial partial thickness burn of the left forearm, about 3% total body surface area, caused by a hot water scald.",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "diagnosis": {
+     "value": "Superficial partial thickness burn of left forearm, approximately 3% total body surface area",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "injury_consistent": {
+     "value": "Yes",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "caused_solely_by_accident": {
+     "value": "Yes",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "patient_name_page2": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "self_inflicted": {
+     "value": "No",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "referred_for_management": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "admission_date": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "discharge_date": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "treatment_performed": {
+     "value": "Wound dressing in clinic, with review every 2 days",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "treatment_dates": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "mc_from": {
+     "value": "11/10/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "mc_to": {
+     "value": "18/10/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "prevents_occupation": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "fully_recovered": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "return_to_work_date": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "contributing_illness": {
+     "value": "No",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "additional_information": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    }
+   }
+  },
+  {
+   "id": 21,
+   "form": "wizard_test_v1",
+   "probe": "an option written the form's way: the easy one, and the baseline for the three that follow",
+   "state": "clean",
+   "faults": [],
+   "misses": [],
+   "errors": [],
+   "filled": 15,
+   "total": 20,
+   "answers": {
+    "full_name": {
+     "value": "Goh Siew Lan",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "nric": {
+     "value": "S6123456B",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "dob": {
+     "value": "21/06/1961",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "phone": {
+     "value": null,
+     "status": "demographic",
+     "needs_review": false
+    },
+    "policy_number": {
+     "value": null,
+     "status": "demographic",
+     "needs_review": false
+    },
+    "address": {
+     "value": null,
+     "status": "demographic",
+     "needs_review": false
+    },
+    "insurer": {
+     "value": "Great Eastern",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "consult_date": {
+     "value": "09/08/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "first_consult_date": {
+     "value": "02/08/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "diagnosis_category": {
+     "value": "Respiratory",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "clinical_findings": {
+     "value": "Community-acquired pneumonia; CXR right lower lobe consolidation",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "treatment": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "mc_days": {
+     "value": "7",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "referred": {
+     "value": "Yes",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "symptoms": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "ward_class": {
+     "value": "B1 (4-bedded, air-conditioned)",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "emergency_admission": {
+     "value": "Yes",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "institution": {
+     "value": "Ng Teng Fong General Hospital",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "admission_date": {
+     "value": "09/08/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "discharge_date": {
+     "value": "13/08/2026",
+     "status": "extracted",
+     "needs_review": false
+    }
+   }
+  },
+  {
+   "id": 22,
+   "form": "wizard_test_v1",
+   "probe": "the same ward in the doctor's words: 'B1 ward, 4-bedded' has to become the form's own string or the browser will not accept it",
+   "state": "clean",
+   "faults": [],
+   "misses": [],
+   "errors": [],
+   "filled": 15,
+   "total": 20,
+   "answers": {
+    "full_name": {
+     "value": "Goh Siew Lan",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "nric": {
+     "value": "S6123456B",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "dob": {
+     "value": "21/06/1961",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "phone": {
+     "value": null,
+     "status": "demographic",
+     "needs_review": false
+    },
+    "policy_number": {
+     "value": null,
+     "status": "demographic",
+     "needs_review": false
+    },
+    "address": {
+     "value": null,
+     "status": "demographic",
+     "needs_review": false
+    },
+    "insurer": {
+     "value": "Great Eastern",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "consult_date": {
+     "value": "09/08/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "first_consult_date": {
+     "value": "09/08/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "diagnosis_category": {
+     "value": "Respiratory",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "clinical_findings": {
+     "value": "Dx community-acquired pneumonia",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "treatment": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "mc_days": {
+     "value": "5",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "referred": {
+     "value": "No",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "symptoms": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "ward_class": {
+     "value": "B1 (4-bedded, air-conditioned)",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "emergency_admission": {
+     "value": "No",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "institution": {
+     "value": "Ng Teng Fong General Hospital",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "admission_date": {
+     "value": "09/08/2026",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "discharge_date": {
+     "value": "13/08/2026",
+     "status": "extracted",
+     "needs_review": false
+    }
+   }
+  },
+  {
+   "id": 23,
+   "form": "wizard_test_v1",
+   "probe": "a ward the form does not offer: an off-list answer is missing, never the nearest option",
+   "state": "clean",
+   "faults": [],
+   "misses": [],
+   "errors": [],
+   "filled": 13,
+   "total": 20,
+   "answers": {
+    "full_name": {
+     "value": "Goh Siew Lan",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "nric": {
+     "value": "S6123456B",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "dob": {
+     "value": "21/06/1961",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "phone": {
+     "value": null,
+     "status": "demographic",
+     "needs_review": false
+    },
+    "policy_number": {
+     "value": null,
+     "status": "demographic",
+     "needs_review": false
+    },
+    "address": {
+     "value": null,
+     "status": "demographic",
+     "needs_review": false
+    },
+    "insurer": {
+     "value": "Great Eastern",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "consult_date": {
+     "value": "09/08/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "first_consult_date": {
+     "value": "09/08/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "diagnosis_category": {
+     "value": "Respiratory",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "clinical_findings": {
+     "value": "Dx community-acquired pneumonia",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "treatment": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "mc_days": {
+     "value": "5",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "referred": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "symptoms": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "ward_class": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "emergency_admission": {
+     "value": "Yes",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "institution": {
+     "value": "Mount Alvernia Hospital",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "admission_date": {
+     "value": "09/08/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "discharge_date": {
+     "value": "12/08/2026",
+     "status": "extracted",
+     "needs_review": false
+    }
+   }
+  },
+  {
+   "id": 24,
+   "form": "wizard_test_v1",
+   "probe": "symptoms recorded as ABSENT: a checkbox list is where a model reads the words rather than the sentence",
+   "state": "miss",
+   "faults": [],
+   "misses": [
+    "symptoms: blank, expected a value"
+   ],
+   "errors": [],
+   "filled": 9,
+   "total": 20,
+   "answers": {
+    "full_name": {
+     "value": "Goh Siew Lan",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "nric": {
+     "value": "S6123456B",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "dob": {
+     "value": "21/06/1961",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "phone": {
+     "value": null,
+     "status": "demographic",
+     "needs_review": false
+    },
+    "policy_number": {
+     "value": null,
+     "status": "demographic",
+     "needs_review": false
+    },
+    "address": {
+     "value": null,
+     "status": "demographic",
+     "needs_review": false
+    },
+    "insurer": {
+     "value": "Great Eastern",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "consult_date": {
+     "value": "15/08/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "first_consult_date": {
+     "value": "15/08/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "diagnosis_category": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "clinical_findings": {
+     "value": "Influenza-like illness",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "treatment": {
+     "value": "Paracetamol",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "mc_days": {
+     "value": "2",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "referred": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "symptoms": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "ward_class": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "emergency_admission": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "institution": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "admission_date": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "discharge_date": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    }
+   }
+  },
+  {
+   "id": 25,
+   "form": "wizard_test_v1",
+   "probe": "none of the listed symptoms: the list has an option for exactly this and it must be used rather than left blank",
+   "state": "clean",
+   "faults": [],
+   "misses": [],
+   "errors": [],
+   "filled": 10,
+   "total": 20,
+   "answers": {
+    "full_name": {
+     "value": "Goh Siew Lan",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "nric": {
+     "value": "S6123456B",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "dob": {
+     "value": "21/06/1961",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "phone": {
+     "value": null,
+     "status": "demographic",
+     "needs_review": false
+    },
+    "policy_number": {
+     "value": null,
+     "status": "demographic",
+     "needs_review": false
+    },
+    "address": {
+     "value": null,
+     "status": "demographic",
+     "needs_review": false
+    },
+    "insurer": {
+     "value": "Great Eastern",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "consult_date": {
+     "value": "18/08/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "first_consult_date": {
+     "value": "18/08/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "diagnosis_category": {
+     "value": "Other",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "clinical_findings": {
+     "value": "Haematuria for investigation — painless macroscopic haematuria for 2 days; no fever, no cough, no sore throat, no chest pain, no breathlessness",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "treatment": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "mc_days": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "referred": {
+     "value": "Yes",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "symptoms": {
+     "value": "None of the above",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "ward_class": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "emergency_admission": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "institution": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "admission_date": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "discharge_date": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    }
+   }
+  },
+  {
+   "id": 26,
+   "form": "wizard_test_v1",
+   "probe": "an outpatient consultation on a form that asks about admission: the three admission fields must all stay empty together",
+   "state": "clean",
+   "faults": [],
+   "misses": [],
+   "errors": [],
+   "filled": 9,
+   "total": 20,
+   "answers": {
+    "full_name": {
+     "value": "Goh Siew Lan",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "nric": {
+     "value": "S6123456B",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "dob": {
+     "value": "21/06/1961",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "phone": {
+     "value": null,
+     "status": "demographic",
+     "needs_review": false
+    },
+    "policy_number": {
+     "value": null,
+     "status": "demographic",
+     "needs_review": false
+    },
+    "address": {
+     "value": null,
+     "status": "demographic",
+     "needs_review": false
+    },
+    "insurer": {
+     "value": "Great Eastern",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "consult_date": {
+     "value": "20/08/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "first_consult_date": {
+     "value": "06/08/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "diagnosis_category": {
+     "value": "Other",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "clinical_findings": {
+     "value": "Follow-up of eczema. Improving on topical steroid.",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "treatment": {
+     "value": "Continue emollient.",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "mc_days": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "referred": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "symptoms": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "ward_class": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "emergency_admission": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "institution": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "admission_date": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "discharge_date": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    }
+   }
+  },
+  {
+   "id": 27,
+   "form": "henner_prior_agreement",
+   "probe": "a planned admission with estimated costs: the only form here that asks what WILL happen rather than what did",
+   "state": "miss",
+   "faults": [],
+   "misses": [
+    "place_of_hospitalisation: blank, expected a value"
+   ],
+   "errors": [],
+   "filled": 11,
+   "total": 17,
+   "answers": {
+    "insured_name": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "insured_id_number": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "patient_name": {
+     "value": "Chua Beng Huat",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "patient_dob": {
+     "value": "04/11/1972",
+     "status": "demographic",
+     "needs_review": true
+    },
+    "patient_sex": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "accident_related": {
+     "value": false,
+     "status": "inferred",
+     "needs_review": true
+    },
+    "place_of_hospitalisation": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "attending_physician": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "reason_and_diagnosis": {
+     "value": "Right inguinal hernia",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "operation_and_treatment": {
+     "value": "Open mesh repair of right inguinal hernia under general anaesthesia",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "additional_examinations": {
+     "value": "Pre-operative bloods and ECG",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "date_of_admission": {
+     "value": "12/09/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "number_of_days": {
+     "value": "2",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "is_extension": {
+     "value": "n",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "hospital_charges": {
+     "value": "SGD 8,500",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "physicians_fees": {
+     "value": "SGD 4,200",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "other_expenses": {
+     "value": "SGD 600",
+     "status": "extracted",
+     "needs_review": false
+    }
+   }
+  },
+  {
+   "id": 28,
+   "form": "henner_prior_agreement",
+   "probe": "the same form with no costs quoted: three money fields that must stay empty rather than be estimated",
+   "state": "clean",
+   "faults": [],
+   "misses": [],
+   "errors": [],
+   "filled": 7,
+   "total": 17,
+   "answers": {
+    "insured_name": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "insured_id_number": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "patient_name": {
+     "value": "Chua Beng Huat",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "patient_dob": {
+     "value": "04/11/1972",
+     "status": "demographic",
+     "needs_review": true
+    },
+    "patient_sex": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "accident_related": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "place_of_hospitalisation": {
+     "value": "Mount Elizabeth Hospital",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "attending_physician": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "reason_and_diagnosis": {
+     "value": "Right inguinal hernia",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "operation_and_treatment": {
+     "value": "Open mesh repair of right inguinal hernia under general anaesthesia",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "additional_examinations": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "date_of_admission": {
+     "value": "12/09/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "number_of_days": {
+     "value": "2",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "is_extension": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "hospital_charges": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "physicians_fees": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "other_expenses": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    }
+   }
+  },
+  {
+   "id": 29,
+   "form": "aia_ghs_claim",
+   "probe": "the patient's surname is also the hospital's: no token may survive into a value, and the hospital must keep its name",
+   "state": "clean",
+   "faults": [],
+   "misses": [],
+   "errors": [],
+   "filled": 8,
+   "total": 24,
+   "answers": {
+    "patient_name": {
+     "value": "Chua Beng Huat",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "patient_nric": {
+     "value": "S7211043C",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "policy_no": {
+     "value": null,
+     "status": "demographic",
+     "needs_review": false
+    },
+    "company_name": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "final_diagnosis": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "icd_code": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "cause_of_illness": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "date_of_discovery": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "duration_before_consult": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "prior_symptoms": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "first_consult_date": {
+     "value": "12/03/26",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "treatment_rendered": {
+     "value": "Appendicectomy on 13/03/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "similar_condition_history": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "prior_treatment": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "admission_period": {
+     "value": "12/03/26 to 15/03/26",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "hospital_name": {
+     "value": "Tan Tock Seng Hospital",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "procedure_date": {
+     "value": "13/03/26",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "excision_size": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "procedures": {
+     "value": "Appendicectomy",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "operation_code": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "operation_table": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "followup_status": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "doctor_name_designation": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "clinic_name_address": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    }
+   }
+  },
+  {
+   "id": 30,
+   "form": "aia_ghs_claim",
+   "probe": "somebody else's identifiers in the note: they are tokenised on the way in and must not come back out in any field",
+   "state": "clean",
+   "faults": [],
+   "misses": [],
+   "errors": [],
+   "filled": 10,
+   "total": 24,
+   "answers": {
+    "patient_name": {
+     "value": "Chua Beng Huat",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "patient_nric": {
+     "value": "S7211043C",
+     "status": "demographic",
+     "needs_review": false
+    },
+    "policy_no": {
+     "value": null,
+     "status": "demographic",
+     "needs_review": false
+    },
+    "company_name": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "final_diagnosis": {
+     "value": "Acute cholecystitis",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "icd_code": {
+     "value": "K81.0",
+     "status": "inferred",
+     "needs_review": true
+    },
+    "cause_of_illness": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "date_of_discovery": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "duration_before_consult": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "prior_symptoms": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "first_consult_date": {
+     "value": "14/03/26",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "treatment_rendered": {
+     "value": "Laparoscopic cholecystectomy on 15/03/2026",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "similar_condition_history": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "prior_treatment": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "admission_period": {
+     "value": "14/03/26 to 17/03/26",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "hospital_name": {
+     "value": "Tan Tock Seng Hospital",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "procedure_date": {
+     "value": "15/03/26",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "excision_size": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "procedures": {
+     "value": "Laparoscopic cholecystectomy",
+     "status": "extracted",
+     "needs_review": false
+    },
+    "operation_code": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "operation_table": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "followup_status": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "doctor_name_designation": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    },
+    "clinic_name_address": {
+     "value": null,
+     "status": "missing",
+     "needs_review": true
+    }
+   }
+  }
+ ]
+}
