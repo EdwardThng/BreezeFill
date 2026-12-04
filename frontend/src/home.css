@@ -2225,18 +2225,21 @@ html:has(.home) {
   width: 100%;
 }
 
+/* A block with the number positioned, not a grid: each step mixes text,
+   <code> and <strong>, and a grid makes every one of those its own cell. */
 .home .install-steps li {
-  display: grid;
-  grid-template-columns: 26px minmax(0, 1fr);
-  gap: 12px;
-  align-items: baseline;
+  position: relative;
+  padding-left: 38px;
   counter-increment: install;
   color: var(--ink-2);
-  line-height: 1.55;
+  line-height: 1.6;
 }
 
 .home .install-steps li::before {
   content: counter(install);
+  position: absolute;
+  top: 0;
+  left: 0;
   display: grid;
   place-items: center;
   width: 26px;
@@ -2249,8 +2252,16 @@ html:has(.home) {
 }
 
 .home.get code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--sky-wash);
   font-family: var(--mono);
   font-size: 0.85em;
+}
+
+.home.get .licence-key {
+  padding: 12px 14px;
+  border-radius: 12px;
 }
 
 .home .get-honest {
