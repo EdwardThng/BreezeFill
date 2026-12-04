@@ -1972,3 +1972,331 @@ html:has(.home) {
     clip-path: none;
   }
 }
+
+/* --- #/get: subscribe, then install ------------------------------------- */
+/*
+ * The buying page in the homepage's world: one sky tile carrying the price and
+ * the two steps as white cards, the honest paragraph on the pale ground under
+ * it. Steps use the homepage's state grammar — dashed means not yet, solid
+ * navy means done.
+ */
+
+.home.get {
+  padding-bottom: 0;
+}
+
+.home .get-tile {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  align-items: start;
+  gap: clamp(32px, 5vw, 80px);
+  margin: var(--inset);
+  padding: clamp(32px, 5vw, 64px) clamp(20px, 4.5vw, 72px);
+  border-radius: var(--radius-tile);
+  background:
+    radial-gradient(120% 90% at 0% 0%, rgba(255, 255, 255, 0.34), transparent 55%),
+    linear-gradient(140deg, var(--sky-hi) 0%, var(--sky) 46%, var(--sky-lo) 100%);
+  color: var(--ink-on-sky);
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.home .get-mark {
+  position: absolute;
+  left: -8%;
+  bottom: -18%;
+  z-index: -1;
+  width: min(46vw, 640px);
+  color: #fff;
+  opacity: 0.22;
+}
+
+.home .get-intro {
+  display: grid;
+  gap: 22px;
+  position: sticky;
+  top: 40px;
+}
+
+.home .get-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  justify-self: start;
+  margin-bottom: clamp(24px, 6vh, 72px);
+  padding: 6px 14px 6px 6px;
+  border-radius: 999px;
+  background: var(--navy);
+  color: #fff;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 0.98rem;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+  transition: background-color 0.2s;
+}
+
+.home .get-back:hover {
+  background: var(--navy-2);
+}
+
+.home .get h1 {
+  max-width: 10ch;
+  font-size: clamp(2.8rem, 5.6vw, 4.8rem);
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+}
+
+.home .get-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.home .get-price-period {
+  flex-basis: 100%;
+  font-weight: 650;
+}
+
+.home .get-terms {
+  font-weight: 500;
+}
+
+.home .get-steps {
+  display: grid;
+  gap: 14px;
+  counter-reset: none;
+}
+
+.home .get-step {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 18px;
+  padding: clamp(22px, 2.6vw, 32px);
+  border-radius: 24px;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 24px 48px -24px rgba(10, 34, 56, 0.5);
+  transition:
+    opacity 0.3s var(--ease-out),
+    background-color 0.3s var(--ease-out);
+}
+
+.home .get-step.is-shut {
+  background: rgba(255, 255, 255, 0.55);
+  box-shadow: none;
+  border: 1.5px dashed rgba(10, 34, 56, 0.28);
+}
+
+.home .get-step-index {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+.home .get-step.is-open .get-step-index {
+  border: 1.5px dashed var(--sky);
+  background: var(--sky-wash);
+  color: var(--link-blue);
+}
+
+.home .get-step.is-shut .get-step-index {
+  border: 1.5px dashed rgba(10, 34, 56, 0.35);
+  color: var(--ink-2);
+}
+
+.home .get-step.is-done .get-step-index {
+  background: var(--navy);
+  color: var(--sky);
+}
+
+.home .get-step-index svg {
+  width: 18px;
+  height: 18px;
+}
+
+.home .get-step-body {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  min-width: 0;
+  padding-top: 6px;
+}
+
+.home .get-step-body h2 {
+  font-size: clamp(1.5rem, 2.2vw, 1.9rem);
+}
+
+.home .get-step-body p {
+  max-width: 54ch;
+  color: var(--ink-2);
+  line-height: 1.6;
+}
+
+.home .get-step-body strong {
+  color: var(--ink);
+}
+
+.home .get-step.is-shut .get-step-body h2,
+.home .get-step.is-shut .get-note {
+  color: #2e4a64;
+}
+
+.home .get-note {
+  font-size: 0.92rem;
+}
+
+.home .get-note a,
+.home .get-foot a {
+  color: var(--link-blue);
+  font-weight: 600;
+}
+
+.home .get-error {
+  padding: 10px 14px;
+  border: 1.5px solid #e2b4ab;
+  border-radius: 12px;
+  background: #fff3f0;
+  color: #9b2c1a;
+  font-weight: 600;
+}
+
+.home .get .act:disabled {
+  opacity: 0.6;
+  cursor: progress;
+  transform: none;
+}
+
+.home .licence-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+}
+
+.home .licence-key {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1.5px solid var(--navy);
+  border-radius: 12px;
+  background: var(--sky-wash);
+  font-family: var(--mono);
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+
+.home button.licence-copy {
+  flex: none;
+  padding: 0 18px;
+  border-radius: 12px;
+  background: var(--navy);
+  color: #fff;
+  font-weight: 650;
+  font-size: 0.9rem;
+}
+
+.home button.licence-copy:hover:not(:disabled) {
+  background: var(--navy-2);
+  border-radius: 12px;
+}
+
+.home .install-steps {
+  display: grid;
+  gap: 10px;
+  counter-reset: install;
+  width: 100%;
+}
+
+.home .install-steps li {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+  counter-increment: install;
+  color: var(--ink-2);
+  line-height: 1.55;
+}
+
+.home .install-steps li::before {
+  content: counter(install);
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--sky-tint);
+  color: var(--link-blue);
+  font-weight: 700;
+  font-size: 0.8rem;
+}
+
+.home .get code {
+  font-family: var(--mono);
+  font-size: 0.85em;
+}
+
+.home .get-honest {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 24px clamp(32px, 6vw, 96px);
+  padding-top: clamp(64px, 8vw, 112px);
+  padding-bottom: clamp(48px, 6vw, 80px);
+}
+
+.home .get-honest h2 {
+  font-size: clamp(2rem, 3.6vw, 3rem);
+}
+
+.home .get-honest-body {
+  display: grid;
+  gap: 16px;
+  max-width: 60ch;
+  font-size: 1.06rem;
+  line-height: 1.65;
+  color: var(--ink-2);
+}
+
+.home .get-foot {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 clamp(20px, 5vw, 56px) 40px;
+  font-size: 0.92rem;
+}
+
+@media (max-width: 860px) {
+  .home .get-tile,
+  .home .get-honest {
+    grid-template-columns: 1fr;
+  }
+
+  .home .get-intro {
+    position: static;
+  }
+
+  .home .get-back {
+    margin-bottom: 12px;
+  }
+
+  .home .get-step {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .home .licence-row {
+    flex-direction: column;
+  }
+
+  .home button.licence-copy {
+    padding: 12px 18px;
+  }
+}
