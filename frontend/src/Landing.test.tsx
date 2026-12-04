@@ -77,7 +77,10 @@ describe("routing", () => {
       window.location.hash = "#/demo";
       window.dispatchEvent(new HashChangeEvent("hashchange"));
     });
-    expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
+    // Instant, explicitly: the homepage turns on smooth scrolling for its
+    // section links, and a change of SCREEN must not glide up from wherever
+    // the last page was left.
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "instant" });
     scrollTo.mockRestore();
     window.location.hash = "";
   });
