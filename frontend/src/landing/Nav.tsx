@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { GET_ROUTE } from "./config";
 import Logo from "./Logo";
 
 export default function Nav() {
@@ -24,8 +25,8 @@ export default function Nav() {
         <a href="#pricing">Pricing</a>
         <a href="#faq">FAQ</a>
       </div>
-      <a className="topbar-cta" href="#/demo">
-        See the demo
+      <a className="topbar-cta" href={GET_ROUTE}>
+        Get BreezeFill
       </a>
     </nav>
   );
