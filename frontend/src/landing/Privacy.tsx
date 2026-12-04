@@ -55,7 +55,9 @@ export default function Privacy() {
             <article
               className={"guarantee" + (isOpen ? " is-open" : "")}
               key={g.title}
-              onMouseEnter={() => setOpen(i)}
+              // Opens on a click or keyboard focus only. It used to open on
+              // mouseenter, so sweeping the cursor across the row opened each
+              // box in turn and every title slid sideways (2026-12-04).
             >
               <h3>
                 <button
