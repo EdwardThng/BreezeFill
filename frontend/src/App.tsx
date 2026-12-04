@@ -43,7 +43,9 @@ export default function App() {
     const onHashChange = () => {
       const hash = window.location.hash;
       setRoute(routeOf(hash));
-      if (!sectionOf(hash)) window.scrollTo({ top: 0 });
+      // Instant, not smooth: home.css makes in-page section links glide, and a
+      // change of screen must not glide up from where the last one was left.
+      if (!sectionOf(hash)) window.scrollTo({ top: 0, behavior: "instant" });
     };
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
