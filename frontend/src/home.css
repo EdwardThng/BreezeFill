@@ -40,6 +40,26 @@
 html:has(.home) {
   scrollbar-color: #3aa0dc #e4f0f9;
   background: #f3f8fc;
+  /* The nav's section links glide rather than jump. A change of screen is
+     still instant: App.tsx asks for behavior "instant" explicitly. */
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:has(.home) {
+    scroll-behavior: auto;
+  }
+}
+
+/* Land each section's HEADING ~110px down, just under the floating nav: the
+   offset subtracts the section's own top padding, which would otherwise be
+   added to it and leave a 150px gap. */
+.home section[id] {
+  scroll-margin-top: calc(110px - clamp(88px, 11vw, 152px));
+}
+
+.home section#how {
+  scroll-margin-top: calc(110px - clamp(48px, 6vw, 80px));
 }
 
 .home {
