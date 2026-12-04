@@ -793,14 +793,29 @@ describe("the Advanced drawer", () => {
     expect($("advanced").hidden).toBe(true);
   });
 
-  test("an unpacked install does", async () => {
-    // The positive case, and it earns its place: `hidden` staying true is also
-    // what a broken selector or a renamed id looks like, and both read as this
-    // test passing.
+  test("an unpacked install does not see it either", async () => {
+    // Doctors install the /download zip, and an unpacked copy carries no
+    // update_url — so "unpacked" stopped meaning "developer". The owner's call
+    // (2026-12-04): nothing about how it was installed reveals it.
     manifest = { name: "BreezeFill", version: "0.3.0" };
     loadPanel();
     await settle();
 
+    expect($("advanced").hidden).toBe(true);
+  });
+
+  test("Option-clicking the header reveals it, and a plain click does not", async () => {
+    // The positive case, and it earns its place: `hidden` staying true is also
+    // what a broken selector or a renamed id looks like.
+    loadPanel();
+    await settle();
+
+    document.querySelector(".head").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect($("advanced").hidden).toBe(true);
+
+    document
+      .querySelector(".head")
+      .dispatchEvent(new MouseEvent("click", { bubbles: true, altKey: true }));
     expect($("advanced").hidden).toBe(false);
   });
 
@@ -3413,6 +3428,38 @@ describe("the licence key", () => {
 
     expect($("licence-key")).not.toBeNull();
     expect($("h-page")).not.toBeNull();
+  });
+
+  test("the box is not shown to a doctor, key or no key", async () => {
+    // The owner's call (2026-12-04): the panel should be as simple as it can
+    // be, and a subscription box is not something a doctor needs to look at.
+    loadPanel();
+    await settleLoad();
+    expect($("licence-box").hidden).toBe(true);
+
+    storageBacking.licence = "tok_saved";
+    loadPanel();
+    await settleLoad();
+    expect($("licence-box").hidden).toBe(true);
+    // Hidden is not discarded: the saved key still rides on every mapping.
+    expect($("licence-key").value).toBe("tok_saved");
+  });
+
+  test("a mapping refused for want of a licence brings the box out", async () => {
+    // The one moment a doctor needs it: without this they would be refused
+    // with nowhere to put the key the refusal is asking for.
+    routes["/map-redacted"] = () => respond({}, false, 402);
+    const panel = loadPanel();
+    await settleLoad();
+    $("paste").value = "Patient: Chua Beng Huat\n\nWard class B1.";
+    $("full-name").value = "Chua Beng Huat";
+    $("nric").value = "S7211043C";
+    $("dob").value = "1972-11-04";
+    await panel.onMap();
+
+    expect($("licence-box").hidden).toBe(false);
+    expect($("licence-box").open).toBe(true);
+    expect($("map-status").textContent).toMatch(/licence key/i);
   });
 
   test("it never claims the subscription is valid", async () => {
