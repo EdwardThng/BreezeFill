@@ -1436,6 +1436,13 @@ button.choice:hover {
   cursor: pointer;
 }
 
+/* The class sets display, which outranks the browser's own [hidden] rule, so
+   without this the button showed on every screen while `.hidden` read true.
+   Found 2026-12-04; every other toggled element here already has its guard. */
+.back-to-review[hidden] {
+  display: none;
+}
+
 .back-to-review::before {
   content: "\2039";
   font-size: 15px;
@@ -1443,7 +1450,7 @@ button.choice:hover {
 }
 
 .back-to-review:hover {
-  color: var(--ink);
+  color: var(--text);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
