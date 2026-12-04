@@ -1173,6 +1173,29 @@ describe("looking back at a finished step", () => {
     expect(panel.state.rows).toHaveLength(1);
   });
 
+  test("hidden is what the stylesheet renders, not just what the property says", async () => {
+    // Found 2026-12-04: `.back-to-review { display: flex }` outranked the
+    // browser's own [hidden] rule, so the button showed on every screen since
+    // August while `.hidden` read true and every test above passed. This one
+    // loads the real stylesheet and asks what would actually be drawn.
+    const panel = loadPanel();
+    await settle();
+    const style = document.createElement("style");
+    style.textContent = readFileSync(resolve(HERE, "panel.css"), "utf8");
+    document.head.append(style);
+
+    expect($("back-to-review").hidden).toBe(true);
+    expect(getComputedStyle($("back-to-review")).display).toBe("none");
+
+    // The positive case: once there is an answer to go back to, it is drawn.
+    panel.state.rows = [
+      { field_id: "diagnosis", label: "Diagnosis", field_type: "text", help: null,
+        value: "Acute appendicitis", status: "extracted", needs_review: false },
+    ];
+    panel.showStep("name");
+    expect(getComputedStyle($("back-to-review")).display).not.toBe("none");
+  });
+
   test("no review, no way back to one", async () => {
     // On the way through, the button would point at a screen that has not
     // happened. It appears only once there is something behind it.
