@@ -61,3 +61,25 @@ def test_hashed_assets_still_answer_304(tmp_path: Path) -> None:
 
     again = client.get("/assets/a.js", headers={"If-None-Match": first.headers["etag"]})
     assert again.status_code == 304
+
+
+def test_a_changed_page_gets_a_new_etag_even_at_the_same_size(tmp_path: Path) -> None:
+    # The property that actually matters in production: Vercel's edge answers
+    # 304 itself whenever the browser's If-None-Match equals the ETag the
+    # function returned, so refusing 304 in the app is not enough (found when
+    # the first fix deployed and the edge still sent 304). The ETag has to
+    # move when the page does — here with mtime and size both unchanged, which
+    # is exactly what a redeploy looks like.
+    client = _site(tmp_path)
+    before = client.get("/").headers["etag"]
+
+    page = tmp_path / "index.html"
+    old = page.read_text()
+    page.write_text(old.replace("a.js", "b.js"))
+    os.utime(page, (FIXED_MTIME, FIXED_MTIME))
+    assert page.stat().st_size == len(old.encode())
+
+    after = client.get("/").headers["etag"]
+    assert after != before
+    # ...and an unchanged page keeps its ETag, so revalidation still works.
+    assert client.get("/").headers["etag"] == after
