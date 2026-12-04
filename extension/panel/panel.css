@@ -1490,8 +1490,14 @@ button.choice:hover {
   margin-top: 3px;
   font-size: 12px;
   font-weight: 400;
-  /* A colour, not opacity: 0.75 of the title's ink fell below 4.5:1 on hover.
-     --muted holds 4.94:1 on the surface in both states. */
+  opacity: 0.75;
+}
+
+/* On the outlined route a colour, not opacity: 0.75 of the title's ink fell
+   below 4.5:1 on hover. --muted holds 4.94:1 on the surface in both states.
+   The dark primary keeps the opacity, which is light-on-dark and passes. */
+.route-btn .route-sub {
+  opacity: 1;
   color: var(--muted);
 }
 
@@ -1513,8 +1519,11 @@ button.choice:hover {
   cursor: pointer;
 }
 
-.back:hover {
-  color: var(--accent);
+/* :not(:disabled) to outrank the generic button hover, whose grey fill put
+   accent text at 4.12:1. --accent-hover on the surface is 5.77:1. */
+.back:hover:not(:disabled) {
+  background: none;
+  color: var(--accent-hover);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
