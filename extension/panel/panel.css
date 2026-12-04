@@ -95,6 +95,13 @@
   --accent: #0071e3;
   --accent-hover: #0062c4;
 
+  /* Hover and press fills for the neutral controls. Named rather than typed
+     inline at each rule, so a hover that changes changes everywhere. */
+  --hover-bg: #f0f0ee;
+  --hover-line: #c6c6c1;
+  --quiet-bg: #f7f7f6;
+  --primary-hover: #35353a;
+
   --disabled-bg: #efefec;
   --disabled-line: #e0e0dc;
   --disabled-ink: #a5a5a0;
@@ -398,8 +405,8 @@ button {
 }
 
 button:hover:not(:disabled) {
-  background: #f0f0ee;
-  border-color: #c6c6c1;
+  background: var(--hover-bg);
+  border-color: var(--hover-line);
 }
 
 button:active:not(:disabled) {
@@ -425,8 +432,8 @@ button:disabled {
 }
 
 .primary:hover:not(:disabled) {
-  background: #35353a;
-  border-color: #35353a;
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
 }
 
 /* 0.99 on a control this wide is below the threshold at which a press is felt
@@ -461,14 +468,14 @@ button:disabled {
   font-size: 12.5px;
   font-weight: 400;
   color: var(--muted-strong);
-  background: #f7f7f6;
+  background: var(--quiet-bg);
   border: 1px solid var(--line-quiet);
   border-radius: 7px;
   padding: 9px 11px;
 }
 
 .sample:hover:not(:disabled) {
-  background: #f0f0ee;
+  background: var(--hover-bg);
   border-color: var(--line-dashed);
   color: var(--text);
 }
@@ -1189,8 +1196,8 @@ button.confirm {
 }
 
 button.confirm:hover:not(:disabled) {
-  background: #35353a;
-  border-color: #35353a;
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
 }
 
 button.confirm:active:not(:disabled) {
@@ -1244,7 +1251,7 @@ button.confirm:active:not(:disabled) {
 }
 
 .report-block.is-manual {
-  background: #f7f7f6;
+  background: var(--quiet-bg);
   border: 1px dashed var(--line-dashed);
 }
 
@@ -1433,9 +1440,13 @@ button.choice:hover {
   cursor: pointer;
 }
 
+/* Its own background on hover, not the generic button's grey: accent text on
+   --hover-bg measured 4.12:1, under AA. --accent-hover on the step's surface
+   is 5.77:1. */
 .route-btn:hover:not(:disabled) {
-  border-color: var(--accent);
-  color: var(--accent);
+  background: transparent;
+  border-color: var(--accent-hover);
+  color: var(--accent-hover);
 }
 
 .route-sub {
@@ -1443,7 +1454,9 @@ button.choice:hover {
   margin-top: 3px;
   font-size: 12px;
   font-weight: 400;
-  opacity: 0.75;
+  /* A colour, not opacity: 0.75 of the title's ink fell below 4.5:1 on hover.
+     --muted holds 4.94:1 on the surface in both states. */
+  color: var(--muted);
 }
 
 /* Back to the fork. Quiet and non-destructive — it discards nothing, so it
