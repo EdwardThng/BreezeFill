@@ -454,20 +454,22 @@
     <!--
       DEVELOPER ONLY, and hidden by default rather than shown by default: the
       Backend URL override is a dev affordance, and a doctor who changes it
-      points the panel at a server that is not there. `panel.js` reveals this
-      only on an unpacked install — which is what "loaded from source" means —
-      so a Web Store install never shows it. Hidden in the markup so that a
-      panel whose script never ran does not flash it.
+      points the panel at a server that is not there. Option-click (Alt-click)
+      the header to reveal it. It used to appear on any unpacked install, and
+      doctors install the /download zip, which is unpacked. Hidden in the
+      markup so that a panel whose script never ran does not flash it.
     -->
     <!--
-      The subscription, and it is NOT in Advanced.
+      The subscription. Hidden from doctors (the owner's call, 2026-12-04: the
+      panel should be as simple as it can be), and NOT in Advanced, which a
+      doctor never sees either.
 
-      Advanced reveals itself only on an unpacked install, so anything put
-      there is invisible to every doctor who installed from the store — which
-      is everyone this field exists for. It sits on its own, always shown, and
-      collapsed until it has something to say.
+      It comes out on exactly one occasion: the server refusing a mapping for
+      want of a licence (402), because that refusal asks for a key and the
+      doctor must have somewhere to put it. A saved key keeps riding on every
+      mapping while the box is hidden.
     -->
-    <details class="licence" id="licence-box">
+    <details class="licence" id="licence-box" hidden>
       <summary>Subscription</summary>
       <label class="field">
         <span>Licence key</span>
