@@ -46,6 +46,11 @@ cd frontend && npm run build          # backend then serves it at /
 # dump a PDF's field names when adding a form
 .venv/bin/python backend/pdf_fill.py forms/your_form.pdf
 
+# Release production: tag a commit that is already on main. release.yml runs
+# the three suites and deploys only if they pass. Tags are the website/API's
+# own versions, not the extension's manifest version.
+git tag v0.4.0 && git push origin v0.4.0
+
 # Vercel. Login and `env add` need a real terminal; everything else runs from
 # here once auth exists. `vercel env ls` prints names and "Encrypted", never
 # values.
