@@ -220,12 +220,26 @@ describe("the ways out of the page", () => {
     expect(hrefs).not.toContain(STORE_URL);
   });
 
-  test("there is a route into the demo", () => {
+  test("Get BreezeFill is the only way onward — no demo links", () => {
+    // The owner's call (2026-12-04): one action on the page. #/demo still
+    // exists as a route; the landing page simply stops sending people to it.
     render(<Landing />);
     const toDemo = screen
       .getAllByRole("link")
       .filter((a) => a.getAttribute("href") === "#/demo");
-    expect(toDemo.length).toBeGreaterThan(0);
+    expect(toDemo).toHaveLength(0);
+    // The positive case: the one action is there, in the nav and the hero.
+    expect(
+      screen.getAllByRole("link", { name: /get breezefill/i }).length,
+    ).toBeGreaterThanOrEqual(2);
+  });
+
+  test("the sample claim shows each answer without a caption explaining it", () => {
+    // The dashed box, the amber box, the striped box and the two choices say
+    // what each answer is; a sentence beside each one was saying it twice.
+    const { container } = render(<Landing />);
+    expect(container.querySelectorAll(".sc-status")).toHaveLength(0);
+    expect(container.querySelectorAll(".sc-fields li")).toHaveLength(5);
   });
 
   test("no image or script is loaded from anywhere else", () => {
