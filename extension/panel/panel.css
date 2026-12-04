@@ -265,6 +265,15 @@ body {
   font-size: 11px;
 }
 
+/* Not finished: an empty ring the width of the tick, so the rows line up and
+   the two states differ at a glance. The tick is earned — see isFinished. */
+.done-check:not(.is-done) {
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--muted);
+  border-radius: 50%;
+}
+
 .done-name {
   flex: none;
   font-size: 12.5px;
