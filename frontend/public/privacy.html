@@ -219,7 +219,7 @@
   <div class="tile-inner">
     <a class="brand" href="/"><img src="/website-logo-128.png" alt="" width="26" height="26">BreezeFill</a>
     <h1>BreezeFill Privacy Policy</h1>
-    <p class="updated">Last updated 10 October 2026</p>
+    <p class="updated">Last updated 4 December 2026</p>
   </div>
 </header>
 <main>
@@ -281,27 +281,34 @@ credentials to any of them.</p>
   </thead>
   <tbody>
     <tr>
-      <td>You paste a note and BreezeFill fills in the patient details</td>
-      <td>The pasted text, as-is</td>
-      <td><strong>BreezeFill server only.</strong> Matched against patterns in
-      memory and discarded. No AI model, no storage, no log.</td>
+      <td><strong>Extension:</strong> you paste a note and BreezeFill fills in
+      the patient details</td>
+      <td>Nothing</td>
+      <td><strong>No one.</strong> The note is read inside your own browser, and
+      the patient details are found there by pattern matching. No AI model is
+      involved.</td>
     </tr>
     <tr>
-      <td>You press <em>Map fields</em></td>
-      <td>The pasted text and the patient details you confirmed</td>
+      <td><strong>Extension:</strong> you map the claim</td>
+      <td>The note with the patient's details already replaced in your browser
+      by placeholders such as <code>[PATIENT]</code> and <code>[NRIC]</code>,
+      and the wording of the form's questions — labels only, never the values
+      already in the boxes, never headings or surrounding prose</td>
+      <td><strong>BreezeFill server</strong>, which checks the text again for
+      anything shaped like an identifier, then sends it to Anthropic: first to
+      the checking pass described under
+      <a href="#deident">De-identification</a>, then to the model that answers
+      the form. The patient's details themselves never leave your
+      browser.</td>
+    </tr>
+    <tr>
+      <td><strong>Website:</strong> you map a claim on a PDF form</td>
+      <td>The note as you pasted it, and the patient details you entered</td>
       <td><strong>BreezeFill server</strong>, which removes the identifiers and
       then sends <strong>only the de-identified text</strong> to Anthropic. The
       last stage of that removal is itself an AI call, over text already
       stripped by the two passes before it — see
       <a href="#deident">De-identification</a>.</td>
-    </tr>
-    <tr>
-      <td>You press <em>Map fields</em> on a form BreezeFill does not have a
-      stored description for</td>
-      <td>The wording of the questions on that page — labels only, never the
-      values already in the boxes, never headings or surrounding prose</td>
-      <td><strong>BreezeFill server</strong>, then Anthropic, so the questions
-      can be answered at all.</td>
     </tr>
   </tbody>
 </table>
@@ -311,8 +318,10 @@ credentials to any of them.</p>
 
 <ul>
   <li>The patient's name, NRIC/FIN, date of birth, phone number, address or
-  policy number. These are used to <em>remove</em> those same details from the
-  clinical text, and are copied onto the form directly by the extension.</li>
+  policy number, as details. These are used to <em>remove</em> those same
+  details from the clinical text, and are copied onto the form directly by the
+  extension. How far that removal can be relied on is set out under
+  <a href="#deident">De-identification</a>.</li>
   <li>The web address of the claim page. Insurer claim links often carry a
   token that acts as a password to one patient's claim, so BreezeFill records
   the site's hostname and never the full address.</li>
@@ -320,19 +329,20 @@ credentials to any of them.</p>
   <li>Anything from any other browser tab. BreezeFill cannot see them.</li>
 </ul>
 
-<h2 id="deident">De-identification: the AI never learns who the patient is</h2>
+<h2 id="deident">De-identification: the model that answers the form is never told who the patient is</h2>
 
 <p>This is the core protection in BreezeFill, so it is worth being exact about
 what it does and does not cover.</p>
 
 <h3>The guarantee</h3>
 
-<p><strong>The patient's identity is never sent to the AI model.</strong> Their
-name, NRIC/FIN, date of birth, phone number, address and policy number are held
-back from every AI call without exception — not redacted from it, simply never
-included. Those details are instead used as the dictionary that removes the
-same information from the clinical text, and are copied onto the claim form
-directly by the extension.</p>
+<p><strong>The model that answers the form is never told who the patient
+is.</strong> Their name, NRIC/FIN, date of birth, phone number, address and
+policy number are never sent to any AI model as details — no AI request
+carries them. They are instead used as the dictionary that removes the same
+information from the clinical text, and are copied onto the claim form directly
+by the extension. That removal is careful rather than infallible, and where it
+can miss is stated below.</p>
 
 <p>So the model answering the form's questions is working from a note in which
 the patient appears only as <code>[PATIENT]</code>, <code>[NRIC]</code> and
@@ -376,9 +386,11 @@ of the process necessarily handle the real details, and no honest description
 of this product can claim otherwise:</p>
 
 <ul>
-  <li><strong>Reading the paste.</strong> The pasted note arrives at the
-  BreezeFill server as you wrote it, and is separated into patient details and
-  clinical text by pattern matching. It has to work this way round: the list of
+  <li><strong>Reading the paste.</strong> In the extension the pasted note is
+  read inside your own browser and never reaches the BreezeFill server as you
+  wrote it. On the website it does arrive at the BreezeFill server as you wrote
+  it. Either way it is separated into patient details and clinical text by
+  pattern matching. It has to work this way round: the list of
   the patient's details is what the stripping uses, so it must be read before
   anything can be stripped. No AI is involved at this step, nothing is written
   down, and it exists only for the seconds that one request takes.</li>
@@ -393,7 +405,10 @@ finds identifiers by their <em>shape</em>, and a name has no shape:
 <code>Tan Wei Ming</code> looks the same to a pattern as
 <code>Tan Tock Seng</code>. The patient's own name is removed because your
 paste tells BreezeFill what it is — but a third party named in the note, and
-not otherwise identified, may not be caught. Treat this as a strong reduction
+not otherwise identified, may not be caught, and nor may the patient's name
+written differently from how you entered it (a nickname, a misspelling).
+Anything that survives the first two passes is read by the checking pass,
+which is an AI call. Treat this as a strong reduction
 in what is exposed, not a guarantee that nothing identifying can ever
 pass.</p>
 
@@ -571,8 +586,8 @@ for.</p>
 
 <p>What that means for the patient's information is set out above: their
 identifying details are used to strip the same details out of the clinical
-text, are copied onto the claim form directly, and are never sent to the AI
-model. Where each part of that processing physically happens is set out
+text, are copied onto the claim form directly, and are never sent to the
+model that answers the form. Where each part of that processing physically happens is set out
 below.</p>
 
 <h2>Responsibilities of the doctor using it</h2>
