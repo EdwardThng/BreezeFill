@@ -5,7 +5,7 @@
 <h1 align="center">BreezeFill</h1>
 
 <p align="center">
-  Turns a doctor's consultation note into a filled Singapore insurance claim form.
+  Turns a doctor's notes into a filled Singapore insurance claim form.
 </p>
 
 ---
