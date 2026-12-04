@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /**
  * The four guarantees, as panels that open one at a time.
@@ -36,8 +36,47 @@ const GUARANTEES = [
   },
 ];
 
+/** How long the cursor must rest on a box before it opens. */
+const HOVER_INTENT_MS = 150;
+/** The width transition in home.css (.guarantee flex-grow, 0.7s). */
+const SETTLE_MS = 700;
+
 export default function Privacy() {
   const [open, setOpen] = useState(0);
+
+  /*
+   * Hover, made safe. Opening a box widens it and slides the others, so the
+   * naive version (open on mouseenter) let a layout shift put a STILL cursor
+   * over the next box, which opened, which shifted again — the row kept
+   * rearranging and every title slid about (2026-12-04). Three rules stop it:
+   *
+   * 1. Only real movement counts: a mousemove with nonzero movement. Enter and
+   *    over events fire when a box slides under a stationary cursor; they are
+   *    ignored.
+   * 2. The cursor has to rest for HOVER_INTENT_MS, so sweeping across the row
+   *    opens nothing on the way.
+   * 3. While a box is still widening (SETTLE_MS), hover is ignored, so the
+   *    cursor cannot chase a box that is moving under it.
+   */
+  const timer = useRef<number | undefined>(undefined);
+  const settledAt = useRef(0);
+
+  const openBox = (i: number) => {
+    window.clearTimeout(timer.current);
+    if (i !== open) settledAt.current = Date.now() + SETTLE_MS;
+    setOpen(i);
+  };
+
+  const onMove = (i: number) => (event: React.MouseEvent) => {
+    if (!event.movementX && !event.movementY) return;
+    if (i === open || Date.now() < settledAt.current) return;
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => openBox(i), HOVER_INTENT_MS);
+  };
+
+  const onLeave = () => window.clearTimeout(timer.current);
+
+  useEffect(() => () => window.clearTimeout(timer.current), []);
 
   return (
     <section className="section privacy" id="privacy" aria-labelledby="privacy-title">
@@ -55,17 +94,16 @@ export default function Privacy() {
             <article
               className={"guarantee" + (isOpen ? " is-open" : "")}
               key={g.title}
-              // Opens on a click or keyboard focus only. It used to open on
-              // mouseenter, so sweeping the cursor across the row opened each
-              // box in turn and every title slid sideways (2026-12-04).
+              onMouseMove={onMove(i)}
+              onMouseLeave={onLeave}
             >
               <h3>
                 <button
                   type="button"
                   aria-expanded={isOpen}
                   aria-controls={`guarantee-${i}`}
-                  onClick={() => setOpen(i)}
-                  onFocus={() => setOpen(i)}
+                  onClick={() => openBox(i)}
+                  onFocus={() => openBox(i)}
                 >
                   {g.title}
                 </button>
