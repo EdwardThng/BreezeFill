@@ -1,0 +1,67 @@
+# Deploys production when a version tag is pushed:
+#
+#   git tag v0.4.0 && git push origin v0.4.0
+#
+# One tag, one GitHub deployment, one entry in the repo's Deployments list.
+# Pushing to main without a tag deploys nothing once vercel.json sets
+# "main": false.
+#
+# The build still happens on Vercel: `vercel deploy` uploads the checkout and
+# Vercel builds it with vercel.json, the same as a GitHub-integration deploy.
+# Nothing is built on the runner.
+#
+# Needs one repository secret, VERCEL_TOKEN (vercel.com/account/tokens, scoped
+# to the breeze-fill team). The org and project ids below are identifiers, not
+# credentials.
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+# Two tags pushed together deploy one after the other, never at once.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  tests:
+    name: Tests
+    uses: ./.github/workflows/tests.yml
+
+  deploy:
+    name: Deploy to Vercel
+    needs: tests
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://breezefill.com
+    env:
+      VERCEL_ORG_ID: team_XUhCqGV4eTNESsRQZ4FW6bx3
+      VERCEL_PROJECT_ID: prj_UDB8UYhPqijIBmjVBZGCSwlCPFP9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # A tag can point at any commit. Only one already on main goes live, so a
+      # tag on a side branch cannot ship unmerged code.
+      - name: Tag is on main
+        run: |
+          git fetch origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_REF_NAME is not on main. Merge first, then tag."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - run: npm install --global vercel@latest
+
+      - name: Deploy
+        run: vercel deploy --prod --yes --token "$VERCEL_TOKEN"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
