@@ -138,20 +138,46 @@ describe("what the page promises", () => {
     );
   });
 
-  test("the privacy boxes open on a click, never on the cursor passing over", () => {
-    // Found 2026-12-04: each box opened on mouseenter, so moving the cursor
-    // across the row opened them in turn and every title slid sideways. The
-    // owner's call: the titles stay put whatever the cursor does.
+  test("a privacy box opens when the cursor rests on it, not when a layout shift slides one underneath", () => {
+    // History (2026-12-04): boxes opened on mouseenter, so opening one shifted
+    // the row, which put a stationary cursor over the next box, which opened —
+    // the titles kept rearranging. Hover was then removed; the owner wants it
+    // back. What makes hover safe is that it reacts only to the mouse ACTUALLY
+    // moving, and only after it rests for a moment.
+    vi.useFakeTimers();
+    try {
+      const { container } = render(<Landing />);
+      const boxes = [...container.querySelectorAll(".guarantee")];
+      expect(boxes[0].classList.contains("is-open")).toBe(true);
+
+      // A layout shift under a still cursor: enter/over fire, the mouse has not
+      // moved. Nothing opens.
+      fireEvent.mouseEnter(boxes[2]);
+      fireEvent.mouseOver(boxes[2]);
+      fireEvent.mouseMove(boxes[2], { movementX: 0, movementY: 0 });
+      act(() => vi.advanceTimersByTime(500));
+      expect(boxes[2].classList.contains("is-open")).toBe(false);
+
+      // Sweeping past: the cursor moves over box 1 and leaves before it rests.
+      fireEvent.mouseMove(boxes[1], { movementX: 12, movementY: 0 });
+      act(() => vi.advanceTimersByTime(60));
+      fireEvent.mouseLeave(boxes[1]);
+      act(() => vi.advanceTimersByTime(500));
+      expect(boxes[1].classList.contains("is-open")).toBe(false);
+
+      // Resting on box 3 after real movement: it opens.
+      fireEvent.mouseMove(boxes[3], { movementX: 4, movementY: 2 });
+      act(() => vi.advanceTimersByTime(300));
+      expect(boxes[3].classList.contains("is-open")).toBe(true);
+      expect(boxes[0].classList.contains("is-open")).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test("a privacy box still opens on a click", () => {
     const { container } = render(<Landing />);
     const boxes = [...container.querySelectorAll(".guarantee")];
-    expect(boxes[0].classList.contains("is-open")).toBe(true);
-
-    fireEvent.mouseEnter(boxes[2]);
-    fireEvent.mouseOver(boxes[2]);
-    expect(boxes[0].classList.contains("is-open")).toBe(true);
-    expect(boxes[2].classList.contains("is-open")).toBe(false);
-
-    // The positive case: a click does open it.
     fireEvent.click(within(boxes[2] as HTMLElement).getByRole("button"));
     expect(boxes[2].classList.contains("is-open")).toBe(true);
     expect(boxes[0].classList.contains("is-open")).toBe(false);
