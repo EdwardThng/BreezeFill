@@ -5,7 +5,7 @@
   Every colour, size, radius and easing below is taken from that spec; where
   this file departs from it, the departure is commented and says why.
 
-  Two departures, both deliberate:
+  Two departures, both deliberate (the second is now closed):
 
   1. NAME. The spec was authored under a different working name; every
      occurrence of it has been renamed to BreezeFill, here and in the design
@@ -13,16 +13,52 @@
 
   2. FONTS. The spec bundles Schibsted Grotesk and Geist Mono as local .woff2
      (correct for MV3 — a CDN font is a network request the panel must not
-     make). They are not bundled yet, so the stacks below fall back to the
-     system UI face and the system mono. Dropping the files into
-     extension/fonts/ and adding @font-face is the only change needed; every
-     size, weight and tracking here is already the spec's.
+     make). Bundled since 2026-12-04 in extension/fonts/, with their OFL
+     licences; the @font-face rules follow this comment.
+
+  3. LABEL SIZE. The spec sets mono uppercase captions at 10px. They name
+     fields a doctor types into ("Full name", "Licence key"), so they are 11px
+     here, the floor for functional text.
 
   Structure follows the spec's progressive model: one step is active, finished
   steps collapse to a single summary row, and steps not yet reached render
   nothing at all — so the primary action is always mid-panel rather than below
   three screens of controls.
 */
+
+/* Variable fonts: one file per subset serves every weight. */
+@font-face {
+  font-family: "Schibsted Grotesk";
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url("../fonts/schibsted-grotesk-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Schibsted Grotesk";
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url("../fonts/schibsted-grotesk-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Geist Mono";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../fonts/geist-mono-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Geist Mono";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../fonts/geist-mono-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
 
 :root {
   /* Surfaces */
@@ -350,7 +386,7 @@ body {
 
 .field > span {
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
@@ -721,7 +757,7 @@ details > *:not(summary) {
 .notepane-title {
   flex: none;
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
