@@ -437,6 +437,16 @@ may write a schema to disk from a running claim, and the full-host trap
 (`claimez.aia.com.sg` → not `com.sg`) now has to be applied by whoever writes
 `hosts` by hand.
 
+*Advanced — superseded 2026-12-04.* Advanced is now hidden from everyone and
+opens only on an Option-click (Alt-click) of the panel header. The
+`update_url` heuristic below stopped meaning "developer" once `#/get` started
+handing doctors the `/download` zip, which is an unpacked install, so every
+doctor on that route saw a Backend URL box. The same day, on the owner's call
+that the panel should be as simple as it can be, the Subscription box was hidden
+too: it comes out only when the server refuses a mapping with 402, the one
+moment a doctor needs somewhere to put a key. The original reasoning is kept
+below as the record.
+
 *Advanced.* The Backend URL override is a developer affordance that was visible
 to every install. It is now `hidden` in the markup and revealed by `panel.js`
 only when `update_url` is **absent** from `chrome.runtime.getManifest()`, which
