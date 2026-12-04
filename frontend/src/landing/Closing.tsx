@@ -70,9 +70,6 @@ function FinalCta() {
           Get BreezeFill
           <Arrow />
         </a>
-        <a className="act act-quiet-dark" href="#/demo">
-          See the demo first
-        </a>
       </div>
     </section>
   );
