@@ -2004,10 +2004,10 @@ html:has(.home) {
 
 .home .get-mark {
   position: absolute;
-  left: -8%;
-  bottom: -18%;
+  right: -8%;
+  bottom: -26%;
   z-index: -1;
-  width: min(46vw, 640px);
+  width: min(40vw, 560px);
   color: #fff;
   opacity: 0.22;
 }
@@ -2041,12 +2041,20 @@ html:has(.home) {
   background: var(--navy-2);
 }
 
-.home .get h1 {
+.home.get h1 {
   max-width: 10ch;
   font-size: clamp(2.8rem, 5.6vw, 4.8rem);
   font-weight: 800;
   line-height: 0.95;
   letter-spacing: -0.04em;
+}
+
+/* Restated: styles.css greys every `header p`, and these sit in a header. */
+.home .get-price,
+.home .get-terms {
+  margin: 0;
+  max-width: none;
+  color: var(--ink-on-sky);
 }
 
 .home .get-price {
@@ -2169,7 +2177,7 @@ html:has(.home) {
   font-weight: 600;
 }
 
-.home .get .act:disabled {
+.home.get .act:disabled {
   opacity: 0.6;
   cursor: progress;
   transform: none;
@@ -2240,7 +2248,7 @@ html:has(.home) {
   font-size: 0.8rem;
 }
 
-.home .get code {
+.home.get code {
   font-family: var(--mono);
   font-size: 0.85em;
 }
