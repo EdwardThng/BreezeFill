@@ -9,7 +9,7 @@
  * true. These tests fail if that happens.
  */
 
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import App, { routeOf, sectionOf } from "./App";
 import Landing, {
@@ -133,6 +133,25 @@ describe("what the page promises", () => {
     expect(container.textContent).not.toMatch(
       /remember this answer|saved responses|browser storage|iframes|shadow dom/i,
     );
+  });
+
+  test("the privacy boxes open on a click, never on the cursor passing over", () => {
+    // Found 2026-12-04: each box opened on mouseenter, so moving the cursor
+    // across the row opened them in turn and every title slid sideways. The
+    // owner's call: the titles stay put whatever the cursor does.
+    const { container } = render(<Landing />);
+    const boxes = [...container.querySelectorAll(".guarantee")];
+    expect(boxes[0].classList.contains("is-open")).toBe(true);
+
+    fireEvent.mouseEnter(boxes[2]);
+    fireEvent.mouseOver(boxes[2]);
+    expect(boxes[0].classList.contains("is-open")).toBe(true);
+    expect(boxes[2].classList.contains("is-open")).toBe(false);
+
+    // The positive case: a click does open it.
+    fireEvent.click(within(boxes[2] as HTMLElement).getByRole("button"));
+    expect(boxes[2].classList.contains("is-open")).toBe(true);
+    expect(boxes[0].classList.contains("is-open")).toBe(false);
   });
 
   test("it promises blanks rather than guesses", () => {
