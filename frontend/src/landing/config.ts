@@ -76,5 +76,5 @@ export function subscribeUrl(): string {
   return (import.meta.env.VITE_STRIPE_PAYMENT_LINK as string | undefined) || "";
 }
 
-/** 200 SGD/month, stated once so the page and the tests cannot drift apart. */
-export const PRICE = { amount: "200", currency: "SGD", period: "month" };
+/** 259.99 SGD/month (was 200 until 2026-12-04), stated once so the page and the tests cannot drift apart. The charge itself is the Stripe price STRIPE_PRICE_ID names — change both. */
+export const PRICE = { amount: "259.99", currency: "SGD", period: "month" };
