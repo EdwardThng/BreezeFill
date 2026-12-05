@@ -189,7 +189,7 @@ describe("getting around", () => {
     const links = screen.getAllByRole("link").map((a) => a.getAttribute("href"));
     // Through the funnel, like every other way in. The demo used to offer the
     // zip directly, which is now the one route that skips the price.
-    expect(links).toContain("#/get");
-    expect(links).toContain("#/");
+    expect(links).toContain("/get");
+    expect(links).toContain("/");
   });
 });
