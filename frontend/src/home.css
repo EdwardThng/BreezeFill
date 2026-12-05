@@ -55,7 +55,7 @@ html:has(.home) {
    offset subtracts the section's own top padding, which would otherwise be
    added to it and leave a 150px gap. */
 .home section[id] {
-  scroll-margin-top: calc(110px - clamp(88px, 11vw, 152px));
+  scroll-margin-top: calc(110px - var(--section-y));
 }
 
 .home section#how {
@@ -90,6 +90,9 @@ html:has(.home) {
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --radius-tile: 32px;
   --inset: 12px;
+  /* Above and below every section. Was clamp(88px, 11vw, 152px): ~300px
+     between sections on a laptop read as gaps, not pauses (2026-12-04). */
+  --section-y: clamp(64px, 7.5vw, 108px);
 
   background: var(--ground);
   color: var(--ink);
@@ -863,7 +866,7 @@ html:has(.home) {
 .home .section {
   max-width: 1240px;
   margin: 0 auto;
-  padding: clamp(88px, 11vw, 152px) clamp(20px, 5vw, 56px);
+  padding: var(--section-y) clamp(20px, 5vw, 56px);
 }
 
 .home .section h2 {
@@ -1762,7 +1765,7 @@ html:has(.home) {
 .home .closing {
   position: relative;
   margin: 0 var(--inset);
-  padding: clamp(88px, 11vw, 152px) clamp(20px, 5vw, 72px) 0;
+  padding: var(--section-y) clamp(20px, 5vw, 72px) 0;
   border-radius: var(--radius-tile);
   background:
     radial-gradient(60% 50% at 100% 0%, rgba(58, 160, 220, 0.2), transparent 70%),
