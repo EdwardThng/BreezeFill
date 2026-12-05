@@ -24,7 +24,8 @@ import Landing, {
 import Subscribe, { sessionOf } from "./Subscribe";
 
 describe("routing", () => {
-  // Real paths since 2026-12-04; the site routed by hash (/#/get) before.
+  // Real paths since 2026-12-04; the site routed by hash (/#/get, /#how)
+  // before. Sections of the landing page live under /product/.
   const go = (url: string) => window.history.replaceState(null, "", url);
 
   test.each([
@@ -33,9 +34,28 @@ describe("routing", () => {
     ["/app", "app"],
     ["/get", "get"],
     ["/get/", "get"],
-    ["/nonsense", "landing"],
+    ["/product/how", "landing"],
+    ["/product/faq/", "landing"],
+    // /product exists only to hold the sections.
+    ["/product", "notfound"],
+    ["/product/", "notfound"],
+    ["/product/nonsense", "notfound"],
+    ["/nonsense", "notfound"],
   ])("%s -> %s", (path, expected) => {
     expect(routeOf(path)).toBe(expected);
+  });
+
+  test.each([
+    ["/product/how", "how"],
+    ["/product/privacy", "privacy"],
+    ["/product/pricing", "pricing"],
+    ["/product/faq", "faq"],
+    ["/product/nonsense", null],
+    ["/product", null],
+    ["/", null],
+    ["/get", null],
+  ])("section of %s -> %s", (path, expected) => {
+    expect(sectionOf(path)).toBe(expected);
   });
 
   test.each([
@@ -48,8 +68,10 @@ describe("routing", () => {
     ["#/demo", "/demo"],
     ["#demo", "/demo"],
     ["#/nonsense", "/"],
-    // A section is a place on the page, not an old route.
-    ["#pricing", null],
+    // ...and so do the old section links.
+    ["#how", "/product/how"],
+    ["#pricing", "/product/pricing"],
+    ["#somewhere-else", null],
     ["", null],
     ["#", null],
   ])("old link %s -> %s", (hash, expected) => {
@@ -73,26 +95,27 @@ describe("routing", () => {
     ).toBeDefined();
   });
 
-  test.each([
-    ["#pricing", "pricing"],
-    ["#how", "how"],
-    ["#faq", "faq"],
-    ["", null],
-    ["#", null],
-    ["#/", null],
-  ])("section of %s -> %s", (hash, expected) => {
-    expect(sectionOf(hash)).toBe(expected);
+  test("/product by itself is page not found, with a way home", () => {
+    go("/product");
+    render(<App />);
+    expect(screen.getByRole("heading", { level: 1, name: /page not found/i })).toBeDefined();
+    expect(screen.getByRole("link", { name: /go to homepage/i }).getAttribute("href")).toBe("/");
+    go("/");
   });
+
+  const click = (link: Element) => {
+    const event = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
+    act(() => {
+      link.dispatchEvent(event);
+    });
+    return event;
+  };
 
   test("a link to a screen changes screen without reloading, and starts at the top", () => {
     go("/");
     render(<App />);
     const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
-    const link = screen.getAllByRole("link", { name: /get breezefill/i })[0];
-    const event = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
-    act(() => {
-      link.dispatchEvent(event);
-    });
+    const event = click(screen.getAllByRole("link", { name: /get breezefill/i })[0]);
     // Handled in the page: a full load would refetch the site for nothing.
     expect(event.defaultPrevented).toBe(true);
     expect(window.location.pathname).toBe("/get");
@@ -111,19 +134,37 @@ describe("routing", () => {
     scrollTo.mockRestore();
   });
 
-  test("a nav link to a section is not thrown back to the top", () => {
-    // The browser scrolls to #pricing itself; a scrollTo(0) on the same
-    // hashchange undid it, so every nav link landed on the hero.
+  test("a nav link goes to /product/<section> and scrolls there, not to the top", () => {
     go("/");
-    render(<App />);
+    const { container } = render(<App />);
     const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
-    act(() => {
-      window.location.hash = "#pricing";
-      window.dispatchEvent(new HashChangeEvent("hashchange"));
-    });
+    const into = vi.fn();
+    const pricing = container.querySelector("#pricing")!;
+    pricing.scrollIntoView = into;
+
+    const nav = container.querySelector("nav")!;
+    const event = click(within(nav).getByRole("link", { name: /pricing/i }));
+    expect(event.defaultPrevented).toBe(true);
+    expect(window.location.pathname).toBe("/product/pricing");
+    expect(window.location.hash).toBe("");
+    // "auto" defers to home.css, which glides — or not, under reduced motion.
+    expect(into).toHaveBeenCalledWith({ behavior: "auto", block: "start" });
     expect(scrollTo).not.toHaveBeenCalled();
-    expect(window.location.pathname).toBe("/");
     scrollTo.mockRestore();
+    go("/");
+  });
+
+  test("opening /product/<section> directly lands on that section", () => {
+    const into = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element, arg) {
+      if (this.id === "faq") into(arg);
+    };
+    go("/product/faq");
+    render(<App />);
+    // Instant on arrival: nothing to glide from.
+    expect(into).toHaveBeenCalledWith({ behavior: "instant", block: "start" });
+    Element.prototype.scrollIntoView = original;
     go("/");
   });
 
@@ -367,10 +408,10 @@ describe("structure", () => {
     const anchors = within(nav)
       .getAllByRole("link")
       .map((a) => a.getAttribute("href") || "")
-      .filter((href) => href.startsWith("#") && !href.startsWith("#/"));
-    expect(anchors.length).toBeGreaterThan(0);
+      .filter((href) => href.startsWith("/product/"));
+    expect(anchors.length).toBe(4);
     for (const href of anchors) {
-      expect(container.querySelector(href)).not.toBeNull();
+      expect(container.querySelector(`#${href.slice("/product/".length)}`)).not.toBeNull();
     }
   });
 });
