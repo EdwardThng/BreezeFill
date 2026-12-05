@@ -1262,8 +1262,8 @@ def create_checkout() -> CheckoutResponse:
         session = stripe_sdk.checkout.Session.create(
             mode="subscription",
             line_items=[{"price": price, "quantity": 1}],
-            success_url=f"{SITE_ORIGIN}/#/get?session_id={{CHECKOUT_SESSION_ID}}",
-            cancel_url=f"{SITE_ORIGIN}/#/get",
+            success_url=f"{SITE_ORIGIN}/get?session_id={{CHECKOUT_SESSION_ID}}",
+            cancel_url=f"{SITE_ORIGIN}/get",
         )
     except Exception as exc:  # noqa: BLE001 - stripe raises a family of these
         # The TYPE travels, the message never does. A Stripe exception quotes
@@ -1440,6 +1440,17 @@ class SiteFiles(StaticFiles):
     mtime makes it meaningless). Hashed assets keep Starlette's behaviour and
     their 304s — a name that never changes content is what those are for.
     """
+
+    # The website's screens, each at a real path since 2026-12-04 (they were
+    # /#/get and so on, because there is no file called "get" here and this
+    # mount answered 404). Exactly these three get the page; anything else
+    # missing stays a 404, so a lost asset is never answered with HTML.
+    SCREENS = frozenset({"get", "demo", "app"})
+
+    async def get_response(self, path, scope):
+        if path.strip("/") in self.SCREENS:
+            path = "index.html"
+        return await super().get_response(path, scope)
 
     def is_not_modified(self, response_headers, request_headers) -> bool:
         if response_headers.get("content-type", "").startswith("text/html"):
