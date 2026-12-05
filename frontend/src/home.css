@@ -2394,3 +2394,81 @@ html:has(.home) {
     padding: 12px 18px;
   }
 }
+
+/* --- page not found (/product and any other unknown page) ---------------- */
+
+.home .notfound-tile {
+  position: relative;
+  display: grid;
+  /* The field is 1440 x 380: at 26.4vw tall it fits the tile's width with
+     nothing cropped; on a short window it gives way to the copy. */
+  grid-template-rows: 1fr auto clamp(150px, min(26.4vw, 42vh), 400px);
+  /* styles.css caps every <main> at 860px for the claim UI. */
+  max-width: none;
+  min-height: calc(100svh - 2 * var(--inset));
+  margin: var(--inset);
+  padding: clamp(96px, 11vh, 120px) clamp(20px, 4.5vw, 72px) 0;
+  border-radius: var(--radius-tile);
+  background:
+    radial-gradient(120% 90% at 0% 0%, rgba(255, 255, 255, 0.34), transparent 55%),
+    linear-gradient(140deg, var(--sky-hi) 0%, var(--sky) 46%, var(--sky-lo) 100%);
+  color: var(--ink-on-sky);
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.home .notfound-copy {
+  grid-row: 2;
+  display: grid;
+  justify-items: start;
+  gap: clamp(24px, 3.5vh, 40px);
+  padding-bottom: clamp(48px, 9vh, 88px);
+}
+
+.home.notfound h1 {
+  font-size: clamp(3.4rem, 9vw, 8.5rem);
+  letter-spacing: -0.045em;
+  line-height: 0.95;
+  color: var(--ink-on-sky);
+}
+
+/* Full-bleed across the tile, under the copy. */
+.home .notfound-breeze {
+  grid-row: 3;
+  width: calc(100% + 2 * clamp(20px, 4.5vw, 72px));
+  height: 100%;
+  margin-left: calc(-1 * clamp(20px, 4.5vw, 72px));
+  /* Where a short window does crop the field, the top row draws up into
+     the space under the button rather than losing its curls. */
+  overflow: visible;
+  color: #fff;
+  opacity: 0.5;
+}
+
+.home .notfound-breeze path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: notfound-draw 1.4s var(--ease-out) forwards;
+  animation-delay: calc(0.15s + var(--i) * 0.06s);
+}
+
+@keyframes notfound-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* On a phone, width-sizing would shrink the field to hairlines; keep it tall
+   and let "slice" crop its sides instead. */
+@media (max-width: 600px) {
+  .home .notfound-tile {
+    grid-template-rows: 1fr auto 32vh;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home .notfound-breeze path {
+    stroke-dashoffset: 0;
+    animation: none;
+  }
+}
