@@ -39,6 +39,7 @@ from pathlib import Path
 import anthropic
 from fastapi import FastAPI, HTTPException, Response
 from fastapi import Header
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -1443,14 +1444,31 @@ class SiteFiles(StaticFiles):
 
     # The website's screens, each at a real path since 2026-12-04 (they were
     # /#/get and so on, because there is no file called "get" here and this
-    # mount answered 404). Exactly these three get the page; anything else
-    # missing stays a 404, so a lost asset is never answered with HTML.
+    # mount answered 404), and the landing page's sections under /product/
+    # (they were /#how and so on). Keep SECTION in step with SECTIONS in
+    # frontend/src/App.tsx.
     SCREENS = frozenset({"get", "demo", "app"})
+    SECTION = re.compile(r"product/(how|privacy|pricing|faq)")
 
     async def get_response(self, path, scope):
-        if path.strip("/") in self.SCREENS:
-            path = "index.html"
-        return await super().get_response(path, scope)
+        route = path.strip("/")
+        if route in self.SCREENS or self.SECTION.fullmatch(route):
+            return await super().get_response("index.html", scope)
+        try:
+            return await super().get_response(path, scope)
+        except StarletteHTTPException as exc:
+            # Anything else that looks like a page (no file extension) gets the
+            # site's own "page not found", which has a way home, under a real
+            # 404 status. /product by itself lands here on purpose: it exists
+            # only to hold the sections. A missing FILE stays a plain 404 — an
+            # asset answered with HTML is parsed as JavaScript and fails far
+            # from the cause.
+            if exc.status_code != 404 or "." in route.rsplit("/", 1)[-1]:
+                raise
+            full_path, stat_result = self.lookup_path("index.html")
+            if stat_result is None:
+                raise
+            return self.file_response(full_path, stat_result, scope, status_code=404)
 
     def is_not_modified(self, response_headers, request_headers) -> bool:
         if response_headers.get("content-type", "").startswith("text/html"):
