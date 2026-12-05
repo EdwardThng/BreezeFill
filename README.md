@@ -77,3 +77,12 @@ BreezeFill/
 - Closing the tab mid-review loses the claim; the server keeps no copy.
 - Some fields are skipped on purpose, including signatures and signing dates.
 - The reviewing doctor is responsible for every submitted form.
+
+## License
+
+Copyright © 2026 Edward Thng. All rights reserved.
+
+BreezeFill is proprietary software. No licence is granted to copy, modify,
+distribute, or use any part of this repository without written permission
+from the copyright holder. Using the extension is governed by the terms of a
+BreezeFill subscription.
