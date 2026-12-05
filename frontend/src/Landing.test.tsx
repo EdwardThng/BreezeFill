@@ -11,7 +11,7 @@
 
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import App, { routeOf, sectionOf } from "./App";
+import App, { legacyUrl, routeOf, sectionOf } from "./App";
 import Landing, {
   DEMO_VIDEO,
   DEMO_VIDEO_POSTER,
@@ -24,23 +24,49 @@ import Landing, {
 import Subscribe, { sessionOf } from "./Subscribe";
 
 describe("routing", () => {
+  // Real paths since 2026-12-04; the site routed by hash (/#/get) before.
+  const go = (url: string) => window.history.replaceState(null, "", url);
+
   test.each([
-    ["", "landing"],
-    ["#/", "landing"],
-    ["#", "landing"],
-    ["#/demo", "demo"],
-    ["#demo", "demo"],
-    ["#/app", "app"],
-    ["#/get", "get"],
-    // Stripe returns with a query on the hash; the route must survive it.
-    ["#/get?paid=1", "get"],
-    ["#/nonsense", "landing"],
-  ])("%s -> %s", (hash, expected) => {
-    expect(routeOf(hash)).toBe(expected);
+    ["/", "landing"],
+    ["/demo", "demo"],
+    ["/app", "app"],
+    ["/get", "get"],
+    ["/get/", "get"],
+    ["/nonsense", "landing"],
+  ])("%s -> %s", (path, expected) => {
+    expect(routeOf(path)).toBe(expected);
+  });
+
+  test.each([
+    // Old links still work: the store's extension opens /#/app, and a Stripe
+    // checkout begun before the change returns to /#/get?session_id=...
+    ["#/", "/"],
+    ["#/get", "/get"],
+    ["#/get?session_id=cs_test_1", "/get?session_id=cs_test_1"],
+    ["#/app", "/app"],
+    ["#/demo", "/demo"],
+    ["#demo", "/demo"],
+    ["#/nonsense", "/"],
+    // A section is a place on the page, not an old route.
+    ["#pricing", null],
+    ["", null],
+    ["#", null],
+  ])("old link %s -> %s", (hash, expected) => {
+    expect(legacyUrl(hash)).toBe(expected);
+  });
+
+  test("an old hash link lands on the real path", () => {
+    go("/#/get?session_id=cs_test_1");
+    render(<App />);
+    expect(window.location.pathname).toBe("/get");
+    expect(window.location.search).toBe("?session_id=cs_test_1");
+    expect(window.location.hash).toBe("");
+    go("/");
   });
 
   test("the front door is the landing page, not the claim form", () => {
-    window.location.hash = "";
+    go("/");
     render(<App />);
     expect(
       screen.getByRole("heading", { level: 1, name: /you already wrote this/i }),
@@ -54,17 +80,41 @@ describe("routing", () => {
     ["", null],
     ["#", null],
     ["#/", null],
-    ["#/get?paid=1", null],
-    // #demo is a screen, not the scroll demo's section id.
-    ["#demo", null],
   ])("section of %s -> %s", (hash, expected) => {
     expect(sectionOf(hash)).toBe(expected);
+  });
+
+  test("a link to a screen changes screen without reloading, and starts at the top", () => {
+    go("/");
+    render(<App />);
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    const link = screen.getAllByRole("link", { name: /get breezefill/i })[0];
+    const event = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
+    act(() => {
+      link.dispatchEvent(event);
+    });
+    // Handled in the page: a full load would refetch the site for nothing.
+    expect(event.defaultPrevented).toBe(true);
+    expect(window.location.pathname).toBe("/get");
+    expect(screen.getByRole("heading", { level: 1, name: /subscribe, then install/i })).toBeDefined();
+    // Instant, explicitly: the homepage turns on smooth scrolling for its
+    // section links, and a change of SCREEN must not glide up from wherever
+    // the last page was left.
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "instant" });
+
+    // Back goes back.
+    act(() => {
+      go("/");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    expect(screen.getByRole("heading", { level: 1, name: /you already wrote this/i })).toBeDefined();
+    scrollTo.mockRestore();
   });
 
   test("a nav link to a section is not thrown back to the top", () => {
     // The browser scrolls to #pricing itself; a scrollTo(0) on the same
     // hashchange undid it, so every nav link landed on the hero.
-    window.location.hash = "";
+    go("/");
     render(<App />);
     const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
     act(() => {
@@ -72,25 +122,17 @@ describe("routing", () => {
       window.dispatchEvent(new HashChangeEvent("hashchange"));
     });
     expect(scrollTo).not.toHaveBeenCalled();
-
-    act(() => {
-      window.location.hash = "#/demo";
-      window.dispatchEvent(new HashChangeEvent("hashchange"));
-    });
-    // Instant, explicitly: the homepage turns on smooth scrolling for its
-    // section links, and a change of SCREEN must not glide up from wherever
-    // the last page was left.
-    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "instant" });
+    expect(window.location.pathname).toBe("/");
     scrollTo.mockRestore();
-    window.location.hash = "";
+    go("/");
   });
 
   test("the claim form is still reachable, just not advertised", () => {
     // Deleting it would have taken the five PDF forms with it.
-    window.location.hash = "#/app";
+    go("/app");
     render(<App />);
     expect(screen.getByRole("heading", { level: 1, name: /breezefill/i })).toBeDefined();
-    window.location.hash = "";
+    go("/");
   });
 });
 
@@ -261,7 +303,7 @@ describe("the ways out of the page", () => {
     expect(gets.length).toBeGreaterThan(0);
     for (const link of gets) {
       expect(link.getAttribute("href")).toBe(GET_ROUTE);
-      // A hash route is navigated to, never saved.
+      // A page route is navigated to, never saved.
       expect(link.hasAttribute("download")).toBe(false);
     }
     const hrefs = [...document.querySelectorAll("a")].map((a) => a.getAttribute("href"));
@@ -269,12 +311,12 @@ describe("the ways out of the page", () => {
   });
 
   test("Get BreezeFill is the only way onward — no demo links", () => {
-    // The owner's call (2026-12-04): one action on the page. #/demo still
+    // The owner's call (2026-12-04): one action on the page. /demo still
     // exists as a route; the landing page simply stops sending people to it.
     render(<Landing />);
     const toDemo = screen
       .getAllByRole("link")
-      .filter((a) => a.getAttribute("href") === "#/demo");
+      .filter((a) => ["/demo", "#/demo"].includes(a.getAttribute("href") || ""));
     expect(toDemo).toHaveLength(0);
     // The positive case: the one action is there, in the nav and the hero.
     expect(
@@ -508,8 +550,8 @@ import { claimLicence, openCheckout } from "./api";
  * page says to a doctor who is about to hand over a card.
  */
 describe("#/get", () => {
-  const at = async (hash: string) => {
-    window.location.hash = hash;
+  const at = async (url: string) => {
+    window.history.replaceState(null, "", url);
     const result = render(<Subscribe />);
     // Let the claim promise settle before anything is asserted.
     await act(async () => {});
@@ -522,28 +564,28 @@ describe("#/get", () => {
     vi.mocked(claimLicence).mockResolvedValue("eyJzdWIiOiJzdWJfMSJ9.sig");
   });
 
-  test("reads a Stripe session id off the hash, and only a real one", () => {
+  test("reads a Stripe session id off the query, and only a real one", () => {
     // A `cs_…` is minted by Stripe and cannot be guessed. The old `?paid=1`
     // was a string anyone could type, which was tolerable while this page was
     // a funnel and is not now that it hands out a credential.
-    expect(sessionOf("#/get?session_id=cs_live_abc123")).toBe("cs_live_abc123");
-    expect(sessionOf("#/get?session_id=cs_test_9")).toBe("cs_test_9");
-    expect(sessionOf("#/get")).toBe("");
-    expect(sessionOf("#/get?paid=1")).toBe("");
-    expect(sessionOf("#/get?session_id=nonsense")).toBe("");
+    expect(sessionOf("?session_id=cs_live_abc123")).toBe("cs_live_abc123");
+    expect(sessionOf("?session_id=cs_test_9")).toBe("cs_test_9");
+    expect(sessionOf("")).toBe("");
+    expect(sessionOf("?paid=1")).toBe("");
+    expect(sessionOf("?session_id=nonsense")).toBe("");
   });
 
   test("Subscribe opens a checkout the server created", async () => {
     // Never a client-built Stripe URL: the price, the quantity and the return
     // address are all decided server-side where a caller cannot reach them.
-    await at("#/get");
+    await at("/get");
     screen.getByRole("button", { name: /subscribe/i }).click();
     await act(async () => {});
     expect(openCheckout).toHaveBeenCalled();
   });
 
   test("the install step is shut until a payment is confirmed", async () => {
-    await at("#/get");
+    await at("/get");
     expect(screen.queryByRole("link", { name: /download breezefill/i })).toBeNull();
     expect(screen.getByText(/available once your subscription is confirmed/i)).toBeDefined();
   });
@@ -552,14 +594,14 @@ describe("#/get", () => {
     // THE GATE, in one test. If this ever passes with a rejected claim, the
     // page is handing out the product to anyone who can type a URL.
     vi.mocked(claimLicence).mockRejectedValue(new Error("That checkout has not been paid."));
-    await at("#/get?session_id=cs_live_forged");
+    await at("/get?session_id=cs_live_forged");
 
     expect(screen.queryByRole("link", { name: /download breezefill/i })).toBeNull();
     expect(screen.getByText(/has not been paid/i)).toBeDefined();
   });
 
   test("a confirmed payment shows the licence and opens the install", async () => {
-    await at("#/get?session_id=cs_live_ok");
+    await at("/get?session_id=cs_live_ok");
 
     expect(claimLicence).toHaveBeenCalledWith("cs_live_ok");
     expect(screen.getByText("eyJzdWIiOiJzdWJfMSJ9.sig")).toBeDefined();
@@ -571,13 +613,13 @@ describe("#/get", () => {
   test("the licence is called a credential where it is handed over", async () => {
     // It is pasted into panels and quoted in support email. The one moment a
     // doctor is looking at it is the only chance to say what it is.
-    await at("#/get?session_id=cs_live_ok");
+    await at("/get?session_id=cs_live_ok");
     expect(document.body.textContent).toMatch(/credential/i);
   });
 
   test("a failed claim is never a dead end", async () => {
     vi.mocked(claimLicence).mockRejectedValue(new Error("That checkout was not found."));
-    await at("#/get?session_id=cs_live_missing");
+    await at("/get?session_id=cs_live_missing");
     expect(screen.getByRole("button", { name: /try again/i })).toBeDefined();
   });
 
@@ -586,7 +628,7 @@ describe("#/get", () => {
     // another way still works, and a page that implied otherwise would be
     // selling something the reader could have had free. When the flag goes on,
     // this is the test that should be revisited deliberately.
-    await at("#/get?session_id=cs_live_ok");
+    await at("/get?session_id=cs_live_ok");
     const body = document.body.textContent!;
     expect(body).toMatch(/enforcement is being switched on/i);
     expect(body).toMatch(/will still work/i);
@@ -594,7 +636,7 @@ describe("#/get", () => {
   });
 
   test("there is a way back to the page that explains the product", async () => {
-    await at("#/get");
+    await at("/get");
     const hrefs = [...document.querySelectorAll("a")].map((a) => a.getAttribute("href"));
     expect(hrefs).toContain("#/");
   });
