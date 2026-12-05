@@ -96,10 +96,31 @@ def test_the_site_s_screens_are_served_at_real_paths(tmp_path: Path) -> None:
         assert "<script" in response.text, path
 
 
-def test_an_unknown_path_is_still_a_404(tmp_path: Path) -> None:
-    # The positive case's twin: only the named screens get the page. A missing
-    # asset answered with HTML would be parsed as JavaScript and fail far from
-    # the cause.
+def test_each_landing_section_has_a_path_under_product(tmp_path: Path) -> None:
+    # /product/how replaced /#how on 2026-12-04. Same page; React scrolls.
     client = _site(tmp_path)
-    assert client.get("/assets/missing.js").status_code == 404
-    assert client.get("/nonsense").status_code == 404
+    for section in ("how", "privacy", "pricing", "faq"):
+        response = client.get(f"/product/{section}")
+        assert response.status_code == 200, section
+        assert "<script" in response.text, section
+
+
+def test_product_by_itself_is_not_a_page(tmp_path: Path) -> None:
+    # The owner's call: /product only exists to hold the sections. On its own
+    # it is "page not found" — the site's own page for it, so there is a way
+    # home, but with a real 404 status so nothing indexes it as a page.
+    client = _site(tmp_path)
+    for path in ("/product", "/product/", "/product/nonsense", "/nonsense"):
+        response = client.get(path)
+        assert response.status_code == 404, path
+        assert "<script" in response.text, path
+
+
+def test_a_missing_file_is_a_plain_404_not_the_page(tmp_path: Path) -> None:
+    # A lost asset answered with HTML would be parsed as JavaScript and fail
+    # far from the cause; only extensionless paths get the not-found page.
+    client = _site(tmp_path)
+    for path in ("/assets/missing.js", "/logo.png"):
+        response = client.get(path)
+        assert response.status_code == 404, path
+        assert "<script" not in response.text, path
