@@ -15,7 +15,7 @@ export default function Nav() {
 
   return (
     <nav className={"topbar" + (scrolled ? " is-scrolled" : "")} aria-label="Main">
-      <a className="topbar-brand" href="#/">
+      <a className="topbar-brand" href="/">
         <Logo />
         <span>BreezeFill</span>
       </a>
