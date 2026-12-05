@@ -474,6 +474,13 @@ which is what a developer is running anyway.
 call: **SGD 200/month per clinic**, billed through Stripe on the website, with
 the extension distributed free through the store during the pilot.
 
+*Updated 2026-12-04:* **SGD 259.99/month, one user per subscription** (the
+owner's call; it was 200, and "per clinic" became "one user" the same day).
+The site states it once, in `PRICE` (`frontend/src/landing/config.ts`). What a
+doctor is actually charged is the Stripe price `STRIPE_PRICE_ID` names, which
+is set in Stripe and on Vercel, not in this repo — the two have to be changed
+together, and a Stripe price's amount cannot be edited, only replaced.
+
 The decision that matters is not the price, it is **how a subscription gates
 anything**. Today the extension calls `api.breezefill.com` with no
 authentication at all: anyone who installs it uses it free, forever. A
