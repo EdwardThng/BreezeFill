@@ -2,53 +2,67 @@ import { useEffect, useState } from "react";
 import ClaimApp from "./ClaimApp";
 import Demo from "./Demo";
 import Landing from "./Landing";
+import NotFound from "./NotFound";
 import Subscribe from "./Subscribe";
 
 /**
  * Routing, by path and by hand.
  *
- * Three screens do not justify a router dependency. Each has a real path
- * (/get, /demo, /app) and the backend's SiteFiles hands back this same page
- * for exactly those three, so a reload or a pasted link lands where it should.
+ * Three screens and a landing page do not justify a router dependency. Each
+ * screen has a real path (/get, /demo, /app); each section of the landing page
+ * has one under /product/ (/product/how, …). The backend's SiteFiles hands back
+ * this same page for exactly those paths, so a reload or a pasted link lands
+ * where it should, and answers anything else page-like with this page under a
+ * 404 status, which renders NotFound. /product by itself is deliberately one
+ * of those: it exists only to hold the sections (the owner's call, 2026-12-04).
  *
- * Until 2026-12-04 the site routed by hash (/#/get), because the server had no
- * file called "get" and answered 404. Links of that shape are still out there
- * and cannot all be changed — the extension on the store opens /#/app, and a
- * Stripe checkout begun before the switch returns to /#/get?session_id=… — so
- * they are rewritten to the real path on arrival (see legacyUrl).
+ * Until 2026-12-04 the site routed by hash (/#/get, /#how), because the server
+ * had no file called "get" and answered 404. Links of that shape are still out
+ * there and cannot all be changed — the extension on the store opens /#/app,
+ * and a Stripe checkout begun before the switch returns to
+ * /#/get?session_id=… — so they are rewritten to the real path on arrival
+ * (see legacyUrl).
  */
-export type Route = "landing" | "demo" | "app" | "get";
+export type Route = "landing" | "demo" | "app" | "get" | "notfound";
 
-const SCREENS: Route[] = ["demo", "app", "get"];
+const SCREENS = ["demo", "app", "get"] as const;
+/** Keep in step with SiteFiles.SECTION in backend/main.py. */
+export const SECTIONS = ["how", "privacy", "pricing", "faq"] as const;
+
+const trim = (pathname: string) => String(pathname || "").replace(/^\/+|\/+$/g, "");
+
+/** The landing-page section a path names, or null. */
+export function sectionOf(pathname: string): string | null {
+  const match = /^product\/([^/]+)$/.exec(trim(pathname));
+  return match && (SECTIONS as readonly string[]).includes(match[1]) ? match[1] : null;
+}
 
 export function routeOf(pathname: string): Route {
-  const name = String(pathname || "").replace(/^\/+|\/+$/g, "");
-  return (SCREENS as string[]).includes(name) ? (name as Route) : "landing";
+  const name = trim(pathname);
+  if (name === "") return "landing";
+  if ((SCREENS as readonly string[]).includes(name)) return name as Route;
+  if (sectionOf(pathname)) return "landing";
+  return "notfound";
 }
 
 /**
- * The real URL an old hash route stands for, or null if the hash is not one.
+ * The real URL an old hash link stands for, or null if the hash is not one.
  *
- * "#/get?session_id=cs_…" -> "/get?session_id=cs_…". The query is kept: it
- * is how Stripe hands the page its session. "#demo" was an early alias of
- * "#/demo". A plain "#pricing" is a section of the landing page, not a route.
+ * "#/get?session_id=cs_…" -> "/get?session_id=cs_…" (the query is how Stripe
+ * hands the page its session, so it is kept); "#how" -> "/product/how".
+ * "#demo" was an early alias of "#/demo". Any other hash is left alone.
  */
 export function legacyUrl(hash: string): string | null {
-  const match = /^#(\/[^?]*|demo)(\?.*)?$/.exec(String(hash || ""));
+  const value = String(hash || "");
+  const section = /^#([a-z]+)$/.exec(value);
+  if (section && (SECTIONS as readonly string[]).includes(section[1])) {
+    return `/product/${section[1]}`;
+  }
+  const match = /^#(\/[^?]*|demo)(\?.*)?$/.exec(value);
   if (!match) return null;
   const route = routeOf(match[1]);
-  return (route === "landing" ? "/" : `/${route}`) + (match[2] || "");
-}
-
-/**
- * A hash like #pricing names a place on the landing page, not a screen.
- *
- * The browser scrolls to it on its own; nothing here may reset to the top as a
- * change of screen does.
- */
-export function sectionOf(hash: string): string | null {
-  const match = /^#([^/?].*)$/.exec(String(hash || ""));
-  return match && !legacyUrl(hash) ? match[1] : null;
+  const path = route === "landing" || route === "notfound" ? "/" : `/${route}`;
+  return path + (match[2] || "");
 }
 
 /** Rewrite an old hash link in place, without adding a history entry. */
@@ -60,48 +74,73 @@ function adoptLegacyUrl(): boolean {
 
 /**
  * The link a click should be handled in the page for, or null to let the
- * browser have it: another site, /privacy (a separate page), a new tab, a
- * download, or an in-page #section on the screen already showing.
+ * browser have it: another site, /privacy (a separate page), a path this page
+ * does not draw, a new tab, a download, or a plain #anchor.
  */
-function screenLink(event: MouseEvent): URL | null {
+function pageLink(event: MouseEvent): URL | null {
   if (event.defaultPrevented || event.button !== 0) return null;
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return null;
   const anchor = (event.target as Element | null)?.closest?.("a");
   if (!anchor || anchor.hasAttribute("download")) return null;
   if (anchor.target && anchor.target !== "_self") return null;
+  if ((anchor.getAttribute("href") || "").startsWith("#")) return null;
   const url = new URL(anchor.href, window.location.href);
   if (url.origin !== window.location.origin) return null;
-  const known = url.pathname === "/" || routeOf(url.pathname) !== "landing";
-  if (!known) return null;
-  if (url.pathname === window.location.pathname && url.hash) return null;
+  if (routeOf(url.pathname) === "notfound") return null;
   return url;
 }
 
+/**
+ * Where the page is, and how it got there: "arrive" for the first load (jump,
+ * there is nothing to glide from), "follow" for a click or Back.
+ */
+type Place = { path: string; how: "arrive" | "follow" };
+
 export default function App() {
-  const [route, setRoute] = useState<Route>(() => {
+  const [place, setPlace] = useState<Place>(() => {
     adoptLegacyUrl();
-    return routeOf(window.location.pathname);
+    return { path: window.location.pathname, how: "arrive" };
   });
+  const route = routeOf(place.path);
+
+  // After the screen has rendered, put the reader where the path says.
+  useEffect(() => {
+    const section = sectionOf(place.path);
+    if (section) {
+      // "auto" on a click defers to home.css, which glides — or jumps, under
+      // reduced motion. scroll-margin-top lands the heading under the nav.
+      document.getElementById(section)?.scrollIntoView?.({
+        behavior: place.how === "arrive" ? "instant" : "auto",
+        block: "start",
+      });
+    } else if (place.how === "follow") {
+      // Instant, not smooth: a change of screen must not glide up from where
+      // the last one was left.
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+  }, [place]);
 
   useEffect(() => {
-    // Instant, not smooth: home.css makes in-page section links glide, and a
-    // change of screen must not glide up from where the last one was left.
-    const toTop = () => window.scrollTo({ top: 0, behavior: "instant" });
+    // This page decides where Back lands (the section the path names), so the
+    // browser's own scroll restoration would only fight it.
+    if ("scrollRestoration" in window.history) window.history.scrollRestoration = "manual";
 
+    const follow = (path: string) => setPlace({ path, how: "follow" });
     const onClick = (event: MouseEvent) => {
-      const url = screenLink(event);
+      const url = pageLink(event);
       if (!url) return;
       event.preventDefault();
-      window.history.pushState(null, "", url.pathname + url.search + url.hash);
-      setRoute(routeOf(url.pathname));
-      toTop();
+      const next = url.pathname + url.search;
+      if (next !== window.location.pathname + window.location.search) {
+        window.history.pushState(null, "", next);
+      }
+      follow(url.pathname);
     };
-    const onPopState = () => setRoute(routeOf(window.location.pathname));
+    const onPopState = () => follow(window.location.pathname);
     const onHashChange = () => {
-      // Only an old-style #/route needs anything; a #section is the browser's.
-      if (!adoptLegacyUrl()) return;
-      setRoute(routeOf(window.location.pathname));
-      toTop();
+      // Only an old-style link needs anything; any other #anchor is the
+      // browser's.
+      if (adoptLegacyUrl()) follow(window.location.pathname);
     };
 
     document.addEventListener("click", onClick);
@@ -117,5 +156,6 @@ export default function App() {
   if (route === "app") return <ClaimApp />;
   if (route === "demo") return <Demo />;
   if (route === "get") return <Subscribe />;
+  if (route === "notfound") return <NotFound />;
   return <Landing />;
 }
