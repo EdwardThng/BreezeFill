@@ -29,7 +29,7 @@ import WindMark from "./landing/WindMark";
  * page is a funnel rather than a lock.
  *
  * That is why the copy below says "supports" and "keeps" and never "unlocks",
- * "activates" or "required to use". Taking SGD 200 a month off a GP for
+ * "activates" or "required to use".Taking SGD 259.99 a month off a GP for
  * something they would have got free is worse than shipping no paywall at all,
  * and it is the kind of claim that is easy to add here by accident when the
  * gate finally ships somewhere else. Change this wording when the panel
