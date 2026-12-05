@@ -41,7 +41,7 @@ between consultations, so speed matters as much as correctness.
 ## Capabilities and Constraints
 
 - Chrome MV3 extension + FastAPI backend + this React/Vite website.
-- Price: SGD 200/month, one user per subscription. The seat limit is a licence
+- Price: SGD 259.99/month (was 200 until 2026-12-04), one user per subscription. The seat limit is a licence
   term; it is **not enforced** yet. Enforcing it would need per-subscription
   server state, which is an open decision for the owner.
 - The landing page's primary action goes to the `#/get` funnel (subscribe →
