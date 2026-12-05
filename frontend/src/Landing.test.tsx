@@ -466,7 +466,7 @@ describe("pricing", () => {
     const hrefs = within(nav)
       .getAllByRole("link")
       .map((a) => a.getAttribute("href"));
-    expect(hrefs).toContain("#pricing");
+    expect(hrefs).toContain("/product/pricing");
   });
 
   test("it does not claim the subscription buys a different product", () => {
