@@ -20,10 +20,10 @@ export default function Nav() {
         <span>BreezeFill</span>
       </a>
       <div className="topbar-links">
-        <a href="#how">How it works</a>
-        <a href="#privacy">Privacy</a>
-        <a href="#pricing">Pricing</a>
-        <a href="#faq">FAQ</a>
+        <a href="/product/how">How it works</a>
+        <a href="/product/privacy">Privacy</a>
+        <a href="/product/pricing">Pricing</a>
+        <a href="/product/faq">FAQ</a>
       </div>
       <a className="topbar-cta" href={GET_ROUTE}>
         Get BreezeFill
