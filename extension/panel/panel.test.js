@@ -3653,7 +3653,7 @@ describe("the fork between a portal form and a PDF", () => {
     const { url } = chrome.tabs.create.mock.calls[0][0];
     // The website's host, not the API's. They are separate names so the API
     // can move without touching installs that can never be edited again.
-    expect(url).toBe("https://breezefill.com/#/app");
+    expect(url).toBe("https://breezefill.com/app");
   });
 
   test("the PDF route leaves the panel on the fork rather than advancing it", async () => {
