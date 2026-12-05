@@ -14,22 +14,23 @@ import Nav from "./landing/Nav";
 
 type Stroke = { y: number; from: number; to: number; up: boolean };
 
-// Rows across a 1440 x 340 field, staggered so no two curls line up. Curls
-// alternate up and down like the logo's middle and bottom strokes.
+// Rows across a 1440 x 380 field, clear of both edges once a curl is added,
+// staggered so no two curls line up. Curls alternate up and down like the
+// logo's middle and bottom strokes.
 const STROKES: Stroke[] = [
-  { y: 46, from: -40, to: 380, up: true },
-  { y: 46, from: 520, to: 1010, up: false },
-  { y: 46, from: 1150, to: 1480, up: true },
-  { y: 112, from: 180, to: 760, up: false },
-  { y: 112, from: 900, to: 1290, up: true },
-  { y: 178, from: -40, to: 250, up: false },
-  { y: 178, from: 390, to: 880, up: true },
-  { y: 178, from: 1020, to: 1480, up: false },
-  { y: 244, from: 90, to: 610, up: true },
-  { y: 244, from: 750, to: 1180, up: false },
-  { y: 310, from: -40, to: 420, up: false },
-  { y: 310, from: 560, to: 1060, up: true },
-  { y: 310, from: 1200, to: 1480, up: false },
+  { y: 64, from: -40, to: 380, up: true },
+  { y: 64, from: 520, to: 1010, up: false },
+  { y: 64, from: 1150, to: 1480, up: true },
+  { y: 126, from: 180, to: 760, up: false },
+  { y: 126, from: 900, to: 1290, up: true },
+  { y: 188, from: -40, to: 250, up: false },
+  { y: 188, from: 390, to: 880, up: true },
+  { y: 188, from: 1020, to: 1480, up: false },
+  { y: 250, from: 90, to: 610, up: true },
+  { y: 250, from: 750, to: 1180, up: false },
+  { y: 312, from: -40, to: 420, up: false },
+  { y: 312, from: 560, to: 1060, up: true },
+  { y: 312, from: 1200, to: 1480, up: false },
 ];
 
 // The logo's curl: a 29-unit arc from the end of the run, turning back
@@ -41,7 +42,7 @@ function Breeze() {
   return (
     <svg
       className="notfound-breeze"
-      viewBox="0 0 1440 340"
+      viewBox="0 0 1440 380"
       preserveAspectRatio="xMidYMax slice"
       aria-hidden="true"
       focusable="false"
