@@ -638,6 +638,6 @@ describe("#/get", () => {
   test("there is a way back to the page that explains the product", async () => {
     await at("/get");
     const hrefs = [...document.querySelectorAll("a")].map((a) => a.getAttribute("href"));
-    expect(hrefs).toContain("#/");
+    expect(hrefs).toContain("/");
   });
 });
