@@ -40,7 +40,7 @@ export const DOWNLOAD_URL = "/download/breezefill-extension.zip";
  * themselves whether installing meant paying. `#/get` puts the two in order
  * and says which one is required.
  */
-export const GET_ROUTE = "#/get";
+export const GET_ROUTE = "/get";
 
 /**
  * ---------------------------------------------------------------------------
