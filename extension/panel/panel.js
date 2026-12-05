@@ -2573,7 +2573,7 @@ for (const id of Object.keys(DEMOGRAPHIC_FIELDS)) {
  */
 function chooseRoute(kind) {
   if (kind === "pdf") {
-    const url = `${SITE_URL}/#/app`;
+    const url = `${SITE_URL}/app`;
     if (typeof chrome !== "undefined" && chrome.tabs && chrome.tabs.create) {
       chrome.tabs.create({ url });
     }
