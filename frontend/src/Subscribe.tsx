@@ -51,8 +51,8 @@ import WindMark from "./landing/WindMark";
  * that it was actually paid before signing anything, so a stolen one is worth
  * no more than the payment behind it.
  */
-export function sessionOf(hash: string): string {
-  const match = /[?&]session_id=(cs_[A-Za-z0-9_]+)/.exec(String(hash || ""));
+export function sessionOf(search: string): string {
+  const match = /[?&]session_id=(cs_[A-Za-z0-9_]+)/.exec(String(search || ""));
   return match ? match[1] : "";
 }
 
@@ -117,7 +117,7 @@ function LicenceKey({ value }: { value: string }) {
 }
 
 export default function Subscribe() {
-  const session = sessionOf(window.location.hash);
+  const session = sessionOf(window.location.search);
 
   /**
    * The licence, once the server has confirmed the payment behind it.
@@ -171,7 +171,7 @@ export default function Subscribe() {
       <header className="get-tile">
         <WindMark className="get-mark" />
         <div className="get-intro">
-          <a className="get-back" href="#/">
+          <a className="get-back" href="/">
             <Logo />
             <span>BreezeFill</span>
           </a>
