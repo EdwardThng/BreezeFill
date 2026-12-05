@@ -296,10 +296,10 @@ export default function Demo() {
       </div>
 
       <div className="demo-outro">
-        <a className="btn btn-primary btn-large" href="#/get">
+        <a className="btn btn-primary btn-large" href="/get">
           Get BreezeFill
         </a>
-        <a className="btn btn-ghost btn-large" href="#/">
+        <a className="btn btn-ghost btn-large" href="/">
           Back to the start
         </a>
       </div>
@@ -310,7 +310,7 @@ export default function Demo() {
 function DemoNav() {
   return (
     <nav className="nav" aria-label="Main">
-      <a className="brand" href="#/">
+      <a className="brand" href="/">
         <span>← BreezeFill</span>
       </a>
       <div className="nav-links">
