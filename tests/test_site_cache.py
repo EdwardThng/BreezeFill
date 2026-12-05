@@ -83,3 +83,23 @@ def test_a_changed_page_gets_a_new_etag_even_at_the_same_size(tmp_path: Path) ->
     assert after != before
     # ...and an unchanged page keeps its ETag, so revalidation still works.
     assert client.get("/").headers["etag"] == after
+
+
+def test_the_site_s_screens_are_served_at_real_paths(tmp_path: Path) -> None:
+    # The site routed by hash (/#/get) until 2026-12-04 because the server had
+    # no file called "get" and answered 404. Each screen now has a real path,
+    # and the server hands back the one page for it; React picks the screen.
+    client = _site(tmp_path)
+    for path in ("/get", "/demo", "/app"):
+        response = client.get(path, params={"session_id": "cs_test_1"} if path == "/get" else None)
+        assert response.status_code == 200, path
+        assert "<script" in response.text, path
+
+
+def test_an_unknown_path_is_still_a_404(tmp_path: Path) -> None:
+    # The positive case's twin: only the named screens get the page. A missing
+    # asset answered with HTML would be parsed as JavaScript and fail far from
+    # the cause.
+    client = _site(tmp_path)
+    assert client.get("/assets/missing.js").status_code == 404
+    assert client.get("/nonsense").status_code == 404
