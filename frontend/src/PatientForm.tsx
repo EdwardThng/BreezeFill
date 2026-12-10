@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { HelpButton } from "./Feedback";
 import { extractNote, uploadForm, type UploadPhase } from "./api";
 import { isPreview, PreviewBar } from "./DevPreview";
@@ -98,21 +98,43 @@ const KNOWN_STEPS: Step[] = [
   { label: "Found it — loading its saved questions", ms: 300, min: 300 },
   { label: "Ready", ms: 0, min: 150 },
 ];
+// Measured 2026-12-10 with scripts/time_workflows.py against a keyed local
+// backend: a NEW form took 82-142s (median 92s, 3-page fillable) and 90-114s
+// (median 112s, 2-page scan). The steps are spread over ~110s so the last one
+// is not left spinning for a minute.
+const NEW_FORM_MS = 110_000;
 const NEW_STEPS: Step[] = [
   CHECK_STEP,
-  { label: "New form — reading every page", ms: 4000 },
-  { label: "Finding the boxes to fill in", ms: 6000 },
-  { label: "Working out what each box asks", ms: 8000 },
-  { label: "Writing an instruction for each question", ms: 9000 },
+  { label: "New form — reading every page", ms: 15_000 },
+  { label: "Finding the boxes to fill in", ms: 30_000 },
+  { label: "Working out what each box asks", ms: 30_000 },
+  { label: "Writing an instruction for each question", ms: 30_000 },
   { label: "Checking everything lines up", ms: 0 },
 ];
-const MAP_STEPS: Step[] = [
-  { label: "Removing the patient's name and identifiers from the notes", ms: 2500 },
-  { label: "Reading the notes", ms: 6000 },
-  { label: "Matching answers to the form's questions", ms: 9000 },
-  { label: "Checking each answer against the notes", ms: 9000 },
-  { label: "Preparing your review", ms: 0 },
-];
+
+// Measured the same day: filling took 17s for a 15-question form and 19-37s
+// for a 24-question one, with three documents' worth of notes. It grows with
+// the number of questions, so the wait is estimated from the form in hand.
+function mapEstimateMs(questions: number): number {
+  return 8_000 + 1_400 * Math.max(questions, 10);
+}
+
+function mapSteps(questions: number): Step[] {
+  const total = mapEstimateMs(questions);
+  return [
+    { label: "Removing the patient's name and identifiers from the notes", ms: total * 0.1 },
+    { label: "Reading the notes", ms: total * 0.2 },
+    { label: "Matching answers to the form's questions", ms: total * 0.35 },
+    { label: "Checking each answer against the notes", ms: total * 0.3 },
+    { label: "Preparing your review", ms: 0 },
+  ];
+}
+
+/** "Usually under a minute" / "Usually about 2 minutes". */
+export function estimateText(ms: number): string {
+  if (ms <= 60_000) return "Usually under a minute.";
+  return `Usually about ${Math.ceil(ms / 60_000)} minutes.`;
+}
 
 const prefersReducedMotion = () =>
   typeof window !== "undefined" &&
@@ -391,6 +413,11 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
     setAttaching(null);
   };
 
+  // Memoised: Steps restarts its timers when handed a new array.
+  const questions = form?.fields.length ?? 20;
+  const fillSteps = useMemo(() => mapSteps(questions), [questions]);
+  const fillEstimate = mapEstimateMs(questions);
+
   const progress = busy ? 1 : index / SCREENS.length;
   const shownError = flag ?? uploadError ?? (last ? error : null);
   const canAdvance = problem() === null;
@@ -408,7 +435,7 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
         <h1 className="tf-title">Filling in the form</h1>
         <p className="tf-description">You'll check every answer before anything downloads.</p>
         <div className="tf-field">
-          <Steps steps={MAP_STEPS} finished={false} />
+          <Steps steps={fillSteps} finished={false} estimateMs={fillEstimate} />
         </div>
       </>
     );
@@ -726,12 +753,22 @@ function Steps({
   steps,
   finished,
   onDone,
+  estimateMs,
 }: {
   steps: Step[];
   finished: boolean;
   onDone?: () => void;
+  /** How long this usually takes. Shown up front, and once it has passed the
+   *  page says it is still working rather than leaving a spinner to look stuck. */
+  estimateMs?: number;
 }) {
   const [active, setActive] = useState(0);
+  const [overrun, setOverrun] = useState(false);
+  useEffect(() => {
+    if (!estimateMs || finished) return undefined;
+    const t = window.setTimeout(() => setOverrun(true), estimateMs);
+    return () => window.clearTimeout(t);
+  }, [estimateMs, finished]);
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
 
@@ -754,7 +791,7 @@ function Steps({
     return undefined;
   }, [active, finished, steps]);
 
-  return (
+  const list = (
     <ol className="tf-steps" role="status" aria-live="polite">
       {steps.map((step, i) => {
         const state = i < active ? "is-done" : i === active ? "is-active" : "";
@@ -768,6 +805,15 @@ function Steps({
         );
       })}
     </ol>
+  );
+  if (!estimateMs) return list;
+  return (
+    <>
+      <p className="tf-estimate">
+        {overrun ? "Taking longer than usual — still working." : estimateText(estimateMs)}
+      </p>
+      {list}
+    </>
   );
 }
 
@@ -789,7 +835,14 @@ function FormField({
   if (reading) {
     const steps =
       reading.phase === "known" ? KNOWN_STEPS : reading.phase === "new" ? NEW_STEPS : [CHECK_STEP];
-    return <Steps steps={steps} finished={reading.done} onDone={onRead} />;
+    return (
+      <Steps
+        steps={steps}
+        finished={reading.done}
+        onDone={onRead}
+        estimateMs={reading.phase === "new" ? NEW_FORM_MS : undefined}
+      />
+    );
   }
 
   if (form) {

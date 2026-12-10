@@ -9,7 +9,7 @@
  * sent that nobody typed.
  */
 
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -20,7 +20,7 @@ vi.mock("./api", () => ({
 }));
 
 import { extractNote, formProof, uploadForm } from "./api";
-import PatientForm from "./PatientForm";
+import PatientForm, { estimateText } from "./PatientForm";
 
 const pdf = (name = "blank_form.pdf") =>
   new File([new Uint8Array([0x25, 0x50, 0x44, 0x46])], name, {
@@ -530,6 +530,30 @@ describe("filling", () => {
     render(<PatientForm onSubmit={vi.fn()} busy />);
     expect(screen.getByRole("heading", { name: /filling in the form/i })).toBeTruthy();
     expect(screen.getByText(/removing the patient's name/i)).toBeTruthy();
+  });
+
+  test("the wait says how long it usually takes", () => {
+    render(<PatientForm onSubmit={vi.fn()} busy />);
+    expect(screen.getByText(/usually under a minute/i)).toBeTruthy();
+  });
+
+  test("past the usual time it says it is still working, not just spinning", () => {
+    vi.useFakeTimers();
+    try {
+      render(<PatientForm onSubmit={vi.fn()} busy />);
+      // A step's timer is set after the one before it renders, so step through.
+      for (let i = 0; i < 60; i++) act(() => vi.advanceTimersByTime(5_000));
+      expect(screen.getByText(/longer than usual.*still working/i)).toBeTruthy();
+      // Every step before the last has been ticked off by then.
+      expect(screen.getAllByText("✓")).toHaveLength(4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test("estimates read in minutes past one minute", () => {
+    expect(estimateText(40_000)).toBe("Usually under a minute.");
+    expect(estimateText(110_000)).toBe("Usually about 2 minutes.");
   });
 
   test("a mapping failure is shown on the last question, and can be retried", async () => {

@@ -486,6 +486,13 @@
 
 /* ---- Timed steps while something is being read ------------------------ */
 
+.tf-estimate {
+  margin: 0 0 14px;
+  color: var(--tf-soft);
+  font-size: 14px;
+  line-height: 20px;
+}
+
 .tf-steps {
   display: flex;
   flex-direction: column;
