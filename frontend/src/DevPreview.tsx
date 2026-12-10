@@ -18,18 +18,19 @@ export function isPreview(): boolean {
 
 export type PreviewItem = { label: string; onClick: () => void };
 
-export function PreviewBar({ items, bottom = 12 }: { items: PreviewItem[]; bottom?: number }) {
+export function PreviewBar({ items, top = 8 }: { items: PreviewItem[]; top?: number }) {
   return (
     <div
       style={{
         position: "fixed",
         zIndex: 1000,
-        left: 12,
-        bottom,
+        right: 8,
+        top,
         display: "flex",
         flexWrap: "wrap",
         gap: 4,
-        maxWidth: "calc(100vw - 120px)",
+        maxWidth: "min(560px, calc(100vw - 16px))",
+        justifyContent: "flex-end",
         padding: 6,
         borderRadius: 8,
         background: "rgba(10, 34, 56, 0.85)",
