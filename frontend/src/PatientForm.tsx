@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { HelpButton } from "./Feedback";
 import { extractNote, uploadForm, type UploadPhase } from "./api";
 import { isPreview, PreviewBar } from "./DevPreview";
 import Logo from "./landing/Logo";
@@ -248,6 +249,9 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
     if (screen !== "how") return;
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || e.key.length !== 1) return;
+      // Typing somewhere else (the Help box) is not picking.
+      const el = document.activeElement;
+      if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return;
       const key = e.key.toUpperCase();
       if (key === "A") pickRef.current("paste");
       if (key === "B") pickRef.current("upload");
@@ -456,6 +460,7 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
 
   return (
     <div className="tf">
+      <HelpButton />
       <div
         className="tf-progress"
         role="progressbar"
@@ -497,7 +502,7 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
             <div className="tf-split">
               <aside className="tf-notes-panel" aria-label="The notes">
                 <p className="tf-notes-label">Notes</p>
-                <div className="tf-notes-text">{text}</div>
+                <div className="tf-notes-text" data-phi>{text}</div>
               </aside>
               <div className="tf-block tf-block-side">{body}</div>
             </div>
@@ -796,19 +801,19 @@ function NotesField({
             />
           </label>
           {attaching && (
-            <p className="tf-description" role="status">
+            <p className="tf-description" role="status" data-phi>
               Reading {attaching}…
             </p>
           )}
           {attached.length > 0 && (
-            <ul className="tf-files">
+            <ul className="tf-files" data-phi>
               {attached.map((file, i) => (
                 <li key={`${file}-${i}`}>{file}</li>
               ))}
             </ul>
           )}
           {errors.map((message) => (
-            <p className="tf-error" role="alert" key={message}>
+            <p className="tf-error" role="alert" key={message} data-phi>
               {message}
             </p>
           ))}
