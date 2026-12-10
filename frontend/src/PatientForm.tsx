@@ -63,10 +63,13 @@ type Step = { label: string; ms: number; min?: number };
  * answer actually arrives.
  */
 const CHECK_STEP: Step = { label: "Checking whether we've seen this form before", ms: 700 };
+// Measured 2026-12-09 against production: the known-form check takes ~0.35s
+// warm and ~7s on a cold start. The check step holds for exactly as long as
+// the request does; the floors only keep the tail readable, not padded.
 const KNOWN_STEPS: Step[] = [
-  { ...CHECK_STEP, min: 600 },
-  { label: "Found it — loading its saved questions", ms: 500, min: 600 },
-  { label: "Ready", ms: 0, min: 400 },
+  { ...CHECK_STEP, min: 250 },
+  { label: "Found it — loading its saved questions", ms: 300, min: 300 },
+  { label: "Ready", ms: 0, min: 150 },
 ];
 const NEW_STEPS: Step[] = [
   CHECK_STEP,
