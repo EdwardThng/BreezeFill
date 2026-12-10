@@ -49,6 +49,7 @@ export function claimToReview(claim: ClaimResponse, layout: FormLayout): { pages
         comb: lf.comb ?? undefined,
         toggle,
         wrap: lf.multiline,
+        dependsOn: lf.depends_on ?? undefined,
         note: i === 0 ? note : undefined,
         choices: i === 0 ? choices : undefined,
       });
