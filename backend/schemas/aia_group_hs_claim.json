@@ -926,7 +926,11 @@
         "w": 252.6,
         "h": 16.1
       },
-      "description": "If the patient had symptoms before consulting: their nature and the date they first started; leave missing if the notes do not say"
+      "description": "If the patient had symptoms before consulting: their nature and the date they first started; leave missing if the notes do not say",
+      "depends_on": {
+        "field": "prior_symptoms",
+        "equals": "Yes"
+      }
     },
     {
       "id": "first_consult_date",
@@ -1011,7 +1015,11 @@
         "w": 486.8,
         "h": 15.5
       },
-      "description": "If the patient previously had the same or a similar condition: when, and a brief description; leave missing if the notes do not say"
+      "description": "If the patient previously had the same or a similar condition: when, and a brief description; leave missing if the notes do not say",
+      "depends_on": {
+        "field": "similar_condition",
+        "equals": "Yes"
+      }
     },
     {
       "id": "prior_treatment",
@@ -1068,7 +1076,11 @@
         "w": 130.7,
         "h": 21.0
       },
-      "description": "Name of the doctor who gave prior treatment for this condition; leave missing if the notes do not say"
+      "description": "Name of the doctor who gave prior treatment for this condition; leave missing if the notes do not say",
+      "depends_on": {
+        "field": "prior_treatment",
+        "equals": "Yes"
+      }
     },
     {
       "id": "prior_consult_date",
@@ -1082,7 +1094,11 @@
         "w": 109.7,
         "h": 21.0
       },
-      "description": "Date of the first consultation with that previous doctor (DD/MM/YY); leave missing if the notes do not say"
+      "description": "Date of the first consultation with that previous doctor (DD/MM/YY); leave missing if the notes do not say",
+      "depends_on": {
+        "field": "prior_treatment",
+        "equals": "Yes"
+      }
     },
     {
       "id": "prior_clinic_name",
@@ -1096,7 +1112,11 @@
         "w": 120.7,
         "h": 21.0
       },
-      "description": "Name of that previous doctor's clinic; leave missing if the notes do not say"
+      "description": "Name of that previous doctor's clinic; leave missing if the notes do not say",
+      "depends_on": {
+        "field": "prior_treatment",
+        "equals": "Yes"
+      }
     },
     {
       "id": "prior_clinic_address",
@@ -1110,7 +1130,11 @@
         "w": 122.4,
         "h": 21.0
       },
-      "description": "Address of that previous doctor's clinic; leave missing if the notes do not say"
+      "description": "Address of that previous doctor's clinic; leave missing if the notes do not say",
+      "depends_on": {
+        "field": "prior_treatment",
+        "equals": "Yes"
+      }
     },
     {
       "id": "admission_period",
@@ -1331,7 +1355,10 @@
         "h": 10.5
       },
       "description": "If the condition is related to congenital anomaly / genetic / chromosomal disorder: a brief elaboration; leave missing otherwise",
-      "depends_on": {"field": "related_a", "equals": "Yes"}
+      "depends_on": {
+        "field": "related_a",
+        "equals": "Yes"
+      }
     },
     {
       "id": "related_b",
@@ -1381,7 +1408,10 @@
         "h": 11.1
       },
       "description": "If the condition is related to psychological / mental / emotional disorder: a brief elaboration; leave missing otherwise",
-      "depends_on": {"field": "related_b", "equals": "Yes"}
+      "depends_on": {
+        "field": "related_b",
+        "equals": "Yes"
+      }
     },
     {
       "id": "related_c",
@@ -1431,7 +1461,10 @@
         "h": 11.1
       },
       "description": "If the condition is related to dental / gum treatment / oral mucosal: a brief elaboration; leave missing otherwise",
-      "depends_on": {"field": "related_c", "equals": "Yes"}
+      "depends_on": {
+        "field": "related_c",
+        "equals": "Yes"
+      }
     },
     {
       "id": "related_d",
@@ -1481,7 +1514,10 @@
         "h": 11.1
       },
       "description": "If the condition is related to pregnancy / childbirth / infertility / sub-fertility condition: a brief elaboration; leave missing otherwise",
-      "depends_on": {"field": "related_d", "equals": "Yes"}
+      "depends_on": {
+        "field": "related_d",
+        "equals": "Yes"
+      }
     },
     {
       "id": "related_e",
@@ -1531,7 +1567,10 @@
         "h": 10.5
       },
       "description": "If the condition is related to self-inflicted injury / drug addiction / alcoholism: a brief elaboration; leave missing otherwise",
-      "depends_on": {"field": "related_e", "equals": "Yes"}
+      "depends_on": {
+        "field": "related_e",
+        "equals": "Yes"
+      }
     },
     {
       "id": "still_under_care",
@@ -1579,7 +1618,11 @@
         "w": 486.8,
         "h": 16.1
       },
-      "description": "If care has ended: date service was terminated and, if referred on, the name and address of the receiving doctor; leave missing if still under care"
+      "description": "If care has ended: date service was terminated and, if referred on, the name and address of the receiving doctor; leave missing if still under care",
+      "depends_on": {
+        "field": "still_under_care",
+        "equals": "No"
+      }
     },
     {
       "id": "physician_signature",
