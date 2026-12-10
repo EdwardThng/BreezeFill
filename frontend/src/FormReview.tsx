@@ -103,11 +103,17 @@ export default function FormReview({
   boxes,
   notes,
   onDownload,
+  busy = false,
+  error = null,
 }: {
   pages: FormPage[];
   boxes: ReviewBox[];
   notes: string;
+  /** Answers by field. A field left empty or blank is absent. */
   onDownload: (values: Record<string, string>) => void;
+  /** The filled PDF is being made: download is shut meanwhile. */
+  busy?: boolean;
+  error?: string | null;
 }) {
   const keyOf = (b: ReviewBox) => b.field ?? b.id;
   const [vals, setVals] = useState<Record<string, string>>({});
@@ -219,7 +225,7 @@ export default function FormReview({
       sideNotes.push({ ...n, y });
     });
 
-  const blocked = counts.yellow > 0;
+  const blocked = counts.yellow > 0 || busy;
   const download = () => {
     if (blocked) return;
     const out: Record<string, string> = {};
@@ -259,8 +265,13 @@ export default function FormReview({
             <span>{zoom}%</span>
           </label>
           <button type="button" className="tf-button fr-download" disabled={blocked} onClick={download}>
-            {blocked ? `Download · ${counts.yellow} to check` : "Download"}
+            {busy ? "Making your PDF…" : counts.yellow > 0 ? `Download · ${counts.yellow} to check` : "Download"}
           </button>
+          {error && (
+            <p className="fr-error" role="alert">
+              {error}
+            </p>
+          )}
         </div>
 
         <div className="fr-body">
