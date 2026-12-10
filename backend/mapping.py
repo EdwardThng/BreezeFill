@@ -745,6 +745,12 @@ def assemble_claim(
             # pre-filled box is not the same as checking it, and a wrong date
             # of birth is what an insurer rejects the whole claim on.
             recheck = _date_recheck(field, value)
+            # A blank demographic is held, not settled. The website asks for
+            # name and date of birth only, so NRIC, phone, address and policy
+            # arrive empty; marked settled, the review screen would start the
+            # row confirmed and the PDF would print a box nobody looked at.
+            # Held rather than filled: demographics are never inferred.
+            blank = value is None or (isinstance(value, str) and not value.strip())
             rows.append(
                 MappedField(
                     field_id=field.id,
@@ -752,10 +758,10 @@ def assemble_claim(
                     field_type=field.type,
                     label=field.display_label,
                     help=field.description,
-                    value=value,
-                    status="demographic",
+                    value=None if blank else value,
+                    status="missing" if blank else "demographic",
                     source=None,
-                    needs_review=recheck is not None,
+                    needs_review=blank or recheck is not None,
                     recheck=recheck,
                     options=field.options,
                     # Demographics carry a step too: on a wizard they are

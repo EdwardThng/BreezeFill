@@ -922,3 +922,43 @@ def test_symptom_timing_is_never_inferred():
     # decided by exactly this number.
     assert "symptom" in SYSTEM_PROMPT.lower()
     assert "never infer" in SYSTEM_PROMPT.lower()
+
+
+# A blank demographic is held for the doctor, never waved through.
+#
+# The website's claim page asks for the name and date of birth only, so NRIC,
+# phone, address and policy number now arrive as None. A row with no value
+# that still says "demographic, settled" starts confirmed on the review screen
+# and prints as an empty box the doctor was never shown.
+
+NRIC_SCHEMA = FormSchema.model_validate(
+    {
+        "form_id": "nric_probe_v1",
+        "pdf_path": "forms/dev_sample.pdf",
+        "fields": [
+            {
+                "id": "patient_nric",
+                "pdf_field_name": "Text_NRIC",
+                "type": "text",
+                "source": "demographics.nric",
+            },
+        ],
+    }
+)
+
+
+def test_a_blank_demographic_is_held_for_the_doctor():
+    [row] = assemble_claim(NRIC_SCHEMA, make_record(nric=None), {}, {})
+
+    assert row.value is None
+    assert row.status == "missing"
+    assert row.needs_review is True
+
+
+def test_a_given_demographic_is_still_settled():
+    # The positive case: a value the doctor typed is copied and not re-asked.
+    [row] = assemble_claim(NRIC_SCHEMA, make_record(nric="S1234567A"), {}, {})
+
+    assert row.value == "S1234567A"
+    assert row.status == "demographic"
+    assert row.needs_review is False
