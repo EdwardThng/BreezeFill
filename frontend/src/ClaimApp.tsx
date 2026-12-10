@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { fillPdf, mapClaim } from "./api";
+import { isPreview, PreviewBar, SAMPLE_CLAIM } from "./DevPreview";
 import PatientForm from "./PatientForm";
 import ReviewScreen from "./ReviewScreen";
 import Stepper from "./Stepper";
@@ -114,12 +115,29 @@ export default function ClaimApp() {
   // The question flow fills the window itself, and stays mounted while the
   // notes are mapped (10-30s): it shows timed steps meanwhile, and a failure
   // lands back on the last question with everything still typed in.
+  // TEMPORARY (DevPreview.tsx): jump between the page's stages.
+  const previewBar = isPreview() && (
+    <PreviewBar
+      items={[
+        { label: "questions", onClick: () => setStage({ name: "input" }) },
+        { label: "review (sample)", onClick: () => setStage({ name: "review", claim: SAMPLE_CLAIM }) },
+        { label: "done", onClick: () => setStage({ name: "done", fileName: "preview_sample_filled.pdf" }) },
+      ]}
+    />
+  );
+
   if (stage.name === "input") {
-    return <PatientForm onSubmit={handleCreate} busy={busy} error={error} />;
+    return (
+      <>
+        <PatientForm onSubmit={handleCreate} busy={busy} error={error} />
+        {previewBar}
+      </>
+    );
   }
 
   return (
     <main>
+      {previewBar}
       <Header />
       <Stepper current={STEP_OF[stage.name]} />
 
