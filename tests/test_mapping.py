@@ -425,7 +425,9 @@ def test_an_extracted_date_still_needs_review():
             value="03/07/2026", status="extracted", source="First seen 03/07/2026"
         ),
         "diagnosis_primary": FieldAnswer(
-            value="Acute appendicitis", status="extracted", source="Dx: appendicitis"
+            # Quoted as the note words it: a quote the note does not contain
+            # is itself a reason to hold the row (test_form_review_mapping).
+            value="Acute appendicitis", status="extracted", source="Dx: acute appendicitis"
         ),
     }
     by_id = {r.field_id: r for r in assemble_claim(SAMPLE_SCHEMA, make_record(), answers, {})}
@@ -470,7 +472,9 @@ def test_a_day_over_twelve_reads_the_same_to_everyone_and_is_not_held():
     # ...and the same for a demographic date: 14/03/1962 is unambiguous too.
     by_id = {
         r.field_id: r
-        for r in assemble_claim(SAMPLE_SCHEMA, make_record(), answers, {})
+        for r in assemble_claim(
+            SAMPLE_SCHEMA, make_record(clinical_text="First seen 25/07/2026."), answers, {}
+        )
     }
 
     assert by_id["date_first_consult"].needs_review is False
