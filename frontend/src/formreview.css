@@ -1,0 +1,364 @@
+/* Step 2 as the form itself (FormReview.tsx).
+ *
+ * Sits inside the typeform's .tf shell so it inherits its colours, type and
+ * buttons (claimflow.css). Everything here is scoped under .fr, for the same
+ * reason .tf is: styles.css is global.
+ */
+
+.tf.fr {
+  --fr-green: rgba(34, 170, 85, 0.26);
+  --fr-yellow: rgba(250, 176, 5, 0.36);
+  --fr-red: rgba(230, 50, 50, 0.22);
+  --fr-grey: repeating-linear-gradient(135deg, rgba(75, 85, 99, 0.2) 0 7px, rgba(75, 85, 99, 0.08) 7px 14px);
+  --fr-ans: #1d3a8a;
+}
+
+.fr .fr-scroll {
+  flex: 1;
+  overflow: auto;
+}
+
+/* ---- The one bar: logo, key, clicks, zoom, download ------------------ */
+
+.fr .fr-top {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 28px;
+  padding: 14px 24px;
+  background: var(--tf-ground);
+  box-shadow: 0 1px 0 var(--tf-ink-10);
+  font-size: 13px;
+}
+
+.fr .fr-brand {
+  position: static;
+}
+
+.fr .fr-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fr .fr-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fr .fr-key {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+}
+
+.fr .fr-key.is-green { background: rgba(34, 170, 85, 0.45); }
+.fr .fr-key.is-yellow { background: rgba(250, 176, 5, 0.6); }
+.fr .fr-key.is-red { background: rgba(230, 50, 50, 0.4); }
+.fr .fr-key.is-grey {
+  background: repeating-linear-gradient(135deg, rgba(75, 85, 99, 0.35) 0 3px, rgba(75, 85, 99, 0.12) 3px 6px);
+}
+
+.fr .fr-help {
+  margin: 0;
+  color: var(--tf-ink-60);
+}
+
+.fr .fr-help strong {
+  color: var(--tf-ink);
+  font-weight: 600;
+}
+
+.fr .fr-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  color: var(--tf-ink-60);
+}
+
+.fr .fr-zoom input {
+  width: 140px;
+  accent-color: var(--tf-accent);
+}
+
+.fr .fr-zoom span {
+  min-width: 38px;
+  color: var(--tf-ink);
+  font-weight: 600;
+}
+
+.fr button.fr-download {
+  padding: 8px 14px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.fr button.fr-download:disabled {
+  background: var(--tf-ink-10);
+  color: var(--tf-ink-60);
+  cursor: not-allowed;
+}
+
+/* ---- Notes on the left, the form on the right ------------------------ */
+
+.fr .fr-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 24px;
+  padding: 20px 24px 64px;
+}
+
+.fr .fr-notes {
+  position: sticky;
+  top: 84px;
+  flex: 1 1 320px;
+  max-width: 420px;
+  max-height: calc(100vh - 110px);
+  padding: 20px 22px;
+  overflow-y: auto;
+  border-radius: 12px;
+  background: var(--tf-card);
+  box-shadow: 0 0 0 1px var(--tf-ink-10), 0 8px 28px rgba(10, 34, 56, 0.06);
+}
+
+.fr .fr-notes-text {
+  font-size: 15px;
+  line-height: 25px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.fr mark.fr-src {
+  padding: 1px 0;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  text-decoration: underline dotted var(--tf-ink-30);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+.fr mark.fr-src.is-on {
+  background: #fde68a;
+  box-shadow: 0 0 0 2px #f59e0b;
+  text-decoration: none;
+}
+
+.fr .fr-form {
+  flex: 999 1 900px;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.fr .fr-canvas {
+  position: relative;
+}
+
+.fr .fr-page {
+  position: absolute;
+  left: 0;
+  display: block;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(10, 34, 56, 0.14);
+}
+
+/* ---- Boxes: shaded, never outlined ----------------------------------- */
+
+.fr .fr-box {
+  position: absolute;
+  z-index: 4;
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  color: var(--fr-ans);
+  font-family: var(--tf-text);
+  text-align: left;
+  cursor: pointer;
+  transition: box-shadow 0.12s ease, background 0.12s ease;
+}
+
+.fr .fr-box.is-green { background: var(--fr-green); }
+.fr .fr-box.is-yellow { background: var(--fr-yellow); }
+.fr .fr-box.is-red { background: var(--fr-red); }
+.fr .fr-box.is-grey,
+.fr .fr-box.is-sign { background: var(--fr-grey); }
+.fr .fr-box.is-sign { display: flex; align-items: center; justify-content: center; cursor: default; }
+
+.fr .fr-box.is-active {
+  z-index: 9;
+  box-shadow: 0 0 0 2px var(--tf-accent), 0 2px 10px rgba(26, 111, 184, 0.35);
+}
+
+.fr .fr-answer {
+  position: absolute;
+  left: 6px;
+  right: 22px;
+  bottom: 2px;
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.fr .fr-answer.is-wrap {
+  white-space: normal;
+}
+
+.fr .fr-tick {
+  position: absolute;
+  fill: none;
+  stroke: var(--fr-ans);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.fr .fr-char {
+  position: absolute;
+  width: 24px;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* The corner mark repeats the colour as a shape, for anyone who can't tell
+   green from red. */
+.fr .fr-mark {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 14px;
+  text-align: center;
+}
+
+.fr .fr-mark.is-green {
+  background: #16a34a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3.8 7.2l2 2 4.4-4.4' stroke='white' stroke-width='1.8' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 14px no-repeat;
+}
+
+.fr .fr-mark.is-yellow { background: #d97706; }
+.fr .fr-mark.is-red { border: 2px solid #dc2626; background: #fff; }
+
+.fr .fr-who {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #374151;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.fr .fr-tip {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 0;
+  padding: 4px 8px;
+  border-radius: 5px;
+  background: var(--tf-ink);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.fr input.fr-edit {
+  position: absolute;
+  z-index: 20;
+  height: 26px;
+  margin: 0;
+  padding: 0 6px;
+  border: 2px solid var(--tf-accent);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--fr-ans);
+  font: 600 14px var(--tf-text);
+}
+
+/* ---- Side notes in the margin ---------------------------------------- */
+
+.fr .fr-line {
+  position: absolute;
+  z-index: 2;
+  display: block;
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+.fr .fr-line.is-yellow { background: #d97706; }
+.fr .fr-line.is-red { background: #dc2626; }
+
+.fr .fr-note {
+  position: absolute;
+  z-index: 6;
+  padding: 8px 10px;
+  border: 1.5px solid;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(10, 34, 56, 0.06);
+  font-size: 12.5px;
+  line-height: 16px;
+}
+
+.fr .fr-note.is-yellow { border-color: #d97706; }
+.fr .fr-note.is-red { border-color: #dc2626; }
+.fr .fr-note.is-active { box-shadow: 0 0 0 2px var(--tf-accent); }
+
+.fr .fr-note-label {
+  margin: 0 0 2px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.fr .fr-note.is-yellow .fr-note-label { color: #7a4600; }
+.fr .fr-note.is-red .fr-note-label { color: #8f1d1d; }
+
+.fr .fr-note-text {
+  margin: 0;
+}
+
+.fr .fr-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 7px;
+}
+
+.fr .fr-choices button {
+  margin: 0;
+  padding: 5px 9px;
+  border: 1px solid var(--tf-ink-24);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--tf-ink);
+  font: 600 12px var(--tf-text);
+  cursor: pointer;
+}
+
+.fr .fr-choices button:hover {
+  background: var(--tf-sky-tint);
+}
