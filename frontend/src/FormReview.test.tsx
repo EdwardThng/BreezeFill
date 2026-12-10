@@ -348,6 +348,30 @@ describe("FormReview, questions with the usual answer", () => {
 });
 
 describe("FormReview, notes past the end of the form", () => {
+  test("a shared note under the page spreads across the width, not down it", () => {
+    const short = { src: "p.jpg", width: 1000, height: 300 };
+    const many = Array.from({ length: 7 }, (_, i) =>
+      box({
+        id: `u${i}`,
+        label: `U${i}`,
+        rect: [0, 250, 100, 280],
+        value: "No",
+        tickAt: { Yes: [20, 265], No: [80, 265] },
+        note: "Usual.",
+        choices: [
+          { label: "Yes", value: "Yes" },
+          { label: "No", value: "No" },
+        ],
+        group: { id: "usual", note: "Your notes don't mention these." },
+      }),
+    );
+    const { container } = render(<FormReview pages={[short]} boxes={many} notes="" onDownload={vi.fn()} />);
+    const note = container.querySelector<HTMLElement>(".fr-note")!;
+    expect(parseFloat(note.style.top)).toBeGreaterThanOrEqual(324);
+    expect(parseFloat(note.style.width)).toBeGreaterThan(600);
+    expect(note.classList.contains("is-wide")).toBe(true);
+  });
+
   test("go under the page instead of running down the margin", () => {
     const short = { src: "p.jpg", width: 1000, height: 300 };
     const many = Array.from({ length: 8 }, (_, i) =>
