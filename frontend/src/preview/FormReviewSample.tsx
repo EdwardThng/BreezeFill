@@ -13,7 +13,7 @@ import { claimToReview } from "../claimToReview";
 import FormReview from "../FormReview";
 import type { ClaimResponse, FieldStatus, FormLayout, MappedField } from "../types";
 import { SAMPLE_NOTES } from "./aiaSample";
-import { sampleDoc } from "./sampleDoc";
+import { sampleDocs } from "./sampleDoc";
 import type { NoteDoc } from "../NotesPane";
 
 type Canned = {
@@ -146,7 +146,7 @@ export default function FormReviewSample({ onDownload }: { onDownload: () => voi
   // The notes as an uploaded PDF, so the pane shows pages with highlights.
   const [docs, setDocs] = useState<NoteDoc[]>([]);
   useEffect(() => {
-    sampleDoc().then((d) => setDocs([d]), () => undefined);
+    sampleDocs().then(setDocs, () => undefined);
   }, []);
   useEffect(() => {
     getLayout("aia_group_hs_claim").then(setLayout, () =>
