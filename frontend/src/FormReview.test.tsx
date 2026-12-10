@@ -90,19 +90,81 @@ describe("FormReview", () => {
   });
 });
 
+describe("FormReview, wired to a real claim", () => {
+  test("leave blank turns a box grey, lets the download through, and a click undoes it", async () => {
+    const { onDownload, user } = setup([
+      box({
+        id: "dn",
+        label: "Name of dependant",
+        note: "Only for a dependant.",
+        value: "Tan Mei",
+        choices: [{ label: "Leave blank", value: null }],
+      }),
+    ]);
+    const download = screen.getByRole("button", { name: /download/i }) as HTMLButtonElement;
+    expect(download.disabled).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Leave blank" }));
+    const dn = screen.getByRole("button", { name: /^Name of dependant: left blank/ });
+    expect(download.disabled).toBe(false);
+    await user.click(download);
+    expect(onDownload).toHaveBeenCalledWith({});
+    await user.click(dn);
+    expect(screen.getByRole("button", { name: /^Name of dependant: Tan Mei/ })).toBeTruthy();
+  });
+
+  test("two boxes for one answer share it: one click confirms both, one download key", async () => {
+    const { onDownload, user } = setup([
+      box({ id: "pol", field: "pol", label: "Policy (p1)", value: "GHS-1" }),
+      box({ id: "pol@2", field: "pol", label: "Policy (p2)", value: "GHS-1", rect: [0, 50, 100, 90] }),
+    ]);
+    const download = screen.getByRole("button", { name: /download/i });
+    expect(download.textContent).toContain("1 to check");
+    await user.click(screen.getByRole("button", { name: /^Policy \(p1\)/ }));
+    expect(screen.getByRole("button", { name: /^Policy \(p2\)/ }).getAttribute("aria-pressed")).toBe("true");
+    await user.click(download);
+    expect(onDownload).toHaveBeenCalledWith({ pol: "GHS-1" });
+  });
+
+  test("a lone tick box ticks and unticks on a click", async () => {
+    const { onDownload, user } = setup([box({ id: "giro", label: "Pay by GIRO", kind: "other", who: "Patient", toggle: true })]);
+    await user.click(screen.getByRole("button", { name: /^Pay by GIRO/ }));
+    expect(screen.getByRole("button", { name: /^Pay by GIRO: ✓/ }).getAttribute("aria-pressed")).toBe("true");
+    await user.click(screen.getByRole("button", { name: /download/i }));
+    expect(onDownload).toHaveBeenCalledWith({ giro: "✓" });
+  });
+});
+
 describe("splitNotes", () => {
   test("cuts out each quoted source, case-insensitively", () => {
     const segs = splitNotes("Seen today. DX: acute tonsillitis. Review.", [box({ source: "Dx: Acute tonsillitis" })]);
     expect(segs).toEqual([
-      { text: "Seen today. ", source: null },
-      { text: "DX: acute tonsillitis", source: "Dx: Acute tonsillitis" },
-      { text: ". Review.", source: null },
+      { text: "Seen today. ", keys: [] },
+      { text: "DX: acute tonsillitis", keys: ["Dx: Acute tonsillitis"] },
+      { text: ". Review.", keys: [] },
     ]);
   });
 
   test("a source the notes do not contain highlights nothing", () => {
     expect(splitNotes("Seen today.", [box({ source: "not in there" })])).toEqual([
-      { text: "Seen today.", source: null },
+      { text: "Seen today.", keys: [] },
+    ]);
+  });
+
+  test("an answer from two sentences marks both, at the server's spans", () => {
+    const notes = "Admitted 02/08. Seen daily. Discharged 04/08.";
+    const segs = splitNotes(notes, [box({ id: "adm", spans: [[0, 14], [28, 44]] })]);
+    expect(segs.filter((s) => s.keys.length).map((s) => s.text)).toEqual(["Admitted 02/08", "Discharged 04/08"]);
+  });
+
+  test("words two answers share name both", () => {
+    const segs = splitNotes("Dx: tonsillitis.", [
+      box({ id: "dx1", spans: [[0, 15]] }),
+      box({ id: "dx2", spans: [[4, 15]] }),
+    ]);
+    expect(segs).toEqual([
+      { text: "Dx: ", keys: ["#dx1"] },
+      { text: "tonsillitis", keys: ["#dx1", "#dx2"] },
+      { text: ".", keys: [] },
     ]);
   });
 });
