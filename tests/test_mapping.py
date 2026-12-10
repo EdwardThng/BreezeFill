@@ -139,7 +139,7 @@ def test_output_schema_covers_llm_fields_only():
         "diagnosis_primary", "date_first_consult", "symptoms_preexisting",
     }
     assert item["additionalProperties"] is False
-    assert set(item["required"]) == {"id", "value", "status", "source", "reasoning"}
+    assert set(item["required"]) == {"id", "value", "status", "sources", "reasoning"}
     # Values are always strings; checkbox booleans travel as "true"/"false".
     assert item["properties"]["value"] == {"type": "string"}
 
