@@ -72,6 +72,11 @@ def test_the_layout_of_a_form_in_the_repo_needs_nothing_sent(monkeypatch):
     assert len(body["pages"]) == 2
     ids = {f["id"] for f in body["fields"]}
     assert {"bank_name", "bank_account_no", "patient_name"} <= ids
+    # Which answer opens a follow-up is part of the form, and the page greys
+    # the follow-up live as the doctor changes that answer.
+    by_id = {f["id"]: f for f in body["fields"]}
+    assert by_id["related_a_detail"]["depends_on"] == {"field": "related_a", "equals": "Yes"}
+    assert by_id["bank_name"]["depends_on"] is None
 
 
 def test_a_web_form_has_no_layout():
