@@ -12,6 +12,10 @@ reportlab>=4.0
 # rather than assuming, so a deployment without it refuses scans instead of
 # raising ImportError at the worst moment.
 pymupdf>=1.24
+# Runtime as of 2026-12-10 (owner's call). box_detect measures a scanned
+# form's ruled lines, cells and tick squares from the rendered page as an
+# array, so the model names boxes instead of guessing where they are.
+numpy>=1.26
 # Subscriptions. Stripe holds the subscriber list so this backend does not
 # have to hold one — see licensing.py.
 stripe>=10.0
@@ -19,6 +23,3 @@ stripe>=10.0
 # dev/test
 pytest>=8.0
 httpx>=0.27
-# The page-geometry checks in tests/test_schema_geometry.py read rendered pages
-# as arrays. Test-only: nothing deployed imports it.
-numpy>=1.26
