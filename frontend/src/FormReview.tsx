@@ -219,7 +219,9 @@ export default function FormReview({
     .sort((a, z) => a.cy - z.cy)
     .forEach((n) => {
       const lines = Math.ceil((n.b.note ?? "").length / 33);
-      const h = 38 + lines * 16 + (n.b.choices ? 36 : 0);
+      // Choice buttons wrap at about 30 characters a row.
+      const chars = (n.b.choices ?? []).reduce((sum, ch) => sum + ch.label.length + 5, 0);
+      const h = 38 + lines * 16 + (n.b.choices ? 8 + 30 * Math.ceil(chars / 30) : 0);
       const y = Math.max(n.cy - 18, floor);
       floor = y + h + 8;
       sideNotes.push({ ...n, y });
