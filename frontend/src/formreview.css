@@ -373,3 +373,33 @@
 .fr .fr-choices button.is-blank {
   color: var(--tf-ink-60);
 }
+
+.fr .fr-choices button[aria-pressed="true"] {
+  border-color: var(--tf-accent);
+  background: var(--tf-sky-tint);
+  box-shadow: inset 0 0 0 1px var(--tf-accent);
+}
+
+/* One shared note for several questions held for the same reason. */
+.fr .fr-group-row {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--tf-ink-24);
+}
+
+.fr .fr-group-row .fr-choices {
+  margin-top: 4px;
+}
+
+.fr .fr-confirm-all {
+  display: block;
+  width: 100%;
+  margin: 12px 0 0;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--tf-accent);
+  color: #fff;
+  font: 700 12px var(--tf-text);
+  cursor: pointer;
+}
