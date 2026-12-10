@@ -414,7 +414,11 @@ export default function FormReview({
                       </span>
                     ))}
                     {c === "grey" ? (
-                      <span className="fr-who">{blank[keyOf(b)] ? "Left blank" : b.who}</span>
+                      // No name pill over a tick-box row or a narrow cell: it
+                      // would sit on the printed option labels.
+                      !b.tickAt && !b.toggle && (b.rect[2] - b.rect[0]) >= 90 && (
+                        <span className="fr-who">{blank[keyOf(b)] ? "Left blank" : b.who}</span>
+                      )
                     ) : (
                       <span className={`fr-mark is-${c}`} aria-hidden="true">
                         {c === "yellow" ? "!" : ""}
