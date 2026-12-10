@@ -94,6 +94,13 @@ export interface ReviewBox {
    * has another answer, open again the moment it has this one. True = ticked.
    */
   dependsOn?: { field: string; equals: string | boolean };
+  /** Answered by choosing one of `choices` (a tick question): never typed. */
+  pick?: boolean;
+  /**
+   * Boxes held for the same reason share one side note, e.g. every question
+   * set to its usual answer, with one "confirm all".
+   */
+  group?: { id: string; note: string };
 }
 
 type Colour = "green" | "yellow" | "red" | "grey" | "sign";
@@ -132,6 +139,10 @@ export default function FormReview({
   // Closing is worked out from the parent each render, never written into the
   // answer, so a parent flipped back brings the follow-up's answer back too.
   const [reopened, setReopened] = useState<Record<string, boolean>>({});
+  // The answer whose choices are open by hand, whatever its colour.
+  const [picking, setPicking] = useState<string | null>(null);
+  // What a typed answer was before editing began, for Escape.
+  const [editFrom, setEditFrom] = useState<{ key: string; value: string | undefined } | null>(null);
   const [hover, setHover] = useState<string | null>(null);
   const [hoverSrc, setHoverSrc] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -185,6 +196,15 @@ export default function FormReview({
   const yellowKeys = new Set(boxes.filter((b) => colourOf(b) === "yellow").map(keyOf));
   const counts = { yellow: yellowKeys.size };
 
+  const isPick = (b: ReviewBox) => !!b.pick || !!b.tickAt;
+  const startEdit = (b: ReviewBox) => {
+    setEditFrom({ key: keyOf(b), value: vals[keyOf(b)] });
+    setEditing(b.id);
+  };
+  const openChoices = (b: ReviewBox) => {
+    setConf((cur) => ({ ...cur, [keyOf(b)]: false }));
+    setPicking(keyOf(b));
+  };
   const click = (b: ReviewBox) => {
     if (editing || b.kind === "sign") return;
     const k = keyOf(b);
@@ -195,32 +215,57 @@ export default function FormReview({
     if (closedOf(b)) {
       // Not needed for the parent's answer, but the doctor may know better.
       setReopened((cur) => ({ ...cur, [k]: true }));
-      if (!(vals[k] ?? b.value)) setEditing(b.id);
+      if (isPick(b)) setPicking(k);
+      else if (!(vals[k] ?? b.value)) startEdit(b);
       return;
     }
     const c = colourOf(b);
+    if (isPick(b)) {
+      // Yellow: one click confirms what is shown. Anything else, or a second
+      // click, opens the choices — a tick question is never typed into.
+      if (c === "yellow" && picking !== k) return setConf((cur) => ({ ...cur, [k]: true }));
+      return openChoices(b);
+    }
     if (b.toggle && (c === "red" || c === "grey" || c === "green")) {
       const on = valueOf(b) === "";
       setVals((cur) => ({ ...cur, [k]: on ? TICKED : "" }));
       setConf((cur) => ({ ...cur, [k]: on }));
       return;
     }
-    if (c === "red" || c === "grey") return setEditing(b.id);
+    if (c === "red" || c === "grey") return startEdit(b);
+    // A confirmed answer that came with choices (a date read two ways) gets
+    // them back when it is unconfirmed.
+    if (c === "green" && b.choices) return openChoices(b);
     setConf((cur) => ({ ...cur, [k]: !cur[k] }));
   };
   const commit = (b: ReviewBox) => {
+    if (editing !== b.id) return;
     const v = valueOf(b).trim();
     setConf((cur) => ({ ...cur, [keyOf(b)]: v !== "" }));
+    setEditing(null);
+  };
+  const cancel = (b: ReviewBox) => {
+    const k = keyOf(b);
+    const from = editFrom?.key === k ? editFrom.value : undefined;
+    setVals((cur) => {
+      const next = { ...cur };
+      if (from === undefined) delete next[k];
+      else next[k] = from;
+      return next;
+    });
     setEditing(null);
   };
   const choose = (b: ReviewBox, value: string | null) => {
     const k = keyOf(b);
     if (value === null) {
       setBlank((cur) => ({ ...cur, [k]: true }));
+      setPicking(null);
       return;
     }
     setVals((cur) => ({ ...cur, [k]: value }));
     setConf((cur) => ({ ...cur, [k]: true }));
+    setBlank((cur) => ({ ...cur, [k]: false }));
+    setPicking(null);
     // A new answer decides its follow-ups afresh, including any opened by hand.
     setReopened((cur) => {
       const next = { ...cur };
@@ -237,32 +282,109 @@ export default function FormReview({
   const activeSrc = hoverSrc ?? (hovered ? srcKeyOf(hovered) : null);
   const segments = useMemo(() => splitNotes(notes, boxes), [notes, boxes]);
 
-  // Side notes, stacked down the margin so none overlap, each joined to its box.
-  const sideNotes: { b: ReviewBox; y: number; cy: number; right: number; colour: Colour }[] = [];
+  // Side notes, stacked down the margin so none overlap, each joined to its
+  // box. Boxes held for the same reason share one note. Notes that would run
+  // past the end of the form are laid out across the space under it instead.
+  type SideNote = {
+    key: string;
+    members: ReviewBox[];
+    group?: { id: string; note: string };
+    colour: Colour;
+    y: number;
+    x: number;
+    h: number;
+    under: boolean;
+  };
+  const shown: ReviewBox[] = [];
+  const seenKeys = new Set<string>();
+  boxes.forEach((b) => {
+    const k = keyOf(b);
+    if (seenKeys.has(k) || b.kind === "sign") return;
+    const c = colourOf(b);
+    const open = picking === k ? !!(b.note || b.choices) : !!b.note && (c === "yellow" || c === "red");
+    if (!open) return;
+    seenKeys.add(k);
+    shown.push(b);
+  });
+  const byGroup = new Map<string, ReviewBox[]>();
+  shown.forEach((b) => b.group && byGroup.set(b.group.id, [...(byGroup.get(b.group.id) ?? []), b]));
+  const choicesH = (b: ReviewBox) => {
+    const chars = (b.choices ?? []).reduce((sum, ch) => sum + ch.label.length + 5, 0);
+    return b.choices ? 8 + 30 * Math.ceil(chars / 30) : 0;
+  };
+  const entries: { key: string; members: ReviewBox[]; group?: { id: string; note: string }; cy: number; h: number }[] = [];
+  const grouped = new Set<string>();
+  shown.forEach((b) => {
+    const mates = b.group ? byGroup.get(b.group.id) ?? [] : [];
+    if (mates.length > 1) {
+      if (grouped.has(b.group!.id)) return;
+      grouped.add(b.group!.id);
+      const h =
+        38 + Math.ceil(b.group!.note.length / 33) * 16 +
+        mates.reduce((sum, m) => sum + 6 + Math.ceil(m.label.length / 30) * 18 + choicesH(m), 0) + 44;
+      const at = place(mates[0]);
+      entries.push({ key: `g-${b.group!.id}`, members: mates, group: b.group, cy: at.y + at.h / 2, h });
+      return;
+    }
+    const at = place(b);
+    const h = 38 + Math.ceil((b.note ?? "").length / 33) * 16 + choicesH(b);
+    entries.push({ key: keyOf(b), members: [b], cy: at.y + at.h / 2, h });
+  });
+  entries.sort((a, z) => a.cy - z.cy);
+
+  const pageEnd = layout.total - 24;
+  const sideNotes: SideNote[] = [];
+  const overflow: typeof entries = [];
   let floor = 0;
-  const noted = new Set<string>();
-  boxes
-    .filter((b) => {
-      // One note per answer, beside its first box.
-      if (!b.note || noted.has(keyOf(b))) return false;
-      if (colourOf(b) !== "yellow" && colourOf(b) !== "red") return false;
-      noted.add(keyOf(b));
-      return true;
-    })
-    .map((b) => {
-      const at = place(b);
-      return { b, cy: at.y + at.h / 2, right: at.x + at.w, colour: colourOf(b) };
-    })
-    .sort((a, z) => a.cy - z.cy)
-    .forEach((n) => {
-      const lines = Math.ceil((n.b.note ?? "").length / 33);
-      // Choice buttons wrap at about 30 characters a row.
-      const chars = (n.b.choices ?? []).reduce((sum, ch) => sum + ch.label.length + 5, 0);
-      const h = 38 + lines * 16 + (n.b.choices ? 8 + 30 * Math.ceil(chars / 30) : 0);
-      const y = Math.max(n.cy - 18, floor);
-      floor = y + h + 8;
-      sideNotes.push({ ...n, y });
+  entries.forEach((e) => {
+    const y = Math.max(e.cy - 18, floor);
+    if (y + e.h > pageEnd) return overflow.push(e);
+    floor = y + e.h + 8;
+    sideNotes.push({ ...e, colour: noteColour(e.members), y, x: W + 24, under: false });
+  });
+  // Under the form: rows across its full width, in the same top-to-bottom order.
+  const cols = Math.max(1, Math.floor((W + GUTTER - 24) / (NOTE_W + 16)));
+  let rowTop = layout.total + 8;
+  let rowH = 0;
+  overflow.forEach((e, i) => {
+    const col = i % cols;
+    if (col === 0 && i > 0) {
+      rowTop += rowH + 12;
+      rowH = 0;
+    }
+    rowH = Math.max(rowH, e.h);
+    sideNotes.push({ ...e, colour: noteColour(e.members), y: rowTop, x: 24 + col * (NOTE_W + 16), under: true });
+  });
+  const canvasH = overflow.length ? rowTop + rowH + 24 : layout.total;
+  function noteColour(members: ReviewBox[]): Colour {
+    return members.some((m) => colourOf(m) === "yellow") ? "yellow" : members.some((m) => colourOf(m) === "red") ? "red" : colourOf(members[0]);
+  }
+  const confirmAll = (members: ReviewBox[]) => {
+    setConf((cur) => {
+      const next = { ...cur };
+      members.forEach((m) => {
+        if (valueOf(m).trim()) next[keyOf(m)] = true;
+      });
+      return next;
     });
+    setPicking(null);
+  };
+  const choiceButtons = (b: ReviewBox) =>
+    b.choices && (
+      <div className="fr-choices">
+        {b.choices.map((ch) => (
+          <button
+            key={ch.label}
+            type="button"
+            className={ch.value === null ? "is-blank" : undefined}
+            aria-pressed={ch.value !== null && ch.value === valueOf(b)}
+            onClick={() => choose(b, ch.value)}
+          >
+            {ch.label}
+          </button>
+        ))}
+      </div>
+    );
 
   const blocked = counts.yellow > 0 || busy;
   const download = () => {
@@ -289,7 +411,7 @@ export default function FormReview({
             <li><i className="fr-key is-grey" />Usually the patient's</li>
           </ul>
           <p className="fr-help">
-            <strong>Click</strong> confirm / undo · <strong>Double-click</strong> edit
+            <strong>Click</strong> confirm, or open the choices · <strong>Double-click</strong> edit
           </p>
           <label className="fr-zoom">
             Zoom
@@ -338,7 +460,7 @@ export default function FormReview({
           </aside>
 
           <div className="fr-form">
-            <div className="fr-canvas" style={{ width: W + GUTTER, height: layout.total }}>
+            <div className="fr-canvas" style={{ width: W + GUTTER, height: canvasH }}>
               {pages.map((p, i) => (
                 <img
                   key={i}
@@ -349,17 +471,28 @@ export default function FormReview({
                 />
               ))}
 
-              {sideNotes.map(({ b, cy, right, y, colour }) => {
-                const by = y + 18;
-                const gx = W + 10;
-                return (
-                  <div key={`l-${b.id}`} aria-hidden="true">
-                    <i className={`fr-line is-${colour}`} style={{ left: right, top: cy - 1, width: gx - right, height: 2 }} />
-                    <i className={`fr-line is-${colour}`} style={{ left: gx - 1, top: Math.min(cy, by) - 1, width: 2, height: Math.abs(by - cy) + 2 }} />
-                    <i className={`fr-line is-${colour}`} style={{ left: gx, top: by - 1, width: 14, height: 2 }} />
-                  </div>
-                );
-              })}
+              {sideNotes
+                .filter((n) => !n.under)
+                .map(({ key, members, y, colour }) => {
+                  const by = y + 18;
+                  const gx = W + 10;
+                  return (
+                    <div key={`l-${key}`} aria-hidden="true">
+                      {members.map((m) => {
+                        const at = place(m);
+                        const cy = at.y + at.h / 2;
+                        const right = at.x + at.w;
+                        return (
+                          <span key={m.id}>
+                            <i className={`fr-line is-${colour}`} style={{ left: right, top: cy - 1, width: gx - right, height: 2 }} />
+                            <i className={`fr-line is-${colour}`} style={{ left: gx - 1, top: Math.min(cy, by) - 1, width: 2, height: Math.abs(by - cy) + 2 }} />
+                          </span>
+                        );
+                      })}
+                      <i className={`fr-line is-${colour}`} style={{ left: gx, top: by - 1, width: 14, height: 2 }} />
+                    </div>
+                  );
+                })}
 
               {boxes.map((b) => {
                 const at = place(b);
@@ -376,8 +509,10 @@ export default function FormReview({
                 ];
                 const chars: [string, number, number][] =
                   b.chars ??
-                  (b.comb && v
-                    ? [...v.replace(/[^\p{L}\p{N}]/gu, "")].slice(0, b.comb).map((ch, i) => [
+                  // Too many characters for the squares prints as plain text
+                  // across the box (overlay_fill), so it shows that way too.
+                  (b.comb && v && [...v.replace(/[^\p{L}\p{N}]/gu, "")].length <= b.comb
+                    ? [...v.replace(/[^\p{L}\p{N}]/gu, "")].map((ch, i) => [
                         ch,
                         b.rect[0] + ((b.rect[2] - b.rect[0]) * (i + 0.5)) / b.comb!,
                         (b.rect[1] + b.rect[3]) / 2,
@@ -395,6 +530,7 @@ export default function FormReview({
                 const tip =
                   blank[keyOf(b)] ? "Left blank · click to undo"
                   : closedOf(b) ? "Not needed for that answer · click to fill it in anyway"
+                  : isPick(b) ? (c === "yellow" ? "Click to confirm · click again for the choices" : "Click to pick an answer")
                   : c === "grey" ? "Usually the patient's · click to fill it in"
                   : c === "red" ? "Click to type an answer"
                   : c === "green" ? "Confirmed · click to undo"
@@ -407,13 +543,18 @@ export default function FormReview({
                     style={{ ...style, fontSize: fs, lineHeight: `${fs + 3}px` }}
                     aria-label={`${b.label}: ${v || (ticks.length ? "ticked" : blank[keyOf(b)] ? "left blank" : closedOf(b) ? "not needed" : "empty")}. ${tip}`}
                     aria-pressed={c === "green"}
-                    onClick={() => click(b)}
+                    onClick={(e) => {
+                      // The second click of a double-click would untick a lone
+                      // tick box the first one ticked.
+                      if (b.toggle && e.detail > 1) return;
+                      click(b);
+                    }}
                     onDoubleClick={() => {
                       if (b.kind === "sign" || b.chars || b.toggle) return;
                       // An answer picked from the form's own options is
-                      // changed from its side note, not typed over.
-                      if (b.tickAt) return setConf((cur) => ({ ...cur, [keyOf(b)]: false }));
-                      setEditing(b.id);
+                      // changed from its choices, never typed over.
+                      if (isPick(b)) return openChoices(b);
+                      startEdit(b);
                     }}
                     onMouseEnter={() => {
                       setHoverSrc(null);
@@ -481,7 +622,8 @@ export default function FormReview({
                       value={valueOf(b)}
                       onChange={(e) => setVals((cur) => ({ ...cur, [keyOf(b)]: e.target.value }))}
                       onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === "Escape") commit(b);
+                        if (e.key === "Enter") commit(b);
+                        if (e.key === "Escape") cancel(b);
                       }}
                       onBlur={() => commit(b)}
                       style={{ left: at.x + 3, top: at.y + at.h - 27, width: Math.max(at.w - 6, 140) }}
@@ -489,35 +631,42 @@ export default function FormReview({
                   );
                 })}
 
-              {sideNotes.map(({ b, y, colour }) => (
-                <div
-                  key={`n-${b.id}`}
-                  className={`fr-note is-${colour}` + (hover === b.id ? " is-active" : "")}
-                  style={{ left: W + 24, top: y, width: NOTE_W }}
-                  onMouseEnter={() => {
-                    setHoverSrc(null);
-                    setHover(b.id);
-                  }}
-                  onMouseLeave={leave}
-                >
-                  <p className="fr-note-label">{b.label}</p>
-                  <p className="fr-note-text">{b.note}</p>
-                  {b.choices && (
-                    <div className="fr-choices">
-                      {b.choices.map((ch) => (
-                        <button
-                          key={ch.label}
-                          type="button"
-                          className={ch.value === null ? "is-blank" : undefined}
-                          onClick={() => choose(b, ch.value)}
-                        >
-                          {ch.label}
+              {sideNotes.map(({ key, members, group, y, x, colour }) => {
+                const b = members[0];
+                return (
+                  <div
+                    key={`n-${key}`}
+                    className={`fr-note is-${colour}` + (members.some((m) => hover === m.id) ? " is-active" : "")}
+                    style={{ left: x, top: y, width: NOTE_W }}
+                    onMouseEnter={() => {
+                      setHoverSrc(null);
+                      setHover(b.id);
+                    }}
+                    onMouseLeave={leave}
+                  >
+                    {group ? (
+                      <>
+                        <p className="fr-note-text">{group.note}</p>
+                        {members.map((m) => (
+                          <div key={m.id} className="fr-group-row" onMouseEnter={() => setHover(m.id)}>
+                            <p className="fr-note-label">{m.label}</p>
+                            {choiceButtons(m)}
+                          </div>
+                        ))}
+                        <button type="button" className="fr-confirm-all" onClick={() => confirmAll(members)}>
+                          Confirm all as shown
                         </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ))}
+                      </>
+                    ) : (
+                      <>
+                        <p className="fr-note-label">{b.label}</p>
+                        {b.note && <p className="fr-note-text">{b.note}</p>}
+                        {choiceButtons(b)}
+                      </>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
