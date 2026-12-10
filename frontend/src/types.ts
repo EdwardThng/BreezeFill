@@ -1,4 +1,8 @@
-export type FieldStatus = "extracted" | "inferred" | "missing" | "demographic";
+/**
+ * "default": the notes never mention this yes/no question, and the value is
+ * the form's usual answer ("No"). Always held for a click.
+ */
+export type FieldStatus = "extracted" | "inferred" | "missing" | "demographic" | "default";
 export type FieldType = "text" | "date" | "checkbox";
 
 export interface MappedField {
@@ -12,6 +16,15 @@ export interface MappedField {
   value: string | boolean | null;
   status: FieldStatus;
   source: string | null;
+  /** Every quote this value rests on, each found in the note that was sent. */
+  sources?: string[];
+  /**
+   * Where those quotes sit in the note that was sent, as [start, end) string
+   * indexes — highlight these characters, don't search for the text again.
+   */
+  spans?: [number, number][];
+  /** Only for an inferred value: why it follows from its quote. */
+  reasoning?: string | null;
   needs_review: boolean;
   /**
    * Why this answer is held for checking when its status alone would not hold
@@ -114,4 +127,36 @@ export interface UploadedFormField {
   options: string[];
   /** "llm", or "demographics.<attr>" for a box answered from what was typed. */
   source: string;
+}
+
+/** A box on a page, in points from the page's top-left corner. */
+export interface LayoutBox {
+  page: number; // 1-based
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * What POST /forms/{id}/layout returns: the blank form as images, and every
+ * field's boxes on it. No patient data, no model — the same for every claim.
+ */
+export interface FormLayout {
+  form_id: string;
+  pages: { page: number; width: number; height: number; image: string }[];
+  fields: {
+    id: string;
+    label: string;
+    boxes: LayoutBox[];
+    /** Where each option's own printed tick box is, by option. */
+    option_boxes: Record<string, LayoutBox>;
+    /** Anything but "doctor" is greyed out, and was never sent to the model. */
+    filled_by: "doctor" | "patient" | "employer";
+    signature: boolean;
+    /** How many printed character squares the box is divided into. */
+    comb: number | null;
+    multiline: boolean;
+    hint: string | null;
+  }[];
 }
