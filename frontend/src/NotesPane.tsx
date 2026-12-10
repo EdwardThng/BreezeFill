@@ -51,15 +51,6 @@ export default function NotesPane({
   markClassName = "",
 }: Props) {
   const [asText, setAsText] = useState(false);
-  // A whole page in a narrow pane is small print. Zoom widens the pages and
-  // the pane scrolls sideways; the highlights scale with them.
-  // Kept across screens (name, then DOB), as the doctor last set it.
-  const [zoom, setZoomState] = useState(lastZoom);
-  const setZoom = (f: (z: number) => number) =>
-    setZoomState((z) => {
-      lastZoom = f(z);
-      return lastZoom;
-    });
   // A highlight hovered in the pane is already in view: only a hover on the
   // form should move the pane.
   const fromPane = useRef(false);
@@ -85,13 +76,6 @@ export default function NotesPane({
     const el = root.current?.querySelector<HTMLElement>(".is-on");
     if (!el) return;
     const at = el.getBoundingClientRect();
-    const side = el.closest<HTMLElement>(".np-scroll");
-    if (side && side.scrollWidth > side.clientWidth) {
-      const box = side.getBoundingClientRect();
-      if (at.left < box.left || at.right > box.right) {
-        side.scrollTo({ left: side.scrollLeft + (at.left - box.left) - 16, behavior: "smooth" });
-      }
-    }
     const pane = root.current?.parentElement;
     if (!pane || pane.scrollHeight <= pane.clientHeight) return;
     const view = pane.getBoundingClientRect();
@@ -125,27 +109,6 @@ export default function NotesPane({
           <button type="button" className="np-toggle" onClick={() => setAsText((v) => !v)}>
             {asText ? "Show the pages" : "Show as text"}
           </button>
-          {!asText && (
-            <span className="np-zoom">
-              <button
-                type="button"
-                aria-label="Zoom out"
-                disabled={zoom <= ZOOMS[0]}
-                onClick={() => setZoom((z) => ZOOMS[Math.max(0, ZOOMS.indexOf(z) - 1)])}
-              >
-                −
-              </button>
-              <span>{Math.round(zoom * 100)}%</span>
-              <button
-                type="button"
-                aria-label="Zoom in"
-                disabled={zoom >= ZOOMS[ZOOMS.length - 1]}
-                onClick={() => setZoom((z) => ZOOMS[Math.min(ZOOMS.length - 1, ZOOMS.indexOf(z) + 1)])}
-              >
-                +
-              </button>
-            </span>
-          )}
         </div>
       )}
       {asText || !drawable
@@ -161,7 +124,6 @@ export default function NotesPane({
                   .filter((r) => r.to > p.from && r.from < p.to)
                   .map((r) => ({ from: r.from - p.from, to: r.to - p.from, keys: r.keys }))}
                 active={active}
-                zoom={zoom}
                 onEnter={enter}
                 onLeave={onLeave}
                 onFail={() => setFailed((cur) => ({ ...cur, [p.doc!]: true }))}
@@ -173,11 +135,6 @@ export default function NotesPane({
   );
 }
 
-const ZOOMS = [1, 1.5, 2, 2.5];
-let lastZoom = 1;
-/** Below this a page's body text is too small to read, whatever the pane's
- *  width: 100% is never narrower, and the pane scrolls sideways instead. */
-const MIN_PAGE_W = 480;
 
 /** pdf.js needs a real canvas. A test DOM has none, so it shows text. */
 function canDraw(): boolean {
@@ -325,14 +282,12 @@ function DocPages({
   doc,
   ranges,
   active,
-  zoom,
   onEnter,
   onLeave,
   onFail,
   fallback,
 }: {
   doc: NoteDoc;
-  zoom: number;
   ranges: { from: number; to: number; keys: string[] }[];
   active: string | null;
   onEnter?: (key: string) => void;
@@ -403,13 +358,13 @@ function DocPages({
 
   return (
     <div className="np-doc" ref={box}>
-      <div className="np-scroll">
       {!loaded ? (
         <div className="np-loading">{fallback}</div>
       ) : (
         width > 0 &&
         loaded.pages.map((page, n) => {
-          const w = Math.max(width, MIN_PAGE_W) * zoom;
+          // The pane's width, always: it scrolls down, never sideways.
+          const w = width;
           const s = w / page.width;
           return (
             <div key={n} className="np-page" style={{ width: w, height: page.height * s }}>
@@ -427,7 +382,6 @@ function DocPages({
           );
         })
       )}
-      </div>
       {/* The pages are pictures; a screen reader gets the words. */}
       {loaded && <div className="np-sr">{doc.text}</div>}
       {loaded && (
