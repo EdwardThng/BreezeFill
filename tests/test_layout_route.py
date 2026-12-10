@@ -150,3 +150,44 @@ def test_a_tick_and_a_comb_code_land_in_their_printed_squares():
     icd = next(f for f in schema.fields if f.id == "icd_code_1").box
     chars = sorted(w for w in page2 if icd.y <= w[1] <= icd.y + icd.h and icd.x <= w[0] <= icd.x + icd.w)
     assert [c for _, _, c in chars] == ["J", "0", "3", "9"]
+
+
+# ---------------------------------------------------------------------------
+# A carried schema cannot point the server at its own files
+# ---------------------------------------------------------------------------
+
+
+def _forged(pdf_path: str, form_id: str = "aia_group_hs_claim") -> dict:
+    """An uploaded form's schema, edited to name a file on the server."""
+    schema = main.FORM_SCHEMAS[SCAN].model_dump(by_alias=True)
+    schema["form_id"] = form_id
+    schema["pdf_path"] = pdf_path
+    return schema
+
+
+UPLOAD_ID = "upload_" + "0" * 32
+
+
+@pytest.mark.parametrize("route", ["layout", "pdf"])
+def test_a_carried_schema_cannot_name_a_file_on_the_server(route):
+    # The path is a real PDF in this checkout, reached the long way round: if
+    # the server opened it, any PDF the process can read would be served back.
+    forged = _forged("forms/../forms/scans_unsupported/aia_group_hs_claim.pdf")
+    body = {"schema": forged} if route == "layout" else {"schema": forged, "values": {}}
+    response = client.post(f"/forms/{UPLOAD_ID}/{route}", json=body)
+    assert response.status_code == 422, response.text
+
+
+def test_a_carried_schema_must_be_for_the_form_it_was_sent_with():
+    forged = _forged(f"bank://{'1' * 32}.pdf", form_id="upload_" + "1" * 32)
+    response = client.post(f"/forms/{UPLOAD_ID}/layout", json={"schema": forged})
+    assert response.status_code == 422, response.text
+
+
+def test_an_uploaded_forms_own_schema_is_still_honoured():
+    # The positive case beside the refusals: the schema an upload hands back
+    # gets past the check, as far as needing its PDF — which this test did not
+    # send, and an empty bank does not hold.
+    own = _forged(f"bank://{'0' * 32}.pdf", form_id=UPLOAD_ID)
+    response = client.post(f"/forms/{UPLOAD_ID}/layout", json={"schema": own})
+    assert response.status_code == 410, response.text
