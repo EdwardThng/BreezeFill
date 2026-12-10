@@ -735,6 +735,84 @@ def _date_recheck(field: FormField, value: str | bool | None) -> str | None:
     return DATE_RECHECK
 
 
+# A day-first date anywhere inside free text: "02/08/2026 - 04/08/2026".
+_DATE_IN_TEXT = re.compile(r"(?<![\d/])(\d{1,2})/(\d{1,2})/\d{2}(?:\d{2})?(?![\d/])")
+
+
+def _text_date_recheck(field: FormField, value: str | bool | None) -> str | None:
+    """The same hold as `_date_recheck`, for a date written inside a text box.
+
+    An admission period is a text field holding two dates, and a treatment box
+    often starts with one. Typed as text, they slipped past the date-only
+    check and arrived settled — the same swapped-date risk, unchecked. Held on
+    the same boundary: only where a day of 12 or under makes both readings
+    possible.
+    """
+    if field.type != "text" or not isinstance(value, str):
+        return None
+    for match in _DATE_IN_TEXT.finditer(value):
+        if int(match.group(1)) <= 12:
+            return DATE_RECHECK
+    return None
+
+
+QUOTE_NOT_FOUND = (
+    "BreezeFill couldn't find where your notes say this, so check it against "
+    "them before you confirm."
+)
+
+DEFAULT_RECHECK = (
+    "Your notes don't mention this, so it's set to the usual answer. Check it "
+    "before you confirm."
+)
+
+
+def _utf16_offset(text: str, index: int) -> int:
+    """A Python string index as a JavaScript one. They differ after any
+    character outside the Basic Multilingual Plane, which JavaScript counts
+    as two."""
+    return len(text[:index].encode("utf-16-le")) // 2
+
+
+def _find_quote(note: str, quote: str) -> list[tuple[int, int]]:
+    """Every place `quote` appears in `note`, as UTF-16 [start, end) spans.
+
+    Case and runs of whitespace are forgiven — a note pasted out of a clinic
+    system wraps and double-spaces freely, and the model normalises both when
+    it copies. Nothing else is: a quote with a word changed is not found, and
+    finding a near-miss would light up words the answer did not come from.
+    """
+    words = quote.split()
+    if not words:
+        return []
+    pattern = re.compile(r"\s+".join(re.escape(w) for w in words), re.IGNORECASE)
+    return [
+        (_utf16_offset(note, m.start()), _utf16_offset(note, m.end()))
+        for m in pattern.finditer(note)
+    ]
+
+
+def _checked_quotes(
+    quotes: list[str], note: str, redaction_map: dict[str, str]
+) -> tuple[list[str], list[tuple[int, int]]]:
+    """The quotes that are really in the doctor's note, and where.
+
+    Remerged first: the model quoted the redacted copy, so "[PATIENT] seen
+    02/08" has to become the doctor's own words before it can be found.
+    """
+    kept: list[str] = []
+    spans: list[tuple[int, int]] = []
+    for quote in quotes:
+        merged = _remerged_or_none(quote, redaction_map)
+        if not merged:
+            continue
+        found = _find_quote(note, merged)
+        if found and merged not in kept:
+            kept.append(merged)
+            spans.extend(found)
+    return kept, spans
+
+
 def _demographic_value(record: PatientRecord, attr: str) -> str | None:
     if attr == "dob":
         return f"{record.dob.day:02d}/{record.dob.month:02d}/{record.dob.year}"
@@ -810,10 +888,23 @@ def assemble_claim(
     record: PatientRecord,
     answers: dict[str, FieldAnswer],
     redaction_map: dict[str, str],
+    *,
+    dob_from_picker: bool = False,
+    defaults: bool = False,
 ) -> list[MappedField]:
     """Merge deterministic demographics with re-merged LLM answers into the
     row list the review UI renders. LLM values have tokens substituted back;
-    any unresolved token forces needs_review with the value blanked."""
+    any unresolved token forces needs_review with the value blanked.
+
+    `dob_from_picker`: the caller's date of birth came from a calendar control
+    (the website's `<input type="date">`), not out of prose, so it cannot be
+    the wrong way round and is not held for it.
+
+    `defaults`: propose each unmentioned yes/no question's declared default,
+    held for a click. Only the website asks; the extension's paths do not.
+    """
+    note = record.clinical_text or ""
+    llm_ids = {f.id for f in schema.llm_fields}
     rows: list[MappedField] = []
     for field in schema.fields:
         if field.source.startswith("demographics."):
@@ -832,6 +923,10 @@ def assemble_claim(
             # carries no insurer, so that path is unchanged and still blank.
             if attr == "insurer" and not value:
                 value = schema.insurer
+            # The box's own shape, as for a model's date: a form printing
+            # DD/MM/YY gets two year digits. Lossless in this direction.
+            if field.type == "date" and isinstance(value, str):
+                value = _apply_date_format(field, value)
             # A demographic date is held too, and it is the one with the least
             # excuse for being trusted: it was not read by a model that could
             # be asked to reconsider, it was assigned by `parse_demographics`,
@@ -840,7 +935,7 @@ def assemble_claim(
             # time. The doctor sees it in the details drawer, but seeing a
             # pre-filled box is not the same as checking it, and a wrong date
             # of birth is what an insurer rejects the whole claim on.
-            recheck = _date_recheck(field, value)
+            recheck = None if (attr == "dob" and dob_from_picker) else _date_recheck(field, value)
             # A blank demographic is held, not settled. The website asks for
             # name and date of birth only, so NRIC, phone, address and policy
             # arrive empty; marked settled, the review screen would start the
@@ -882,7 +977,7 @@ def assemble_claim(
         # Never lowers the bar: a row already held stays held. The unresolved
         # token branch above blanked the value, so that row gets no recheck
         # reason and keeps the one its status gives it.
-        recheck = _date_recheck(field, value)
+        recheck = _date_recheck(field, value) or _text_date_recheck(field, value)
 
         # The citation and its argument get the same treatment the value got.
         # Both were written against the REDACTED note, so a sentence naming the
@@ -893,6 +988,12 @@ def assemble_claim(
         # check, rendered exactly like one they can. So it is dropped rather
         # than shown, which costs a highlight and never a wrong one.
         source = _remerged_or_none(answer.source, redaction_map)
+        # Each quote is then looked for in the note the doctor actually sent.
+        # An extracted answer with nothing to point at is held: "extracted"
+        # is the model's claim that the notes say it, and this is the check.
+        sources, spans = _checked_quotes(answer.sources, note, redaction_map) if note else ([], [])
+        if note and status == "extracted" and value is not None and not spans and recheck is None:
+            recheck = QUOTE_NOT_FOUND
         # Only an inference argues for itself. An extracted value is in the
         # sentence it quotes, so a sentence explaining it is the model
         # rationalising something it read straight off the page.
@@ -912,6 +1013,8 @@ def assemble_claim(
                 value=value,
                 status=status,
                 source=source,
+                sources=sources,
+                spans=spans,
                 reasoning=reasoning,
                 needs_review=needs_review or recheck is not None,
                 recheck=recheck,
@@ -919,4 +1022,20 @@ def assemble_claim(
                 step=field.step,
             )
         )
+        # Nothing in the notes, and the form says what silence usually means.
+        # Offered, never settled: the row is held exactly like a guess.
+        if (
+            defaults
+            and field.id in llm_ids
+            and field.default_if_unmentioned is not None
+            and status == "missing"
+        ):
+            rows[-1] = rows[-1].model_copy(
+                update={
+                    "value": field.default_if_unmentioned,
+                    "status": "default",
+                    "needs_review": True,
+                    "recheck": DEFAULT_RECHECK,
+                }
+            )
     return rows
