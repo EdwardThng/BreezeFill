@@ -21,6 +21,7 @@ export type PreviewItem = { label: string; onClick: () => void };
 export function PreviewBar({ items, top = 72 }: { items: PreviewItem[]; top?: number }) {
   return (
     <div
+      data-no-capture
       style={{
         position: "fixed",
         zIndex: 1000,
