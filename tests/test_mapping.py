@@ -904,7 +904,7 @@ def test_an_inferred_answer_is_asked_for_a_quote_too():
     # from, or to leave source empty because the value is not written there.
     # Either way the pane went blank on exactly the rows that matter.
     prompt = SYSTEM_PROMPT.lower()
-    assert "source is a quote" in prompt
+    assert "sources are quotes" in prompt
     assert '"inferred" exactly as much as' in prompt
     # And the division of labour between the two fields is spelled out, since
     # the failure was the model putting the substance in reasoning and
