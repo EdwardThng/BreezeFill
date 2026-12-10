@@ -1330,7 +1330,8 @@
         "w": 136.2,
         "h": 10.5
       },
-      "description": "If the condition is related to congenital anomaly / genetic / chromosomal disorder: a brief elaboration; leave missing otherwise"
+      "description": "If the condition is related to congenital anomaly / genetic / chromosomal disorder: a brief elaboration; leave missing otherwise",
+      "depends_on": {"field": "related_a", "equals": "Yes"}
     },
     {
       "id": "related_b",
@@ -1379,7 +1380,8 @@
         "w": 136.2,
         "h": 11.1
       },
-      "description": "If the condition is related to psychological / mental / emotional disorder: a brief elaboration; leave missing otherwise"
+      "description": "If the condition is related to psychological / mental / emotional disorder: a brief elaboration; leave missing otherwise",
+      "depends_on": {"field": "related_b", "equals": "Yes"}
     },
     {
       "id": "related_c",
@@ -1428,7 +1430,8 @@
         "w": 136.2,
         "h": 11.1
       },
-      "description": "If the condition is related to dental / gum treatment / oral mucosal: a brief elaboration; leave missing otherwise"
+      "description": "If the condition is related to dental / gum treatment / oral mucosal: a brief elaboration; leave missing otherwise",
+      "depends_on": {"field": "related_c", "equals": "Yes"}
     },
     {
       "id": "related_d",
@@ -1477,7 +1480,8 @@
         "w": 136.2,
         "h": 11.1
       },
-      "description": "If the condition is related to pregnancy / childbirth / infertility / sub-fertility condition: a brief elaboration; leave missing otherwise"
+      "description": "If the condition is related to pregnancy / childbirth / infertility / sub-fertility condition: a brief elaboration; leave missing otherwise",
+      "depends_on": {"field": "related_d", "equals": "Yes"}
     },
     {
       "id": "related_e",
@@ -1526,7 +1530,8 @@
         "w": 136.2,
         "h": 10.5
       },
-      "description": "If the condition is related to self-inflicted injury / drug addiction / alcoholism: a brief elaboration; leave missing otherwise"
+      "description": "If the condition is related to self-inflicted injury / drug addiction / alcoholism: a brief elaboration; leave missing otherwise",
+      "depends_on": {"field": "related_e", "equals": "Yes"}
     },
     {
       "id": "still_under_care",
