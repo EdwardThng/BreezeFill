@@ -464,6 +464,22 @@
   font-weight: 700;
 }
 
+.tf .tf-file-remove {
+  margin-left: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tf-soft);
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.tf .tf-file-remove:hover {
+  color: var(--tf-ink);
+}
+
 .tf-after {
   margin-top: 20px;
 }

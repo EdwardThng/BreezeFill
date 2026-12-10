@@ -9,7 +9,7 @@
  * sent that nobody typed.
  */
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -223,6 +223,70 @@ describe("the notes", () => {
     expect(await screen.findByText(/scan\.pdf: no text layer/)).toBeTruthy();
     const box = await screen.findByRole("textbox", { name: /what was read/i });
     expect((box as HTMLTextAreaElement).value).toBe("Referral text.");
+  });
+});
+
+describe("getting the notes in", () => {
+  test("pasting on the first screen takes the notes and moves on", async () => {
+    render(<PatientForm onSubmit={vi.fn()} />);
+    fireEvent.paste(document.body, { clipboardData: { getData: () => NOTE } });
+    const box = await screen.findByRole("textbox", { name: /clinical notes/i });
+    expect((box as HTMLTextAreaElement).value).toBe(NOTE);
+  });
+
+  test("pasting on the upload screen adds the text to what is read", async () => {
+    const user = userEvent.setup();
+    render(<PatientForm onSubmit={vi.fn()} />);
+    await user.click(screen.getByRole("radio", { name: /upload/i }));
+    await title(/upload the notes/i);
+    fireEvent.paste(document.body, { clipboardData: { getData: () => NOTE } });
+    const box = await screen.findByRole("textbox", { name: /what was read/i });
+    expect((box as HTMLTextAreaElement).value).toBe(NOTE);
+  });
+
+  test("the upload screen has one button until a document is read", async () => {
+    vi.mocked(extractNote).mockResolvedValueOnce("Discharge summary text.");
+    const user = userEvent.setup();
+    render(<PatientForm onSubmit={vi.fn()} />);
+    await user.click(screen.getByRole("radio", { name: /upload/i }));
+    await title(/upload the notes/i);
+    expect(screen.queryByRole("button", { name: /^ok$/i })).toBeNull();
+    await user.upload(screen.getByLabelText(/documents \(pdf\)/i), pdf("discharge.pdf"));
+    expect((await screen.findAllByRole("button", { name: /^ok$/i })).length).toBeGreaterThan(0);
+  });
+
+  test("a document can be taken out again, with its text", async () => {
+    vi.mocked(extractNote)
+      .mockResolvedValueOnce("Discharge summary text.")
+      .mockResolvedValueOnce("Wrong patient text.");
+    const user = userEvent.setup();
+    render(<PatientForm onSubmit={vi.fn()} />);
+    await user.click(screen.getByRole("radio", { name: /upload/i }));
+    await title(/upload the notes/i);
+    await user.upload(screen.getByLabelText(/documents \(pdf\)/i), [
+      pdf("discharge.pdf"),
+      pdf("wrong.pdf"),
+    ]);
+    await user.click(await screen.findByRole("button", { name: /remove wrong\.pdf/i }));
+    const box = screen.getByRole("textbox", { name: /what was read/i });
+    expect((box as HTMLTextAreaElement).value).toBe("Discharge summary text.");
+    expect(screen.queryByText("wrong.pdf")).toBeNull();
+    expect(screen.getByText("discharge.pdf")).toBeTruthy();
+  });
+
+  test("the same document twice is read once", async () => {
+    vi.mocked(extractNote).mockResolvedValue("Discharge summary text.");
+    const user = userEvent.setup();
+    render(<PatientForm onSubmit={vi.fn()} />);
+    await user.click(screen.getByRole("radio", { name: /upload/i }));
+    await title(/upload the notes/i);
+    await user.upload(screen.getByLabelText(/documents \(pdf\)/i), pdf("discharge.pdf"));
+    await screen.findByText("discharge.pdf");
+    await user.upload(screen.getByLabelText(/documents \(pdf\)/i), pdf("discharge.pdf"));
+    await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+    const box = screen.getByRole("textbox", { name: /what was read/i });
+    expect((box as HTMLTextAreaElement).value).toBe("Discharge summary text.");
+    expect(screen.getAllByText("discharge.pdf")).toHaveLength(1);
   });
 });
 

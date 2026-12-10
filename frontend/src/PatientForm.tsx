@@ -42,6 +42,14 @@ interface Props {
 
 type Screen = "form" | "how" | "notes" | "name" | "dob";
 
+/** A document read into the notes, and the text it added — kept so that
+ *  removing it takes its text back out. */
+type Attached = { name: string; text: string };
+
+/** Append a block to the notes, a blank line between, never replacing. */
+const appendBlock = (current: string, block: string) =>
+  current.trim() ? `${current.trim()}\n\n${block}` : block;
+
 // A date of birth has to be one a living patient could have. The date input
 // happily accepts a year typed with a digit missing (0197), and that would go
 // on the claim as written.
@@ -131,7 +139,7 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
   const [mode, setMode] = useState<NotesMode | null>(null);
   const [blink, setBlink] = useState<NotesMode | null>(null);
   const [text, setText] = useState("");
-  const [attached, setAttached] = useState<string[]>([]);
+  const [attached, setAttached] = useState<Attached[]>([]);
   const [attaching, setAttaching] = useState<string | null>(null);
   const [attachErrors, setAttachErrors] = useState<string[]>([]);
 
@@ -278,6 +286,33 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
     return () => window.removeEventListener("keydown", onKey);
   }, [screen]);
 
+  // A doctor's first move with notes on the clipboard is Cmd+V, wherever the
+  // page is. On the first screen, or on the upload screen, there is no box to
+  // take it — so the page takes it, rather than ignoring it.
+  const screenRef = useRef(screen);
+  screenRef.current = screen;
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const at = screenRef.current;
+      const el = e.target;
+      if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return;
+      if (at !== "how" && !(at === "notes" && modeRef.current === "upload")) return;
+      const pasted = e.clipboardData?.getData("text") ?? "";
+      if (!pasted.trim()) return;
+      e.preventDefault();
+      setText((current) => appendBlock(current, pasted));
+      setFlag(null);
+      if (at === "how") {
+        setMode("paste");
+        go(SCREENS.indexOf("notes"), 1);
+      }
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, [go]);
+
   const sendForm = async (file: File) => {
     setUploadError(null);
     setFlag(null);
@@ -310,6 +345,25 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
     setBlankForm(null);
   };
 
+  // Read inside the loop below, where state from the previous file has not
+  // rendered yet.
+  const attachedRef = useRef<Attached[]>([]);
+
+  const detach = (i: number) => {
+    const gone = attachedRef.current[i];
+    if (!gone) return;
+    attachedRef.current = attachedRef.current.filter((_, at) => at !== i);
+    setAttached(attachedRef.current);
+    // Its text comes out only if it is still there as it was read; an edited
+    // copy is the doctor's now, and is left for them.
+    setText((current) =>
+      current
+        .replace(gone.text, "")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim(),
+    );
+  };
+
   const attach = async (files: File[]) => {
     setAttachErrors([]);
     setFlag(null);
@@ -317,10 +371,14 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
       setAttaching(file.name);
       try {
         const got = await extractNote(file);
+        // The same document picked twice would put its text in twice, and the
+        // model would read every date in it twice over.
+        if (attachedRef.current.some((a) => a.name === file.name && a.text === got)) continue;
+        attachedRef.current = [...attachedRef.current, { name: file.name, text: got }];
         // Appended, never replaced: a pasted note and an attached record are
         // both meant to be sent, and losing the first is unrecoverable here.
-        setText((current) => (current.trim() ? `${current.trim()}\n\n${got}` : got));
-        setAttached((current) => [...current, file.name]);
+        setText((current) => appendBlock(current, got));
+        setAttached(attachedRef.current);
       } catch (err) {
         // Named, and the rest still run.
         const why = err instanceof Error ? err.message : String(err);
@@ -336,7 +394,9 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
   const okLabel = last ? "Fill the form" : "OK";
   // On the blank-form screen the upload button is the only thing to press
   // until a form is read; an OK beside it is a second button that does nothing.
-  const hideOk = screen === "form" && !form;
+  // The same on the upload screen until a document has been read.
+  const hideOk =
+    (screen === "form" && !form) || (screen === "notes" && mode === "upload" && !text.trim());
 
   let body: JSX.Element;
   if (busy) {
@@ -407,6 +467,7 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
                 setFlag(null);
               }}
               attached={attached}
+              onRemove={detach}
               attaching={attaching}
               errors={attachErrors}
               onFiles={attach}
@@ -521,7 +582,7 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
           }
           style={{ "--tf-dir": dir } as React.CSSProperties}
         >
-          {!busy && BESIDE_NOTES.includes(screen) ? (
+          {!busy && BESIDE_NOTES.includes(screen) && text.trim() ? (
             <div className="tf-split">
               <aside className="tf-notes-panel" aria-label="The notes">
                 <p className="tf-notes-label">Notes</p>
@@ -786,6 +847,7 @@ function NotesField({
   text,
   onText,
   attached,
+  onRemove,
   attaching,
   errors,
   onFiles,
@@ -794,7 +856,8 @@ function NotesField({
   mode: NotesMode;
   text: string;
   onText: (value: string) => void;
-  attached: string[];
+  attached: Attached[];
+  onRemove: (index: number) => void;
   attaching: string | null;
   errors: string[];
   onFiles: (files: File[]) => void;
@@ -833,7 +896,17 @@ function NotesField({
           {attached.length > 0 && (
             <ul className="tf-files" data-phi>
               {attached.map((file, i) => (
-                <li key={`${file}-${i}`}>{file}</li>
+                <li key={`${file.name}-${i}`}>
+                  <span>{file.name}</span>
+                  <button
+                    type="button"
+                    className="tf-file-remove"
+                    aria-label={`Remove ${file.name}`}
+                    onClick={() => onRemove(i)}
+                  >
+                    Remove
+                  </button>
+                </li>
               ))}
             </ul>
           )}
