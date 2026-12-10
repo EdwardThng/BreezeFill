@@ -63,7 +63,8 @@ beforeEach(() => {
 async function sendForm(user: User, over = {}, file = pdf()) {
   vi.mocked(uploadForm).mockResolvedValue(uploaded(over) as never);
   await user.upload(formInput(), file);
-  return screen.findByText(/questions found/i);
+  // A known form's steps are held long enough to read: allow for them.
+  return screen.findByText(/questions found/i, {}, { timeout: 3000 });
 }
 
 /** Form uploaded, notes pasted, name and date of birth typed; not submitted. */
