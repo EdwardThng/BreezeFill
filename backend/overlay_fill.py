@@ -127,16 +127,43 @@ def _draw_check(c: canvas.Canvas, box: FieldBox, page_height: float) -> None:
     c.drawString(left, top - size, "X")
 
 
+def _comb_chars(text: str, cells: int) -> list[str] | None:
+    """One character per printed square, or None if the answer does not fit.
+
+    Spaces and punctuation are dropped first — "J03.9" in four squares is
+    J, 0, 3, 9, because the form printed no square for the dot. An answer that
+    still has more characters than squares is not squeezed or cut: it is
+    printed as ordinary text across the box, so nothing is lost.
+    """
+    chars = [ch for ch in text if ch.isalnum()]
+    return chars if 0 < len(chars) <= cells else None
+
+
+def _draw_comb(c: canvas.Canvas, box: FieldBox, page_height: float, chars: list[str], cells: int) -> None:
+    cell_w = box.w / cells
+    size = min(box.size or MAX_FONT_SIZE, box.h * 0.7, cell_w * 0.9)
+    baseline = page_height - box.y - (box.h + size * 0.7) / 2
+    c.setFont(FONT, size)
+    for i, ch in enumerate(chars):
+        centre = box.x + cell_w * (i + 0.5)
+        c.drawString(centre - stringWidth(ch, FONT, size) / 2, baseline, ch)
+
+
 def overlay_fill(
     pdf: str | Path | bytes,
     boxes: dict[str, FieldBox],
     values: dict[str, str | bool | None],
+    combs: dict[str, int] | None = None,
 ) -> bytes:
     """Stamp `values` onto a flat PDF at the coordinates in `boxes`.
 
     Keys of both dicts are field ids. A value of None, "", or False draws
     nothing — a blank the doctor completes by hand.
+
+    `combs` names the boxes printed as a row of character squares, and how
+    many: those get one character per square instead of a line of text.
     """
+    combs = combs or {}
     # Bytes as well as a path: a form derived from an upload lives in the bank
     # rather than on disk, and is filled without ever being written down.
     reader = PdfReader(
@@ -149,7 +176,7 @@ def overlay_fill(
         raise OverlayFillError(f"no box defined for field ids: {unknown}")
 
     # Group by page so each page is stamped in a single overlay pass.
-    per_page: dict[int, list[tuple[FieldBox, str | bool]]] = {}
+    per_page: dict[int, list[tuple[FieldBox, str | bool, int | None]]] = {}
     for field_id, raw in values.items():
         if raw is None or raw == "" or raw is False:
             continue
@@ -160,7 +187,7 @@ def overlay_fill(
             raise OverlayFillError(
                 f"field {field_id!r} targets page {box.page}, PDF has {page_count}"
             )
-        per_page.setdefault(box.page, []).append((box, raw))
+        per_page.setdefault(box.page, []).append((box, raw, combs.get(field_id)))
 
     writer = PdfWriter()
     for index, page in enumerate(reader.pages, start=1):
@@ -170,9 +197,13 @@ def overlay_fill(
             height = float(page.mediabox.height)
             buffer = io.BytesIO()
             c = canvas.Canvas(buffer, pagesize=(width, height))
-            for box, raw in entries:
+            for box, raw, cells in entries:
                 if raw is True:
                     _draw_check(c, box, height)
+                    continue
+                chars = _comb_chars(str(raw), cells) if cells else None
+                if chars:
+                    _draw_comb(c, box, height, chars, cells)
                 else:
                     _draw_text(c, box, height, str(raw))
             c.save()
