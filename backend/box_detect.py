@@ -603,7 +603,7 @@ def crosses_print(dark: np.ndarray, box: FieldBox, pad: int = 4) -> bool:
     longest_row = max((_longest(inner[j, :]) for j in range(h)), default=0)
     if longest_col >= 0.85 * h or longest_row >= 0.85 * w:
         return True
-    return inner.mean() > 0.02
+    return bool(inner.mean() > 0.02)
 
 
 def _longest(line: np.ndarray) -> int:
