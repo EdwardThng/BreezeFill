@@ -22,7 +22,7 @@ BACKEND_REQS = REPO_ROOT / "backend" / "requirements.txt"
 
 # Installed for tests only, or provided by the platform. Never shipped in the
 # function bundle, so their absence from the root file is intended.
-NOT_DEPLOYED = {"pytest", "httpx", "uvicorn", "numpy"}
+NOT_DEPLOYED = {"pytest", "httpx", "uvicorn"}
 
 
 def _packages(path: Path) -> dict[str, str]:
