@@ -1170,6 +1170,10 @@ had made the pattern `\b\b`, which shreds the note). The cost — those form
 boxes come back blank, and an address or policy number in the note now relies
 on the pass-3 sweep — and the fix (parse them out of the notes with
 `demographics.py`) are in `TODO.md`.
+Those blank boxes are held, not settled: `assemble_claim` returns an empty
+demographic row as `missing` with `needs_review`, so the review screen shows it
+unconfirmed instead of printing an empty box nobody looked at. `/map-live`
+shares that path, so a blank phone or policy row is held there too.
 
 ## Design decisions not yet resolved
 
