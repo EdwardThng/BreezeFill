@@ -193,6 +193,14 @@ def field(label, **over):
 
 
 class TestDerivingAnOverlaySchema:
+    """The model-placed path: what every page that cannot be measured gets."""
+
+    @pytest.fixture(autouse=True)
+    def nothing_measured(self, monkeypatch) -> None:
+        import vision_intake
+
+        monkeypatch.setattr(vision_intake, "_measure", lambda data, max_pages: {})
+
     def test_a_scan_becomes_an_overlay_schema_with_boxes(self) -> None:
         client = StubVision([field("Diagnosis"), field("Date of admission", type="date")])
         schema = derive_overlay_schema(
