@@ -678,6 +678,23 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
               },
             },
             { label: "filling", onClick: () => setPreviewBusy(true) },
+            ...(import.meta.env.DEV
+              ? [
+                  {
+                    label: "name: sample PDF",
+                    onClick: async () => {
+                      const { sampleDoc } = await import("./preview/sampleDoc");
+                      const doc = await sampleDoc();
+                      setPreviewBusy(false);
+                      setMode("upload");
+                      attachedRef.current = [doc];
+                      setAttached([doc]);
+                      setText(doc.text);
+                      go(SCREENS.indexOf("name"), 1);
+                    },
+                  },
+                ]
+              : []),
           ]}
         />
       )}
