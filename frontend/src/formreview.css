@@ -362,3 +362,14 @@
 .fr .fr-choices button:hover {
   background: var(--tf-sky-tint);
 }
+
+.fr .fr-error {
+  flex-basis: 100%;
+  margin: 0;
+  color: #b91c1c;
+  font-weight: 600;
+}
+
+.fr .fr-choices button.is-blank {
+  color: var(--tf-ink-60);
+}
