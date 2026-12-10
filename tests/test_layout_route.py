@@ -75,7 +75,7 @@ def test_the_layout_of_a_form_in_the_repo_needs_nothing_sent(monkeypatch):
 
 
 def test_a_web_form_has_no_layout():
-    response = client.post("/forms/wizard_test/layout", json={})
+    response = client.post("/forms/wizard_test_v1/layout", json={})
     assert response.status_code == 422
 
 
