@@ -158,5 +158,7 @@ export interface FormLayout {
     comb: number | null;
     multiline: boolean;
     hint: string | null;
+    /** A follow-up: open only while `field` is answered `equals` (true = ticked). */
+    depends_on: { field: string; equals: string | boolean } | null;
   }[];
 }
