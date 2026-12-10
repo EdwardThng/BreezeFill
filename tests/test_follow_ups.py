@@ -31,6 +31,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from mapping import (
     DEFAULT_RECHECK,
     FOLLOW_UP_CONFLICT,
+    FOLLOW_UP_CONFLICT_DETAIL,
     FOLLOW_UP_UNANSWERED_PARENT,
     SYSTEM_PROMPT,
     FieldAnswer,
@@ -228,6 +229,10 @@ def test_no_with_details_holds_the_parent_and_keeps_the_details():
     # Never dropped by the server: which of the two is wrong is the doctor's call.
     assert out["dental_detail"].value == "Tooth abscess"
     assert out["dental_detail"].sources == ["Tooth abscess, lower left molar"]
+    # Held too: a list view with no greying would otherwise write it under "No"
+    # the moment the doctor confirms the parent.
+    assert out["dental_detail"].needs_review is True
+    assert out["dental_detail"].recheck == FOLLOW_UP_CONFLICT_DETAIL
 
 
 def test_no_with_no_details_is_left_alone():
