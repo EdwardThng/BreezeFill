@@ -63,7 +63,7 @@ export interface FormInfo {
 
 export interface PatientInput {
   full_name: string;
-  nric: string;
+  nric?: string | null; // not asked for on the PDF page; see TODO.md
   dob: string; // ISO yyyy-mm-dd from <input type="date">
   phone?: string | null;
   address?: string | null;
