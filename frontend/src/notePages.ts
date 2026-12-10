@@ -26,7 +26,9 @@ export function alignItems(text: string, items: { str: string }[]): number[][] |
   const out: number[][] = [];
   for (const item of items) {
     const row: number[] = [];
-    for (const ch of item.str) {
+    // By UTF-16 unit, as the server's spans and JS string indexes both are.
+    for (let k = 0; k < item.str.length; k++) {
+      const ch = item.str[k];
       if (isSpace(ch)) {
         row.push(-1);
         continue;
