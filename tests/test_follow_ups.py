@@ -323,10 +323,12 @@ def _question_number(label: str) -> str | None:
 def test_every_written_answer_under_a_tick_question_carries_a_link(path):
     # A box printed under "10) ... Yes / No" belongs to that question. Without
     # a link, ticking the answer that skips it leaves it red, demanding an
-    # answer the form does not ask for. Matched by the printed question number.
+    # answer the form does not ask for. Matched by the printed question number
+    # on the same page: numbering restarts per section ("3)" on page 1 is the
+    # employee's, "3)" on page 2 the doctor's).
     form = load_form_schema(path)
     parents = {
-        _question_number(f.label): f
+        (f.box.page if f.box else None, _question_number(f.label)): f
         for f in form.fields
         if f.type == "checkbox" and f.options and _question_number(f.label)
     }
@@ -335,7 +337,7 @@ def test_every_written_answer_under_a_tick_question_carries_a_link(path):
         for f in form.fields
         if f.type != "checkbox"
         and not f.signature
-        and _question_number(f.label) in parents
+        and (f.box.page if f.box else None, _question_number(f.label)) in parents
         and f.depends_on is None
     ]
     assert unlinked == []
