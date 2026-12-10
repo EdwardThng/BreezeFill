@@ -177,7 +177,7 @@ const ZOOMS = [1, 1.5, 2, 2.5];
 let lastZoom = 1;
 /** Below this a page's body text is too small to read, whatever the pane's
  *  width: 100% is never narrower, and the pane scrolls sideways instead. */
-const MIN_PAGE_W = 520;
+const MIN_PAGE_W = 480;
 
 /** pdf.js needs a real canvas. A test DOM has none, so it shows text. */
 function canDraw(): boolean {
