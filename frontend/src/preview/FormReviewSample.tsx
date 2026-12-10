@@ -13,6 +13,8 @@ import { claimToReview } from "../claimToReview";
 import FormReview from "../FormReview";
 import type { ClaimResponse, FieldStatus, FormLayout, MappedField } from "../types";
 import { SAMPLE_NOTES } from "./aiaSample";
+import { sampleDoc } from "./sampleDoc";
+import type { NoteDoc } from "../NotesPane";
 
 type Canned = {
   value: string | boolean;
@@ -141,6 +143,11 @@ const DEFAULT_NO = new Set([
 export default function FormReviewSample({ onDownload }: { onDownload: () => void }) {
   const [layout, setLayout] = useState<FormLayout | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The notes as an uploaded PDF, so the pane shows pages with highlights.
+  const [docs, setDocs] = useState<NoteDoc[]>([]);
+  useEffect(() => {
+    sampleDoc().then((d) => setDocs([d]), () => undefined);
+  }, []);
   useEffect(() => {
     getLayout("aia_group_hs_claim").then(setLayout, () =>
       setError("The sample needs the backend running on :8000 (it draws the real form's boxes)."),
@@ -149,5 +156,5 @@ export default function FormReviewSample({ onDownload }: { onDownload: () => voi
   if (error) return <p style={{ padding: 24 }}>{error}</p>;
   if (!layout) return <p style={{ padding: 24 }}>Loading the form…</p>;
   const { pages, boxes } = claimToReview(cannedClaim(layout), layout);
-  return <FormReview pages={pages} boxes={boxes} notes={SAMPLE_NOTES} onDownload={onDownload} />;
+  return <FormReview pages={pages} boxes={boxes} notes={SAMPLE_NOTES} docs={docs} onDownload={onDownload} />;
 }
