@@ -111,36 +111,17 @@ export default function ClaimApp() {
     setStage({ name: "input" });
   };
 
-  // The LLM call takes 10-30s. Without a full-screen state people click twice
-  // or assume it has hung.
-  if (stage.name === "input" && busy) {
-    return (
-      <main>
-        <Header />
-        <Stepper current={1} />
-        <div className="card center waiting" role="status">
-          <div className="spinner" aria-hidden="true" />
-          <h2>Reading the notes…</h2>
-          <p className="hint">
-            This usually takes 10 to 30 seconds. You'll get a chance to check
-            and correct every answer on the next screen.
-          </p>
-        </div>
-      </main>
-    );
+  // The question flow fills the window itself, and stays mounted while the
+  // notes are mapped (10-30s): it shows timed steps meanwhile, and a failure
+  // lands back on the last question with everything still typed in.
+  if (stage.name === "input") {
+    return <PatientForm onSubmit={handleCreate} busy={busy} error={error} />;
   }
 
   return (
     <main>
       <Header />
       <Stepper current={STEP_OF[stage.name]} />
-
-      {stage.name === "input" && (
-        <>
-          {error && <div className="error" role="alert">{error}</div>}
-          <PatientForm onSubmit={handleCreate} />
-        </>
-      )}
 
       {stage.name === "review" && (
         <ReviewScreen
