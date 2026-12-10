@@ -51,6 +51,9 @@ export default function NotesPane({
   markClassName = "",
 }: Props) {
   const [asText, setAsText] = useState(false);
+  // A whole page in a narrow pane is small print. Zoom widens the pages and
+  // the pane scrolls sideways; the highlights scale with them.
+  const [zoom, setZoom] = useState(1);
   // Documents that could not be drawn or lined up, by index: shown as text.
   const [failed, setFailed] = useState<Record<number, boolean>>({});
   const parts = useMemo(() => locateDocs(notes, docs), [notes, docs]);
@@ -94,9 +97,32 @@ export default function NotesPane({
   return (
     <div className="np" data-phi ref={root}>
       {drawable && (
-        <button type="button" className="np-toggle" onClick={() => setAsText((v) => !v)}>
-          {asText ? "Show the pages" : "Show as text"}
-        </button>
+        <div className="np-bar">
+          <button type="button" className="np-toggle" onClick={() => setAsText((v) => !v)}>
+            {asText ? "Show the pages" : "Show as text"}
+          </button>
+          {!asText && (
+            <span className="np-zoom">
+              <button
+                type="button"
+                aria-label="Zoom out"
+                disabled={zoom <= ZOOMS[0]}
+                onClick={() => setZoom((z) => ZOOMS[Math.max(0, ZOOMS.indexOf(z) - 1)])}
+              >
+                −
+              </button>
+              <span>{Math.round(zoom * 100)}%</span>
+              <button
+                type="button"
+                aria-label="Zoom in"
+                disabled={zoom >= ZOOMS[ZOOMS.length - 1]}
+                onClick={() => setZoom((z) => ZOOMS[Math.min(ZOOMS.length - 1, ZOOMS.indexOf(z) + 1)])}
+              >
+                +
+              </button>
+            </span>
+          )}
+        </div>
       )}
       {asText || !drawable
         ? text(0, notes.length, "all")
@@ -111,6 +137,7 @@ export default function NotesPane({
                   .filter((r) => r.to > p.from && r.from < p.to)
                   .map((r) => ({ from: r.from - p.from, to: r.to - p.from, keys: r.keys }))}
                 active={active}
+                zoom={zoom}
                 onEnter={onEnter}
                 onLeave={onLeave}
                 onFail={() => setFailed((cur) => ({ ...cur, [p.doc!]: true }))}
@@ -121,6 +148,8 @@ export default function NotesPane({
     </div>
   );
 }
+
+const ZOOMS = [1, 1.5, 2, 2.5];
 
 /** pdf.js needs a real canvas. A test DOM has none, so it shows text. */
 function canDraw(): boolean {
@@ -268,12 +297,14 @@ function DocPages({
   doc,
   ranges,
   active,
+  zoom,
   onEnter,
   onLeave,
   onFail,
   fallback,
 }: {
   doc: NoteDoc;
+  zoom: number;
   ranges: { from: number; to: number; keys: string[] }[];
   active: string | null;
   onEnter?: (key: string) => void;
@@ -344,14 +375,16 @@ function DocPages({
 
   return (
     <div className="np-doc" ref={box}>
+      <div className="np-scroll">
       {!loaded ? (
         <div className="np-loading">{fallback}</div>
       ) : (
         width > 0 &&
         loaded.pages.map((page, n) => {
-          const s = width / page.width;
+          const w = width * zoom;
+          const s = w / page.width;
           return (
-            <div key={n} className="np-page" style={{ width, height: page.height * s }}>
+            <div key={n} className="np-page" style={{ width: w, height: page.height * s }}>
               <PageCanvas loaded={loaded} n={n} scale={s} />
               {marks[n].map((m) => (
                 <mark
@@ -366,6 +399,7 @@ function DocPages({
           );
         })
       )}
+      </div>
       {/* The pages are pictures; a screen reader gets the words. */}
       {loaded && <div className="np-sr">{doc.text}</div>}
       {loaded && (
