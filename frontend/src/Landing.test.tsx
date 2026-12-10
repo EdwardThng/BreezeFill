@@ -172,7 +172,9 @@ describe("routing", () => {
     // Deleting it would have taken the five PDF forms with it.
     go("/app");
     render(<App />);
-    expect(screen.getByRole("heading", { level: 1, name: /breezefill/i })).toBeDefined();
+    expect(
+      screen.getByRole("heading", { level: 1, name: /blank insurance form/i }),
+    ).toBeDefined();
     go("/");
   });
 });
