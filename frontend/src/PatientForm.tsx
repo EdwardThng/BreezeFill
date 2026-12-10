@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { extractNote, formProof, uploadForm, type UploadPhase } from "./api";
+import { extractNote, uploadForm, type UploadPhase } from "./api";
 import { isPreview, PreviewBar } from "./DevPreview";
 import Logo from "./landing/Logo";
 import type { PatientInput, UploadedForm } from "./types";
@@ -22,8 +22,9 @@ interface Props {
 }
 
 /**
- * The PDF claim flow, one question per screen: the blank form, how the notes
- * arrive, the notes, the patient's name, their date of birth.
+ * The PDF claim flow, one question per screen: how the notes arrive, the
+ * notes, the patient's name and date of birth (each beside the notes, so they
+ * can be read off them), then the blank form.
  *
  * Laid out and animated after joinecy.com/apply/student (sizes, the exit-then-
  * enter slide, Enter to advance, A/B keys on a choice), in the homepage's
@@ -39,7 +40,10 @@ interface Props {
  */
 
 type Screen = "form" | "how" | "notes" | "name" | "dob";
-const SCREENS: Screen[] = ["form", "how", "notes", "name", "dob"];
+// Notes first, so the name and date of birth can be read off them: those two
+// screens show the notes on the left. The blank form comes last.
+const SCREENS: Screen[] = ["how", "notes", "name", "dob", "form"];
+const BESIDE_NOTES: Screen[] = ["name", "dob"];
 
 type NotesMode = "paste" | "upload";
 
@@ -477,7 +481,17 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
           }
           style={{ "--tf-dir": dir } as React.CSSProperties}
         >
-          <div className="tf-block">{body}</div>
+          {!busy && BESIDE_NOTES.includes(screen) ? (
+            <div className="tf-split">
+              <aside className="tf-notes-panel" aria-label="The notes">
+                <p className="tf-notes-label">Notes</p>
+                <div className="tf-notes-text">{text}</div>
+              </aside>
+              <div className="tf-block tf-block-side">{body}</div>
+            </div>
+          ) : (
+            <div className="tf-block">{body}</div>
+          )}
         </section>
       </main>
 
@@ -495,7 +509,7 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
               },
             })),
             {
-              label: "3 notes (upload)",
+              label: `${SCREENS.indexOf("notes") + 1} notes (upload)`,
               onClick: () => {
                 setPreviewBusy(false);
                 setMode("upload");
@@ -507,7 +521,7 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
               onClick: () => {
                 setPreviewBusy(false);
                 setForm(null);
-                setIndex(0);
+                setIndex(SCREENS.indexOf("form"));
                 setReading({ phase: p, done: false });
               },
             })),
@@ -516,7 +530,7 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
               onClick: () => {
                 setPreviewBusy(false);
                 setReading(null);
-                setIndex(0);
+                setIndex(SCREENS.indexOf("form"));
                 setForm({
                   form_id: "preview_sample",
                   display_name: "AIA GHS claim form",
@@ -590,9 +604,9 @@ const DESCRIPTIONS: Record<Screen, (mode: NotesMode | null) => string> = {
   how: () => "Pick whichever is quicker.",
   notes: (mode) =>
     mode === "upload"
-      ? "Discharge summaries, referrals, operation records — as many as you have."
+      ? "You can upload more than one PDF: discharge summaries, referrals, operation records."
       : "Untidy is fine; diagnosis, dates and treatment give the fullest answers.",
-  name: () => "Copied onto the form as typed, and removed from the notes before the AI reads them.",
+  name: () => "As it appears in the notes. It's removed from them before the AI reads them.",
   dob: () => "Also removed from the notes before the AI reads them.",
 };
 
@@ -675,7 +689,9 @@ function FormField({
   if (form) {
     return (
       <>
-        <div className="tf-picked">
+        {/* The card itself picks a replacement, so a wrong form can be
+            swapped without a line of text saying so. */}
+        <label className="tf-picked" title="Choose a different form">
           <span className="tf-picked-tick" aria-hidden="true">✓</span>
           <span>
             <span className="tf-picked-name">{form.display_name}</span>
@@ -684,13 +700,21 @@ function FormField({
               {form.known ? " · already in our bank" : ""}
             </span>
           </span>
-        </div>
-        {form.fill_mode === "overlay" && <ProofCheck formId={form.form_id} />}
-        <div className="tf-after">
-          <button type="button" className="tf-link" onClick={onClear}>
-            Use a different form
-          </button>
-        </div>
+          <input
+            className="tf-file"
+            type="file"
+            accept="application/pdf,.pdf"
+            aria-label="Change the blank form (PDF)"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) {
+                onClear();
+                onFile(file);
+              }
+            }}
+          />
+        </label>
       </>
     );
   }
@@ -801,44 +825,6 @@ function NotesField({
         </button>
       </div>
     </>
-  );
-}
-
-/**
- * The one check a doctor can make on a form read from a scan: where each
- * answer was placed was worked out from a picture of the page, and nothing
- * downstream can verify it. Opened in a tab, not downloaded, so it never sits
- * in Downloads beside the real filled forms.
- */
-function ProofCheck({ formId }: { formId: string }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const show = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      const url = URL.createObjectURL(await formProof(formId));
-      window.open(url, "_blank", "noopener");
-      // Not revoked immediately: the new tab is still loading from it.
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="tf-after">
-      <p className="tf-description">
-        This form is a scan, so check where each answer will go before relying on it.{" "}
-        <button type="button" className="tf-link" onClick={show} disabled={busy}>
-          {busy ? "Preparing…" : "Show me where the answers will go"}
-        </button>
-      </p>
-      {error && <p className="tf-error" role="alert">{error}</p>}
-    </div>
   );
 }
 
