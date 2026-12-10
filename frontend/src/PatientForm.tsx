@@ -477,7 +477,7 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
 
       {preview && (
         <PreviewBar
-          bottom={56}
+          top={48}
           items={[
             ...SCREENS.map((id, i) => ({
               label: `${i + 1} ${id}`,
