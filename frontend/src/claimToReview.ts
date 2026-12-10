@@ -48,6 +48,7 @@ export function claimToReview(claim: ClaimResponse, layout: FormLayout): { pages
         tickAt: i === 0 ? tickAt : undefined,
         comb: lf.comb ?? undefined,
         toggle,
+        pick: options.length > 0,
         wrap: lf.multiline,
         dependsOn: lf.depends_on ?? undefined,
         group: row?.status === "default" && kind === "answer" ? USUAL : undefined,
