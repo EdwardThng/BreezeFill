@@ -1292,7 +1292,7 @@
         "page": 2,
         "x": 57.6,
         "y": 624.7,
-        "w": 259.2,
+        "w": 231.0,
         "h": 11.6
       },
       "description": "Whether the condition or treatment is related to: congenital anomaly / genetic / chromosomal disorder",
@@ -1341,7 +1341,7 @@
         "page": 2,
         "x": 57.6,
         "y": 637.5,
-        "w": 259.2,
+        "w": 231.0,
         "h": 12.2
       },
       "description": "Whether the condition or treatment is related to: psychological / mental / emotional disorder",
@@ -1390,7 +1390,7 @@
         "page": 2,
         "x": 57.6,
         "y": 650.8,
-        "w": 259.2,
+        "w": 231.0,
         "h": 12.2
       },
       "description": "Whether the condition or treatment is related to: dental / gum treatment / oral mucosal",
@@ -1439,7 +1439,7 @@
         "page": 2,
         "x": 57.6,
         "y": 664.1,
-        "w": 259.2,
+        "w": 231.0,
         "h": 12.2
       },
       "description": "Whether the condition or treatment is related to: pregnancy / childbirth / infertility / sub-fertility condition",
@@ -1488,7 +1488,7 @@
         "page": 2,
         "x": 57.6,
         "y": 677.4,
-        "w": 259.2,
+        "w": 231.0,
         "h": 11.6
       },
       "description": "Whether the condition or treatment is related to: self-inflicted injury / drug addiction / alcoholism",
