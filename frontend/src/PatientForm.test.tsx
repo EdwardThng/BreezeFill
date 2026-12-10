@@ -414,6 +414,8 @@ describe("questions 4 and 5 — who the claim is for", () => {
     rerender(<PatientForm onSubmit={vi.fn()} busy />);
     rerender(<PatientForm onSubmit={vi.fn()} error="LLM call failed" />);
     expect(screen.getByRole("alert").textContent).toContain("LLM call failed");
+    // It can be retried with the mouse, not only with Enter.
+    expect(screen.getAllByRole("button", { name: /fill the form/i }).length).toBeGreaterThan(0);
     expect((screen.getByLabelText(/date of birth/i) as HTMLInputElement).value).toBe(
       "1978-03-14",
     );
