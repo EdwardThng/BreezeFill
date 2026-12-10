@@ -96,7 +96,6 @@
   font-size: 1.15rem;
   font-weight: 700;
   letter-spacing: -0.02em;
-  text-decoration: none;
 }
 
 .tf-header img {
@@ -623,6 +622,10 @@
   border-radius: 2px 8px 8px 2px;
 }
 
+.tf button.tf-nav-button:hover:not(:disabled) {
+  background: var(--tf-accent-hover);
+}
+
 .tf button.tf-nav-button:disabled {
   opacity: 0.3;
   cursor: default;
@@ -722,6 +725,11 @@
     background: var(--tf-accent);
     color: #fff;
     cursor: pointer;
+  }
+
+  .tf button.tf-bar-back:hover:not(:disabled),
+  .tf button.tf-bar-next:hover:not(:disabled) {
+    background: var(--tf-accent-hover);
   }
 
   .tf button.tf-bar-back {
