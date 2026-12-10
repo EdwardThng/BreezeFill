@@ -1,13 +1,18 @@
 import { lazy, Suspense, useState } from "react";
-import { fillPdf, mapClaim } from "./api";
+import { fillPdf, getLayout, mapClaim } from "./api";
+import { claimToReview, reviewToValues } from "./claimToReview";
 import { isPreview, PreviewBar } from "./DevPreview";
+import FormReview from "./FormReview";
 import PatientForm from "./PatientForm";
 import ReviewScreen from "./ReviewScreen";
 import Stepper from "./Stepper";
-import type { ClaimResponse, PatientInput } from "./types";
+import type { ClaimResponse, FormLayout, PatientInput } from "./types";
 
 type Stage =
   | { name: "input" }
+  // Step 2 as the form itself: the rows laid onto the blank pages.
+  | { name: "form"; claim: ClaimResponse; layout: FormLayout; notes: string }
+  // Step 2 as a list of rows: only when the form's pages could not be drawn.
   | { name: "review"; claim: ClaimResponse }
   | { name: "done"; fileName: string }
   | { name: "form-sample" };
@@ -16,7 +21,7 @@ type Stage =
 // claim. Dev only — a production build drops both the import and the chunk.
 const FormReviewSample = import.meta.env.DEV ? lazy(() => import("./preview/FormReviewSample")) : null;
 
-const STEP_OF: Record<Stage["name"], number> = { input: 1, review: 2, done: 3, "form-sample": 2 };
+const STEP_OF: Record<Stage["name"], number> = { input: 1, form: 2, review: 2, done: 3, "form-sample": 2 };
 
 /**
  * The PDF claim flow: paste notes, review, download a filled form.
@@ -63,8 +68,19 @@ export default function ClaimApp() {
     setBusy(true);
     setError(null);
     try {
-      const claim = await mapClaim(formId, patient, form.schema);
-      setStage({ name: "review", claim });
+      // The picture of the form is fetched beside the mapping, not after it:
+      // it carries no patient data and needs no model, so it costs no wait.
+      // If it fails (a server that cannot render pages) the claim is still
+      // reviewed, as the list of rows.
+      const [claim, layout] = await Promise.all([
+        mapClaim(formId, patient, form.schema),
+        getLayout(formId, form.schema, form.blankForm).catch(() => null),
+      ]);
+      setStage(
+        layout
+          ? { name: "form", claim, layout, notes: patient.clinical_text }
+          : { name: "review", claim },
+      );
       window.scrollTo({ top: 0 });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -139,6 +155,23 @@ export default function ClaimApp() {
             onDownload={() => setStage({ name: "done", fileName: "aia_group_hs_claim_filled.pdf" })}
           />
         </Suspense>
+        {previewBar}
+      </>
+    );
+  }
+
+  if (stage.name === "form") {
+    const { pages, boxes } = claimToReview(stage.claim, stage.layout);
+    return (
+      <>
+        <FormReview
+          pages={pages}
+          boxes={boxes}
+          notes={stage.notes}
+          busy={busy}
+          error={error}
+          onDownload={(answers) => handleApprove(stage.claim, reviewToValues(stage.claim, answers))}
+        />
         {previewBar}
       </>
     );
