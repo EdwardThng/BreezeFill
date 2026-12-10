@@ -1109,6 +1109,13 @@ def upload_form(
         # Type only. A message or traceback from this path can quote the
         # form's own text, and the same rule applies to it as to a note.
         logger.error("form derivation failed: %s", type(exc).__name__)
+        # The usual cause of every page failing locally, and the one that was
+        # being reported to the doctor as a form with nothing on it.
+        if not os.environ.get("ANTHROPIC_API_KEY"):
+            raise HTTPException(
+                status_code=503,
+                detail="This server has no ANTHROPIC_API_KEY configured.",
+            ) from None
         raise HTTPException(
             status_code=502, detail="That form could not be read just now."
         ) from None

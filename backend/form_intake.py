@@ -82,6 +82,14 @@ class IntakeError(Exception):
     read out of it."""
 
 
+class PagesUnread(Exception):
+    """The model answered for no page at all — a missing API key, an outage.
+
+    Deliberately NOT an IntakeError: that message blames the form, and a form
+    that was never read cannot be at fault. The route turns this into a
+    server error instead."""
+
+
 # ---------------------------------------------------------------------------
 # Probing: what kind of PDF is this, before anything is spent on it
 # ---------------------------------------------------------------------------
@@ -554,6 +562,8 @@ def read_pages_in_parallel(jobs: dict[int, Any], work) -> dict[int, Any]:
             except Exception as exc:
                 # Type only. A message from this path can quote the form's text.
                 logger.warning("page %d could not be read: %s", page, type(exc).__name__)
+    if not out:
+        raise PagesUnread()
     return out
 
 

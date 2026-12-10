@@ -265,3 +265,32 @@ class TestDerivingAnOverlaySchema:
             ONE_PAGE.read_bytes(), "upload_x", pdf_path="bank://x.pdf", client=client
         )
         assert schema.boxes.keys() == {f.id for f in schema.fields}
+
+
+class Broken:
+    """A client whose every call fails, as one with no API key does."""
+
+    def __init__(self):
+        self.messages = self
+
+    def create(self, **kwargs):
+        raise TypeError("Could not resolve authentication method")
+
+
+class TestAModelThatNeverAnswered:
+    # Every page failing is not "nothing on the form could be located". That
+    # message tells the doctor their form is the problem, when the server is.
+    def test_is_not_reported_as_a_form_with_no_boxes(self) -> None:
+        from form_intake import PagesUnread
+
+        with pytest.raises(PagesUnread):
+            derive_overlay_schema(
+                ONE_PAGE.read_bytes(), "upload_x", pdf_path="bank://x.pdf", client=Broken()
+            )
+
+    def test_the_fillable_path_says_the_same(self) -> None:
+        from form_intake import PagesUnread, derive_schema
+
+        dev = Path(__file__).resolve().parents[1] / "forms" / "dev_sample.pdf"
+        with pytest.raises(PagesUnread):
+            derive_schema(dev.read_bytes(), "upload_x", pdf_path="bank://x.pdf", client=Broken())
