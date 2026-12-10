@@ -403,3 +403,37 @@
   font: 700 12px var(--tf-text);
   cursor: pointer;
 }
+
+/* A shared note laid out under the form: questions side by side. */
+.fr .fr-note.is-wide {
+  padding-left: 14px;
+  padding-right: 14px;
+}
+
+.fr .fr-note.is-wide .fr-group-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  column-gap: 12px;
+}
+
+.fr .fr-note.is-wide .fr-group-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.fr .fr-note.is-wide .fr-group-row .fr-note-label {
+  margin: 0;
+}
+
+.fr .fr-note.is-wide .fr-group-row .fr-choices {
+  flex: none;
+  margin-top: 0;
+}
+
+.fr .fr-note.is-wide .fr-confirm-all {
+  width: fit-content;
+  margin-left: auto;
+  padding: 7px 18px;
+}
