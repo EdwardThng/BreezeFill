@@ -130,6 +130,7 @@ def form_layout(schema: FormSchema, pdf: str | Path | bytes) -> dict:
                 "comb": field.comb,
                 "multiline": field.multiline,
                 "hint": field.hint,
+                "depends_on": field.depends_on.model_dump() if field.depends_on else None,
             }
         )
     return {"form_id": schema.form_id, "pages": _render(pdf), "fields": fields}
