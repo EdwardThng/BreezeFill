@@ -74,13 +74,8 @@ export default function NotesPane({
     fromPane.current = false;
     if (inPane || !active) return;
     const el = root.current?.querySelector<HTMLElement>(".is-on");
-    if (!el) return;
-    const at = el.getBoundingClientRect();
     const pane = root.current?.parentElement;
-    if (!pane || pane.scrollHeight <= pane.clientHeight) return;
-    const view = pane.getBoundingClientRect();
-    if (at.top >= view.top && at.bottom <= view.bottom) return;
-    pane.scrollTo({ top: pane.scrollTop + (at.top - view.top) - pane.clientHeight / 3, behavior: "smooth" });
+    if (el && pane) revealIn(el, pane);
   }, [active]);
 
   const text = (from: number, to: number, key: string) => (
@@ -135,6 +130,26 @@ export default function NotesPane({
   );
 }
 
+
+/**
+ * Scroll `pane` (and only `pane`) so `el` sits a third of the way down it,
+ * unless it is already well inside the view. Shared with the form column,
+ * which does the same for a box when its source is hovered here.
+ */
+export function revealIn(el: HTMLElement, pane: HTMLElement) {
+  if (typeof pane.scrollTo !== "function") return;
+  const at = el.getBoundingClientRect();
+  const view = pane.getBoundingClientRect();
+  const margin = Math.min(80, pane.clientHeight * 0.15);
+  const next: ScrollToOptions = { behavior: "smooth" };
+  if (pane.scrollHeight > pane.clientHeight && (at.top < view.top + margin || at.bottom > view.bottom - margin)) {
+    next.top = pane.scrollTop + (at.top - view.top) - pane.clientHeight / 3;
+  }
+  if (pane.scrollWidth > pane.clientWidth && (at.left < view.left || at.right > view.right)) {
+    next.left = pane.scrollLeft + (at.left - view.left) - 24;
+  }
+  if (next.top !== undefined || next.left !== undefined) pane.scrollTo(next);
+}
 
 /** pdf.js needs a real canvas. A test DOM has none, so it shows text. */
 function canDraw(): boolean {
