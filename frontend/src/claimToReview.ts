@@ -50,6 +50,7 @@ export function claimToReview(claim: ClaimResponse, layout: FormLayout): { pages
         toggle,
         wrap: lf.multiline,
         dependsOn: lf.depends_on ?? undefined,
+        group: row?.status === "default" && kind === "answer" ? USUAL : undefined,
         note: i === 0 ? note : undefined,
         choices: i === 0 ? choices : undefined,
       });
@@ -96,6 +97,11 @@ function whoOf(filledBy: string, signature: boolean): string {
 }
 
 const LEAVE_BLANK = { label: "Leave blank", value: null };
+/** Questions set to their usual answer: one shared note, one "confirm all". */
+const USUAL = {
+  id: "usual",
+  note: "Your notes don't mention these, so each is set to the usual answer. Check them.",
+};
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** Both readings of a d/m/y date whose day could be a month, or null. */
@@ -143,5 +149,7 @@ function sideNote(
     return {};
   }
   if (hint) return { note: hint, choices: [LEAVE_BLANK] };
-  return {};
+  // A tick question settled from the notes has nothing to warn about, but its
+  // choices are still how it is changed.
+  return optionChoices ? { choices: optionChoices } : {};
 }
