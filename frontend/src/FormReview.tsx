@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Logo from "./landing/Logo";
-import NotesPane, { type NoteDoc } from "./NotesPane";
+import NotesPane, { revealIn, type NoteDoc } from "./NotesPane";
 import "./claimflow.css";
 import "./formreview.css";
 
@@ -151,6 +151,14 @@ export default function FormReview({
   const [editFrom, setEditFrom] = useState<{ key: string; value: string | undefined } | null>(null);
   const [hover, setHover] = useState<string | null>(null);
   const [hoverSrc, setHoverSrc] = useState<string | null>(null);
+  // Words hovered in the notes bring their box into the form column's view,
+  // as a hovered box brings its words into the notes'.
+  const formCol = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!hoverSrc || !formCol.current) return;
+    const box = formCol.current.querySelector<HTMLElement>(".fr-box.is-active");
+    if (box) revealIn(box, formCol.current);
+  }, [hoverSrc]);
   const [editing, setEditing] = useState<string | null>(null);
   const [zoom, setZoom] = useState(100);
 
@@ -483,7 +491,7 @@ export default function FormReview({
             />
           </aside>
 
-          <div className="fr-form">
+          <div className="fr-form" ref={formCol}>
             <div className="fr-canvas" style={{ width: W + GUTTER, height: canvasH }}>
               {pages.map((p, i) => (
                 <img
