@@ -1161,6 +1161,16 @@ schema's shape, the count says there is enough evidence for the rate to mean
 anything. Consequence to accept: a note that yielded one or two values gets no
 autofill at all.
 
+**The PDF claim page asks for name and date of birth only (2026-12-09).** The
+owner's call, made with the page's one-question-per-screen redesign. Both stay
+required because both are the pass-1 redaction dictionary and neither has a
+shape. NRIC, phone, address, policy number and insurer are no longer asked;
+`PatientRecord.nric` is optional and pass 1 skips it when blank (an empty NRIC
+had made the pattern `\b\b`, which shreds the note). The cost — those form
+boxes come back blank, and an address or policy number in the note now relies
+on the pass-3 sweep — and the fix (parse them out of the notes with
+`demographics.py`) are in `TODO.md`.
+
 ## Design decisions not yet resolved
 
 *Open on purpose. Each was left rather than guessed, and each names what would
