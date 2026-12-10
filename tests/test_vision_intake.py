@@ -302,3 +302,262 @@ class TestAModelThatNeverAnswered:
         dev = Path(__file__).resolve().parents[1] / "forms" / "dev_sample.pdf"
         with pytest.raises(PagesUnread):
             derive_schema(dev.read_bytes(), "upload_x", pdf_path="bank://x.pdf", client=Broken())
+
+
+# ---------------------------------------------------------------------------
+# The measured path: box_detect finds the boxes, the model only names them
+# ---------------------------------------------------------------------------
+
+np = pytest.importorskip("numpy")
+
+from box_detect import detect  # noqa: E402
+from mapping import FormSchema, load_form_schema  # noqa: E402
+
+AIA = load_form_schema(REPO_ROOT / "backend" / "schemas" / "aia_group_hs_claim.json")
+AIA_PDF = (REPO_ROOT / AIA.pdf_path).read_bytes()
+_AIA_SHAPES: list = []
+
+
+def aia_shapes():
+    if not _AIA_SHAPES:
+        _AIA_SHAPES.extend(detect(AIA_PDF))
+    return _AIA_SHAPES
+
+
+def _iou(a, b) -> float:
+    ix = max(0.0, min(a.x + a.w, b.x + b.w) - max(a.x, b.x))
+    iy = max(0.0, min(a.y + a.h, b.y + b.h) - max(a.y, b.y))
+    inter = ix * iy
+    return inter / (a.w * a.h + b.w * b.h - inter) if inter else 0.0
+
+
+def _tick_under(page: int, b):
+    cx, cy = b.x + b.w / 2, b.y + b.h / 2
+    for c in aia_shapes()[page - 1].candidates:
+        if c.kind in ("tick", "cell") and c.box.w < 40:
+            if c.box.x <= cx <= c.box.x + c.box.w and c.box.y - 3 <= cy <= c.box.y + c.box.h + 3:
+                return c.id
+    return None
+
+
+def answer_key_reply(page: int) -> list[dict]:
+    """What a model that read the AIA form perfectly would answer: the hand
+    schema's questions, each pointed at the measured box under its own box,
+    and an added box where nothing was measured."""
+    shapes = aia_shapes()[page - 1]
+    labels = {f.id: f.label for f in AIA.fields}
+    out = []
+    for f in AIA.fields:
+        if f.signature or f.box.page != page:
+            continue
+        row = {
+            "label": f.label,
+            "description": f.description or "",
+            "type": f.type,
+            "options": list(f.options) if f.option_boxes else [],
+            "boxes": [],
+            "x": 0, "y": 0, "w": 0, "h": 0,
+            "depends_on_label": labels[f.depends_on.field] if f.depends_on else "",
+            "depends_on_answer": str(f.depends_on.equals) if f.depends_on else "",
+        }
+        if f.option_boxes:
+            ids = [_tick_under(page, f.option_boxes[o]) for o in f.options]
+            if None in ids:
+                continue
+            row["boxes"] = ids
+        else:
+            best = max(shapes.candidates, key=lambda c: _iou(f.box, c.box))
+            if _iou(f.box, best.box) >= 0.5:
+                row["boxes"] = [best.id]
+            else:
+                row.update(
+                    x=f.box.x / shapes.width_pt, y=f.box.y / shapes.height_pt,
+                    w=f.box.w / shapes.width_pt, h=f.box.h / shapes.height_pt,
+                )
+        out.append(row)
+    return out
+
+
+class StubLabeller:
+    """The labelling call, replaced. Answers per page from `reply(page)`."""
+
+    def __init__(self, reply) -> None:
+        self.reply = reply
+        self.calls = 0
+        self.prompts: dict[int, str] = {}
+        self.texts: list[str] = []
+        self.messages = self
+
+    def create(self, **kwargs):
+        import re
+
+        self.calls += 1
+        text = next(p["text"] for p in kwargs["messages"][0]["content"] if p.get("type") == "text")
+        self.texts.append(text)
+        page = int(re.match(r"Page (\d+)", text).group(1))
+        self.prompts[page] = kwargs["system"]
+
+        class Block:
+            type = "text"
+
+            def __init__(self, t):
+                self.text = t
+
+        class Response:
+            stop_reason = "end_turn"
+
+            def __init__(self, t):
+                self.content = [Block(t)]
+
+        return Response(json.dumps({"fields": self.reply(page)}))
+
+
+def derive_aia(reply) -> tuple[FormSchema, StubLabeller]:
+    client = StubLabeller(reply)
+    schema = derive_overlay_schema(AIA_PDF, "upload_aia", pdf_path=AIA.pdf_path, client=client)
+    return schema, client
+
+
+def row(label, boxes, **over):
+    return {
+        "label": label, "description": "", "type": "text", "options": [],
+        "boxes": boxes, "x": 0, "y": 0, "w": 0, "h": 0,
+        "depends_on_label": "", "depends_on_answer": "", **over,
+    }
+
+
+def first_of(kind: str, page: int = 1, skip: int = 0):
+    return [c for c in aia_shapes()[page - 1].candidates if c.kind == kind][skip]
+
+
+class TestTheMeasuredPath:
+    def test_a_ruled_page_is_labelled_against_numbered_boxes(self) -> None:
+        schema, client = derive_aia(answer_key_reply)
+        assert client.calls == 2
+        assert all("NUMBER" in p for p in client.prompts.values())
+        assert all("Numbered boxes:" in t for t in client.texts)
+        assert len(schema.fields) >= 60
+
+    def test_position_and_comb_length_come_from_the_measurement(self) -> None:
+        schema, _ = derive_aia(answer_key_reply)
+        by_label = {f.label: f for f in schema.fields}
+        bank = by_label["Bank account no."]
+        assert bank.comb == 12
+        hand = next(f for f in AIA.fields if f.label == "Bank account no.")
+        assert _iou(bank.box, hand.box) >= 0.5
+
+    def test_a_tick_question_keeps_one_tick_box_per_answer(self) -> None:
+        schema, _ = derive_aia(answer_key_reply)
+        gender = next(f for f in schema.fields if f.label == "Employee gender")
+        assert gender.type == "checkbox"
+        assert gender.options == ["Female", "Male"]
+        assert set(gender.option_boxes) == {"Female", "Male"}
+        assert gender.option_boxes["Female"].x < gender.option_boxes["Male"].x
+
+    def test_an_only_if_link_survives_into_the_schema(self) -> None:
+        schema, _ = derive_aia(answer_key_reply)
+        by_label = {f.label: f for f in schema.fields}
+        detail = by_label["18c) If yes, elaborate"]
+        assert detail.depends_on is not None
+        assert detail.depends_on.field == by_label["18c) Dental / gum treatment / oral mucosal?"].id
+        assert detail.depends_on.equals == "Yes"
+
+    def test_the_whole_answer_key_passes_the_geometry_checks(self) -> None:
+        from test_schema_geometry import _violations
+
+        schema, _ = derive_aia(answer_key_reply)
+        assert _violations(schema) == []
+
+    def test_a_number_the_page_does_not_have_is_refused(self) -> None:
+        good = first_of("cell")
+        schema, _ = derive_aia(lambda p: [row("Good", [good.id]), row("Bad", [999])] if p == 1 else [])
+        assert [f.label for f in schema.fields] == ["Good"]
+
+    def test_a_number_two_questions_claim_belongs_to_neither(self) -> None:
+        shared, other = first_of("cell"), first_of("cell", skip=1)
+        schema, _ = derive_aia(
+            lambda p: [row("A", [shared.id]), row("B", [shared.id]), row("C", [other.id])] if p == 1 else []
+        )
+        assert [f.label for f in schema.fields] == ["C"]
+
+    def test_options_and_boxes_must_pair_up(self) -> None:
+        t1, t2, t3 = first_of("tick"), first_of("tick", skip=1), first_of("tick", skip=2)
+        schema, _ = derive_aia(
+            lambda p: [
+                row("Paired", [t1.id, t2.id], type="checkbox", options=["Yes", "No"]),
+                row("Short", [t3.id], type="checkbox", options=["Yes", "No", "Unsure"]),
+            ] if p == 1 else []
+        )
+        assert [f.label for f in schema.fields] == ["Paired"]
+
+    def test_a_wide_box_is_not_a_tick_box(self) -> None:
+        t1 = first_of("tick")
+        wide = next(c for c in aia_shapes()[0].candidates if c.kind == "cell" and c.box.w > 100)
+        schema, _ = derive_aia(
+            lambda p: [row("Q", [t1.id, wide.id], type="checkbox", options=["Yes", "No"]),
+                       row("Kept", [first_of("tick", skip=2).id], type="checkbox")] if p == 1 else []
+        )
+        assert [f.label for f in schema.fields] == ["Kept"]
+        assert schema.fields[0].options == []
+
+    def test_one_written_answer_cannot_go_in_two_boxes(self) -> None:
+        a, b, c = first_of("cell"), first_of("cell", skip=1), first_of("cell", skip=2)
+        schema, _ = derive_aia(lambda p: [row("Two", [a.id, b.id]), row("One", [c.id])] if p == 1 else [])
+        assert [f.label for f in schema.fields] == ["One"]
+
+    def test_an_added_box_across_print_is_dropped_and_a_clear_one_kept(self) -> None:
+        # The bank row as one bar, which crosses its eleven dividers, against
+        # the occupation cell, which is blank paper.
+        occ = next(f for f in AIA.fields if f.id == "employee_occupation").box
+        W, H = aia_shapes()[0].width_pt, aia_shapes()[0].height_pt
+        schema, _ = derive_aia(
+            lambda p: [
+                row("Bar", [], x=88 / 130 * 72 / W, y=712 / 130 * 72 / H, w=892 / 130 * 72 / W, h=38 / 130 * 72 / H),
+                row("Clear", [], x=occ.x / W, y=occ.y / H, w=occ.w / W, h=occ.h / H),
+            ] if p == 1 else []
+        )
+        assert [f.label for f in schema.fields] == ["Clear"]
+
+    def test_a_link_to_an_answer_the_parent_does_not_offer_is_dropped_not_fatal(self) -> None:
+        t1, t2, cell = first_of("tick"), first_of("tick", skip=1), first_of("cell")
+        schema, _ = derive_aia(
+            lambda p: [
+                row("Parent", [t1.id, t2.id], type="checkbox", options=["Yes", "No"]),
+                row("Child", [cell.id], depends_on_label="Parent", depends_on_answer="Maybe"),
+            ] if p == 1 else []
+        )
+        assert [f.depends_on for f in schema.fields] == [None, None]
+
+    def test_a_link_to_a_later_question_is_dropped(self) -> None:
+        t1, t2, cell = first_of("tick"), first_of("tick", skip=1), first_of("cell")
+        schema, _ = derive_aia(
+            lambda p: [
+                row("Child", [cell.id], depends_on_label="Parent", depends_on_answer="Yes"),
+                row("Parent", [t1.id, t2.id], type="checkbox", options=["Yes", "No"]),
+            ] if p == 1 else []
+        )
+        assert all(f.depends_on is None for f in schema.fields)
+
+    def test_demographics_still_come_from_the_label(self) -> None:
+        schema, _ = derive_aia(lambda p: [row("NRIC / FIN", [first_of("cell").id])] if p == 1 else [])
+        assert schema.fields[0].source == "demographics.nric"
+
+    def test_a_page_that_cannot_be_measured_falls_back_to_the_model_placing_boxes(self, monkeypatch) -> None:
+        import vision_intake
+
+        real = vision_intake._measure
+
+        def tilted(data, max_pages):
+            out = real(data, max_pages)
+            shapes, dark = out[2]
+            shapes.skew = 1.5
+            return out
+
+        monkeypatch.setattr(vision_intake, "_measure", tilted)
+        schema, client = derive_aia(
+            lambda p: [row("Measured", [first_of("cell").id])] if p == 1
+            else [{"label": "Placed", "description": "", "type": "text", "options": [],
+                   "x": 0.1, "y": 0.3, "w": 0.3, "h": 0.02}]
+        )
+        assert [f.label for f in schema.fields] == ["Measured", "Placed"]
+        assert "NUMBER" in client.prompts[1] and "NUMBER" not in client.prompts[2]
