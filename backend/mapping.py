@@ -303,10 +303,24 @@ def _remerged_or_none(text: str | None, redaction_map: dict[str, str]) -> str | 
 class FieldAnswer(BaseModel):
     value: str | bool | None
     status: Literal["extracted", "inferred", "missing"]
+    # Every quote the value rests on, in the model's order. An admission
+    # period is two dates from two sentences, and a single string could only
+    # ever point at one of them.
+    sources: list[str] = []
+    # The first quote, kept because the extension panel reads one string.
+    # Derived from `sources` unless given; given alone, it becomes the list.
     source: str | None = None
     # Why an inferred value follows from the sentence it quotes. Only ever set
     # for status="inferred" — see assemble_claim, which drops it otherwise.
     reasoning: str | None = None
+
+    @model_validator(mode="after")
+    def _one_source_of_truth(self) -> FieldAnswer:
+        if self.sources and self.source is None:
+            self.source = self.sources[0]
+        elif self.source and not self.sources:
+            self.sources = [self.source]
+        return self
 
 
 class MappedField(BaseModel):
@@ -320,11 +334,23 @@ class MappedField(BaseModel):
     label: str
     help: str | None
     value: str | bool | None
-    # "demographic" = deterministic copy, pre-approved green in the UI
-    status: Literal["extracted", "inferred", "missing", "demographic"]
+    # "demographic" = deterministic copy, pre-approved green in the UI.
+    # "default" = the notes never mention this yes/no question, and the value
+    # is the schema's declared default — always held for a click.
+    status: Literal["extracted", "inferred", "missing", "demographic", "default"]
     # The sentence in the doctor's own note that supports this value, remerged
     # out of the redacted copy the model read. The panel marks it.
     source: str | None
+    # Every quote this value rests on, restored to the doctor's words and
+    # checked against their note. A quote the note does not contain is dropped
+    # here rather than shown: the page lights up the words an answer came
+    # from, and a quote that lights up nothing reads as an answer from nowhere.
+    sources: list[str] = []
+    # Where each kept quote sits in the note the caller sent, as
+    # [start, end) offsets in UTF-16 code units — what a browser's string
+    # indexes count. Same order as `sources`; a quote found twice has a span
+    # for each place.
+    spans: list[tuple[int, int]] = []
     # Set only when status is "inferred": why that value follows from that
     # sentence. An extracted value is IN its sentence and needs no argument;
     # an inferred one is not, and is the value the doctor is most at risk of
@@ -385,7 +411,9 @@ def build_output_schema(fields: list[FormField]) -> dict[str, Any]:
                             "type": "string",
                             "enum": ["extracted", "inferred", "missing"],
                         },
-                        "source": {"type": "string"},
+                        # A list, because one answer can rest on two
+                        # sentences. Plain strings inside: no unions.
+                        "sources": {"type": "array", "items": {"type": "string"}},
                         # A plain string like everything else here. The panel
                         # marks `source` in the note beside the value, and for
                         # an inference the value is NOT in that sentence —
@@ -393,7 +421,7 @@ def build_output_schema(fields: list[FormField]) -> dict[str, Any]:
                         # is the sentence that closes that gap.
                         "reasoning": {"type": "string"},
                     },
-                    "required": ["id", "value", "status", "source", "reasoning"],
+                    "required": ["id", "value", "status", "sources", "reasoning"],
                     "additionalProperties": False,
                 },
             }
@@ -574,12 +602,23 @@ def _coerce_answer(field: FormField, item: Any) -> FieldAnswer:
         parsed = flag == "true"
     elif field.type == "date":
         parsed = _apply_date_format(field, value)
-    source = item.get("source")
+    raw_sources = item.get("sources")
+    sources = (
+        [q for q in raw_sources if isinstance(q, str) and q.strip()]
+        if isinstance(raw_sources, list)
+        else []
+    )
+    if not sources:
+        # The single-string shape the grammar asked for until the form-shaped
+        # review page needed more than one quote per answer.
+        legacy = item.get("source")
+        if isinstance(legacy, str) and legacy.strip():
+            sources = [legacy]
     reasoning = item.get("reasoning")
     return FieldAnswer(
         value=parsed,
         status=status,
-        source=source if isinstance(source, str) and source else None,
+        sources=sources,
         reasoning=reasoning if isinstance(reasoning, str) and reasoning else None,
     )
 
