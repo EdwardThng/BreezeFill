@@ -716,6 +716,145 @@
   display: none;
 }
 
+/* ---- Help: bottom-left, opposite the arrows ------------------------- */
+
+.tf button.tf-help {
+  position: fixed;
+  z-index: 20;
+  left: 20px;
+  bottom: 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 14px 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--tf-card);
+  box-shadow: 0 0 0 1px var(--tf-ink-10), 0 4px 14px rgba(10, 34, 56, 0.08);
+  color: var(--tf-ink);
+  font: 600 14px/1 var(--tf-text);
+  cursor: pointer;
+}
+
+.tf button.tf-help:hover {
+  background: var(--tf-sky-tint);
+}
+
+.tf-help-mark {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--tf-accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.tf-help-backdrop {
+  position: fixed;
+  z-index: 1100;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(10, 34, 56, 0.35);
+  animation: tf-fade 0.2s ease-out;
+}
+
+.tf-help-dialog {
+  width: min(560px, 100%);
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  padding: 28px 28px 24px;
+  border-radius: 14px;
+  background: var(--tf-ground);
+  box-shadow: 0 24px 60px rgba(10, 34, 56, 0.25);
+  animation: tf-rise 0.32s var(--tf-ease-out);
+}
+
+.tf-help-title {
+  margin: 0 0 6px;
+  color: var(--tf-ink);
+  font: 600 22px/28px var(--tf-text);
+}
+
+.tf-help-shot {
+  margin: 16px 0;
+}
+
+.tf-help-shot-frame {
+  position: relative;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--tf-ground);
+  box-shadow: 0 0 0 1px var(--tf-ink-10);
+}
+
+.tf-help-shot figcaption {
+  margin-top: 6px;
+  color: var(--tf-ink-60);
+  font-size: 12px;
+}
+
+/* The copy inside the frame: full-size, shrunk from its top-left corner. */
+.tf-shot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.tf-blanked {
+  color: var(--tf-ink-24) !important;
+  letter-spacing: -0.06em;
+}
+
+.tf .tf-help-text {
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--tf-card);
+  box-shadow: 0 0 0 1px var(--tf-ink-24);
+  color: var(--tf-ink);
+  font: 16px/22px var(--tf-text);
+  resize: vertical;
+}
+
+.tf .tf-help-text:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--tf-accent);
+}
+
+.tf-help-dialog .tf-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.tf-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@keyframes tf-fade {
+  from { opacity: 0; }
+}
+
+@keyframes tf-rise {
+  from { opacity: 0; transform: translateY(16px); }
+}
+
 /* ---- Smaller screens ------------------------------------------------- */
 
 @media (max-width: 1000px) {
@@ -808,6 +947,12 @@
     min-height: 0;
   }
 
+  .tf button.tf-help {
+    left: 16px;
+    bottom: calc(76px + env(safe-area-inset-bottom));
+    height: 32px;
+  }
+
   .tf-bar {
     position: absolute;
     z-index: 2;
@@ -868,6 +1013,8 @@
   .tf-screen.is-enter,
   .tf-step,
   .tf-error,
+  .tf-help-backdrop,
+  .tf-help-dialog,
   .tf button.tf-choice.is-blink {
     animation: none;
   }
