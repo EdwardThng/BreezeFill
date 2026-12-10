@@ -194,6 +194,17 @@ def _get_schema(form_id: str, carried: FormSchema | None = None) -> FormSchema:
     redefine what `aia_ghs_claim` means.
     """
     if carried is not None and key_from_form_id(form_id) is not None:
+        # The carried copy is the CLIENT'S word, so it may describe the boxes
+        # and nothing else. In particular it may not say where the blank PDF
+        # is: `_blank_form_bytes` opens a non-bank pdf_path off this checkout,
+        # and "../../" from there is any PDF the process can read, served back
+        # rendered or filled. Every upload is written with exactly this id and
+        # this path, so anything else was edited after it left the server.
+        key = key_from_form_id(form_id)
+        if carried.form_id != form_id or carried.pdf_path != f"bank://{key}.pdf":
+            raise HTTPException(
+                status_code=422, detail="That form's description does not match the form."
+            )
         return carried
 
     schema = FORM_SCHEMAS.get(form_id)
