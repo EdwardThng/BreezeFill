@@ -300,6 +300,52 @@ describe("getting the notes in", () => {
   });
 });
 
+describe("an uploaded document's own pages", () => {
+  async function uploadThenName(user: User, onSubmit = vi.fn()) {
+    vi.mocked(extractNote).mockResolvedValueOnce("Discharge summary text.");
+    render(<PatientForm onSubmit={onSubmit} />);
+    await user.click(screen.getByRole("radio", { name: /upload/i }));
+    await title(/upload the notes/i);
+    await user.upload(screen.getByLabelText(/documents \(pdf\)/i), pdf("discharge.pdf"));
+    await screen.findByText("discharge.pdf");
+    await user.click(ok());
+    await screen.findByLabelText(/patient name/i);
+  }
+
+  test("the notes beside the name still carry the words where pages cannot be drawn", async () => {
+    const user = userEvent.setup();
+    await uploadThenName(user);
+    const panel = screen.getByRole("complementary", { name: /the notes/i });
+    expect(panel.textContent).toContain("Discharge summary text.");
+  });
+
+  test("the notes beside the name are blanked in a Help screenshot", async () => {
+    const user = userEvent.setup();
+    await uploadThenName(user);
+    const panel = screen.getByRole("complementary", { name: /the notes/i });
+    expect(panel.querySelector("[data-phi]")).toBeTruthy();
+  });
+
+  test("the file itself goes on to the review, so its pages can be shown there", async () => {
+    const onSubmit = vi.fn();
+    const user = userEvent.setup();
+    await uploadThenName(user, onSubmit);
+    await user.type(screen.getByLabelText(/patient name/i), "Synthetic Patient");
+    await user.click(ok());
+    await user.type(await screen.findByLabelText(/date of birth/i), "1978-03-14");
+    await user.click(ok());
+    await title(/blank insurance form/i);
+    await sendForm(user);
+    await user.click(ok());
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    const docs = onSubmit.mock.calls[0][3];
+    expect(docs).toHaveLength(1);
+    expect(docs[0].name).toBe("discharge.pdf");
+    expect(docs[0].text).toBe("Discharge summary text.");
+    expect(docs[0].file).toBeInstanceOf(File);
+  });
+});
+
 describe("name and date of birth, beside the notes", () => {
   test("the notes are on screen while the name is typed", async () => {
     const user = userEvent.setup();
