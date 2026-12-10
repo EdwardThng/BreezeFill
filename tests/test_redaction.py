@@ -254,7 +254,8 @@ def test_no_nric_leaves_the_note_intact(missing):
 def test_no_nric_still_catches_an_nric_in_the_note_by_shape(missing):
     result = redact(make_record(nric=missing, clinical_text=NOTE_WITH_NRIC))
     assert "S1234567A" not in result.redacted_text
-    assert "[NRIC]" in result.redacted_text
+    # Pass 2 numbers what it finds by shape: [NRIC_2], not the dictionary token.
+    assert "[NRIC_" in result.redacted_text
     # Name and date of birth are still the pass-1 dictionary.
     assert "Tan" not in result.redacted_text and "[PATIENT]" in result.redacted_text
 
