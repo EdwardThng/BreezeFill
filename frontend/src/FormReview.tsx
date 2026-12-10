@@ -89,6 +89,11 @@ export interface ReviewBox {
   choices?: { label: string; value: string | null }[];
   /** The tag on a grey or signature box. */
   who?: string;
+  /**
+   * A follow-up ("If yes, elaborate"): grey and unsent while the field named
+   * has another answer, open again the moment it has this one. True = ticked.
+   */
+  dependsOn?: { field: string; equals: string | boolean };
 }
 
 type Colour = "green" | "yellow" | "red" | "grey" | "sign";
@@ -123,15 +128,30 @@ export default function FormReview({
   // Left blank on purpose, from a side note's "Leave blank". Grey, like a box
   // that is someone else's: answered by nobody, and not holding up download.
   const [blank, setBlank] = useState<Record<string, boolean>>({});
+  // Follow-ups the doctor opened by hand while their parent said otherwise.
+  // Closing is worked out from the parent each render, never written into the
+  // answer, so a parent flipped back brings the follow-up's answer back too.
+  const [reopened, setReopened] = useState<Record<string, boolean>>({});
   const [hover, setHover] = useState<string | null>(null);
   const [hoverSrc, setHoverSrc] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [zoom, setZoom] = useState(100);
 
-  const valueOf = (b: ReviewBox) => (blank[keyOf(b)] ? "" : vals[keyOf(b)] ?? b.value ?? "");
+  const closedOf = (b: ReviewBox): boolean => {
+    if (!b.dependsOn || reopened[keyOf(b)]) return false;
+    const parent = boxes.find((x) => keyOf(x) === b.dependsOn!.field);
+    if (!parent) return false;
+    if (closedOf(parent)) return true;
+    const answer = valueOf(parent).trim();
+    // An unanswered parent closes nothing: the follow-up might still apply.
+    if (answer === "") return false;
+    return answer !== (b.dependsOn.equals === true ? TICKED : b.dependsOn.equals);
+  };
+  const valueOf = (b: ReviewBox): string =>
+    blank[keyOf(b)] || closedOf(b) ? "" : vals[keyOf(b)] ?? b.value ?? "";
   const colourOf = (b: ReviewBox): Colour => {
     if (b.kind === "sign") return "sign";
-    if (blank[keyOf(b)]) return "grey";
+    if (blank[keyOf(b)] || closedOf(b)) return "grey";
     const has = !!b.ticks?.length || valueOf(b).trim() !== "";
     if (!has) return b.kind === "other" ? "grey" : "red";
     return conf[keyOf(b)] ? "green" : "yellow";
@@ -166,6 +186,12 @@ export default function FormReview({
     if (blank[k]) {
       // A box left blank opens again on a click, back to whatever it was.
       return setBlank((cur) => ({ ...cur, [k]: false }));
+    }
+    if (closedOf(b)) {
+      // Not needed for the parent's answer, but the doctor may know better.
+      setReopened((cur) => ({ ...cur, [k]: true }));
+      if (!(vals[k] ?? b.value)) setEditing(b.id);
+      return;
     }
     const c = colourOf(b);
     if (b.toggle && (c === "red" || c === "grey" || c === "green")) {
@@ -357,6 +383,7 @@ export default function FormReview({
                 }
                 const tip =
                   blank[keyOf(b)] ? "Left blank · click to undo"
+                  : closedOf(b) ? "Not needed for that answer · click to fill it in anyway"
                   : c === "grey" ? "Usually the patient's · click to fill it in"
                   : c === "red" ? "Click to type an answer"
                   : c === "green" ? "Confirmed · click to undo"
@@ -367,7 +394,7 @@ export default function FormReview({
                     type="button"
                     className={`fr-box is-${c}` + (active ? " is-active" : "")}
                     style={{ ...style, fontSize: fs, lineHeight: `${fs + 3}px` }}
-                    aria-label={`${b.label}: ${v || (ticks.length ? "ticked" : blank[keyOf(b)] ? "left blank" : "empty")}. ${tip}`}
+                    aria-label={`${b.label}: ${v || (ticks.length ? "ticked" : blank[keyOf(b)] ? "left blank" : closedOf(b) ? "not needed" : "empty")}. ${tip}`}
                     aria-pressed={c === "green"}
                     onClick={() => click(b)}
                     onDoubleClick={() => {
@@ -417,7 +444,7 @@ export default function FormReview({
                       // No name pill over a tick-box row or a narrow cell: it
                       // would sit on the printed option labels.
                       !b.tickAt && !b.toggle && (b.rect[2] - b.rect[0]) >= 90 && (
-                        <span className="fr-who">{blank[keyOf(b)] ? "Left blank" : b.who}</span>
+                        <span className="fr-who">{blank[keyOf(b)] ? "Left blank" : closedOf(b) ? "Not needed" : b.who}</span>
                       )
                     ) : (
                       <span className={`fr-mark is-${c}`} aria-hidden="true">
