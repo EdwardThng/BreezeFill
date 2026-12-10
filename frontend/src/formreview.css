@@ -14,8 +14,11 @@
 }
 
 .fr .fr-scroll {
+  display: flex;
   flex: 1;
-  overflow: auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
 }
 
 /* ---- The one bar: logo, key, clicks, zoom, download ------------------ */
@@ -110,22 +113,24 @@
 
 /* ---- Notes on the left, the form on the right ------------------------ */
 
+/* Notes 35, form 65, each column scrolling on its own: a scroll over the
+   notes never moves the form, and the reverse. */
 .fr .fr-body {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 35fr) minmax(0, 65fr);
   gap: 24px;
-  padding: 20px 24px 64px;
+  min-height: 0;
+  padding: 20px 24px 0;
 }
 
 .fr .fr-notes {
-  position: sticky;
-  top: 84px;
-  flex: 1 1 320px;
-  max-width: 420px;
-  max-height: calc(100vh - 110px);
+  align-self: start;
+  max-height: calc(100% - 20px);
   padding: 20px 22px;
+  overflow-x: hidden;
   overflow-y: auto;
+  overscroll-behavior: contain;
   border-radius: 12px;
   background: var(--tf-card);
   box-shadow: 0 0 0 1px var(--tf-ink-10), 0 8px 28px rgba(10, 34, 56, 0.06);
@@ -143,9 +148,6 @@
   border-radius: 3px;
   background: transparent;
   color: inherit;
-  text-decoration: underline dotted var(--tf-ink-30);
-  text-decoration-thickness: 1.5px;
-  text-underline-offset: 3px;
 }
 
 .fr mark.fr-src.is-on {
@@ -155,9 +157,10 @@
 }
 
 .fr .fr-form {
-  flex: 999 1 900px;
   min-width: 0;
-  overflow-x: auto;
+  padding-bottom: 64px;
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 
 .fr .fr-canvas {
@@ -436,4 +439,26 @@
   width: fit-content;
   margin-left: auto;
   padding: 7px 18px;
+}
+
+/* A phone has no room for two columns: one page, notes above the form. */
+@media (max-width: 760px) {
+  .fr .fr-scroll {
+    display: block;
+    overflow: auto;
+  }
+
+  .fr .fr-body {
+    display: block;
+    padding-bottom: 64px;
+  }
+
+  .fr .fr-notes {
+    max-height: 40vh;
+    margin-bottom: 16px;
+  }
+
+  .fr .fr-form {
+    overflow: visible;
+  }
 }
