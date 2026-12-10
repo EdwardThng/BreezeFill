@@ -121,12 +121,24 @@ character for character. Do not paraphrase, reorder or abbreviate an option, \
 and do not answer with wording the form does not offer. If none of the options \
 is right, the field is "missing" — a near-miss is rejected, not rounded to the \
 closest one.
+- A field with "only_if" is a follow-up ("If yes, elaborate"): it applies only \
+when the field it names has the answer given. If the notes support a different \
+answer to that field, the follow-up is "missing". Answer the two consistently: \
+never "No" to a question whose follow-up you have filled in.
 """
 
 
 class MappingError(Exception):
     """LLM call failed or returned unusable output. Message must never
     contain clinical text or patient data."""
+
+
+class FollowUp(BaseModel):
+    """Which question a follow-up hangs on, and the answer that opens it."""
+
+    field: str
+    # An option of the parent, verbatim, or True for a lone tick box.
+    equals: str | bool
 
 
 class FormField(BaseModel):
@@ -201,6 +213,11 @@ class FormField(BaseModel):
     # One line for the margin, written by whoever wrote the schema: "Only if
     # the patient is a dependant."
     hint: str | None = None
+    # A follow-up ("18a) If yes, elaborate") applies only when another question
+    # has one particular answer. The model is told, the two answers are
+    # reconciled after it replies (see _reconcile_follow_ups), and the review
+    # page greys the follow-up while its parent says otherwise.
+    depends_on: FollowUp | None = None
 
     @model_validator(mode="after")
     def _check_review_shape(self) -> FormField:
@@ -283,6 +300,39 @@ class FormSchema(BaseModel):
                 raise ValueError(f"overlay field {field.id!r} has no box")
             if self.fill_mode == "acroform" and not field.pdf_field_name:
                 raise ValueError(f"acroform field {field.id!r} has no pdf_field_name")
+        return self
+
+    @model_validator(mode="after")
+    def _check_follow_ups(self) -> FormSchema:
+        """A follow-up must hang on a real question, by an answer it offers.
+
+        Refused at load rather than ignored: a link to nothing would leave the
+        follow-up permanently open or permanently grey, and neither looks wrong
+        on the page.
+        """
+        by_id = {f.id: f for f in self.fields}
+        for field in self.fields:
+            link = field.depends_on
+            if link is None:
+                continue
+            parent = by_id.get(link.field)
+            if parent is None or parent is field:
+                raise ValueError(f"field {field.id!r} depends on {link.field!r}, which is not another question")
+            if parent.options:
+                ok = isinstance(link.equals, str) and link.equals in parent.options
+            else:
+                ok = parent.type == "checkbox" and link.equals is True
+            if not ok:
+                raise ValueError(f"field {field.id!r} opens on an answer {link.field!r} does not offer")
+            seen = {field.id}
+            step = parent
+            while step.depends_on is not None:
+                if step.id in seen:
+                    raise ValueError(f"follow-ups from {field.id!r} go round in a circle")
+                seen.add(step.id)
+                step = by_id[step.depends_on.field]
+            if step.id in seen:
+                raise ValueError(f"follow-ups from {field.id!r} go round in a circle")
         return self
 
 
@@ -443,6 +493,8 @@ def _build_user_prompt(schema: FormSchema, redacted_text: str) -> str:
         # field accepts nothing" to a model skimming a 24-entry list.
         if f.options:
             line["options"] = f.options
+        if f.depends_on is not None:
+            line["only_if"] = f.depends_on.model_dump()
         field_lines.append(line)
     return (
         "Form fields to fill:\n"
@@ -765,6 +817,58 @@ DEFAULT_RECHECK = (
     "Your notes don't mention this, so it's set to the usual answer. Check it "
     "before you confirm."
 )
+FOLLOW_UP_CONFLICT = (
+    "Your notes give details for the follow-up to this question, which only "
+    "applies to a different answer. Check which is right."
+)
+FOLLOW_UP_UNANSWERED_PARENT = (
+    "This only applies to one answer of the question before it, and your notes "
+    "don't answer that question. Check both."
+)
+
+
+def _has_answer(value: str | bool | None) -> bool:
+    if isinstance(value, str):
+        return value.strip() != ""
+    return value is True
+
+
+def _reconcile_follow_ups(schema: FormSchema, rows: list[MappedField]) -> list[MappedField]:
+    """Make a follow-up and the question it hangs on agree, or say they don't.
+
+    NEVER drops an answer. When "No" sits above details the notes gave, one of
+    the two is wrong and only the doctor can say which, so the parent is held
+    with the reason and the details stay where the doctor can see them. The
+    review page greys a follow-up whose parent says otherwise; that is a
+    display decision the doctor can reverse with a click, not a deletion here.
+
+    Only ever raises the bar: a row is held, never released.
+    """
+    at = {r.field_id: i for i, r in enumerate(rows)}
+    for field in schema.fields:
+        link = field.depends_on
+        if link is None or field.id not in at or link.field not in at:
+            continue
+        child = rows[at[field.id]]
+        if not _has_answer(child.value):
+            continue
+        parent = rows[at[link.field]]
+        if parent.status == "default":
+            # "No" was proposed because the notes are silent about this
+            # question. They are not: they answered its follow-up.
+            parent = parent.model_copy(
+                update={"value": None, "status": "missing", "needs_review": True, "recheck": None}
+            )
+            rows[at[link.field]] = parent
+        if parent.value is None or parent.value == "":
+            rows[at[field.id]] = child.model_copy(
+                update={"needs_review": True, "recheck": child.recheck or FOLLOW_UP_UNANSWERED_PARENT}
+            )
+        elif parent.value != link.equals:
+            rows[at[link.field]] = parent.model_copy(
+                update={"needs_review": True, "recheck": FOLLOW_UP_CONFLICT}
+            )
+    return rows
 
 
 def _utf16_offset(text: str, index: int) -> int:
@@ -880,7 +984,7 @@ def assemble_redacted(
                 step=field.step,
             )
         )
-    return rows
+    return _reconcile_follow_ups(schema, rows)
 
 
 def assemble_claim(
@@ -1038,4 +1142,4 @@ def assemble_claim(
                     "recheck": DEFAULT_RECHECK,
                 }
             )
-    return rows
+    return _reconcile_follow_ups(schema, rows)
