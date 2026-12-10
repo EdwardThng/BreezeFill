@@ -234,6 +234,16 @@ describe("getting the notes in", () => {
     expect((box as HTMLTextAreaElement).value).toBe(NOTE);
   });
 
+  test("a paste while the Help box is open is not taken as notes", async () => {
+    const user = userEvent.setup();
+    render(<PatientForm onSubmit={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: /help/i }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.paste(dialog, { clipboardData: { getData: () => NOTE } });
+    await new Promise((r) => setTimeout(r, 600));
+    expect(screen.queryByRole("textbox", { name: /clinical notes/i })).toBeNull();
+  });
+
   test("pasting on the upload screen adds the text to what is read", async () => {
     const user = userEvent.setup();
     render(<PatientForm onSubmit={vi.fn()} />);

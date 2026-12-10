@@ -278,6 +278,7 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
       // Typing somewhere else (the Help box) is not picking.
       const el = document.activeElement;
       if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return;
+      if (document.querySelector("[role=dialog]")) return;
       const key = e.key.toUpperCase();
       if (key === "A") pickRef.current("paste");
       if (key === "B") pickRef.current("upload");
@@ -298,6 +299,8 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
       const at = screenRef.current;
       const el = e.target;
       if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return;
+      // Not while a dialog (Help) is open over the page: that paste is for it.
+      if (document.querySelector("[role=dialog]")) return;
       if (at !== "how" && !(at === "notes" && modeRef.current === "upload")) return;
       const pasted = e.clipboardData?.getData("text") ?? "";
       if (!pasted.trim()) return;
