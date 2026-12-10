@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { extractNote, formProof, uploadForm, type UploadPhase } from "./api";
+import { isPreview, PreviewBar } from "./DevPreview";
 import Logo from "./landing/Logo";
 import type { PatientInput, UploadedForm } from "./types";
 import "./claimflow.css";
@@ -109,6 +110,11 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
   // Questions 4 and 5: who it is for.
   const [name, setName] = useState("");
   const [dob, setDob] = useState("");
+
+  // TEMPORARY (DevPreview.tsx): jump to any screen without answering.
+  const [previewBusy, setPreviewBusy] = useState(false);
+  const preview = isPreview();
+  busy = busy || previewBusy;
 
   const screen = SCREENS[index];
   const last = index === SCREENS.length - 1;
@@ -468,6 +474,57 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
           <div className="tf-block">{body}</div>
         </section>
       </main>
+
+      {preview && (
+        <PreviewBar
+          bottom={56}
+          items={[
+            ...SCREENS.map((id, i) => ({
+              label: `${i + 1} ${id}`,
+              onClick: () => {
+                setPreviewBusy(false);
+                setReading(null);
+                if (id === "notes" && !mode) setMode("paste");
+                go(i, i >= index ? 1 : -1);
+              },
+            })),
+            {
+              label: "3 notes (upload)",
+              onClick: () => {
+                setPreviewBusy(false);
+                setMode("upload");
+                go(SCREENS.indexOf("notes"), 1);
+              },
+            },
+            ...(["known", "new"] as const).map((p) => ({
+              label: `reading: ${p}`,
+              onClick: () => {
+                setPreviewBusy(false);
+                setForm(null);
+                setIndex(0);
+                setReading({ phase: p, done: false });
+              },
+            })),
+            {
+              label: "form read",
+              onClick: () => {
+                setPreviewBusy(false);
+                setReading(null);
+                setIndex(0);
+                setForm({
+                  form_id: "preview_sample",
+                  display_name: "AIA GHS claim form",
+                  known: true,
+                  fill_mode: "overlay",
+                  schema: null,
+                  fields: Array.from({ length: 24 }, () => ({})),
+                } as unknown as UploadedForm);
+              },
+            },
+            { label: "filling", onClick: () => setPreviewBusy(true) },
+          ]}
+        />
+      )}
 
       {!busy && (
         <nav className="tf-nav" aria-label="Question navigation">
