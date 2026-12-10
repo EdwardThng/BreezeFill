@@ -1,9 +1,48 @@
 /* The notes pane: uploaded PDFs drawn as their own pages (NotesPane.tsx).
    Every rule is under .np so nothing here reaches the claim UI or landing. */
 
+.np .np-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: -4px 0 12px;
+}
+
+.np .np-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--tf-ink-60);
+  font-size: 13px;
+}
+
+.np .np-zoom button {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: var(--tf-ink-10);
+  color: var(--tf-ink);
+  font: inherit;
+  font-size: 15px;
+  line-height: 26px;
+  cursor: pointer;
+}
+
+.np .np-zoom button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.np .np-scroll {
+  overflow-x: auto;
+}
+
 .np .np-toggle {
   display: block;
-  margin: -4px 0 12px;
+  margin: 0;
   padding: 0;
   border: 0;
   background: none;
