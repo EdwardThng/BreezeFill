@@ -173,7 +173,7 @@ describe("routing", () => {
     go("/app");
     render(<App />);
     expect(
-      screen.getByRole("heading", { level: 1, name: /blank insurance form/i }),
+      screen.getByRole("heading", { level: 1, name: /how do you have the consultation notes/i }),
     ).toBeDefined();
     go("/");
   });
