@@ -122,6 +122,10 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
   const go = useCallback(
     (target: number, direction: 1 | -1) => {
       if (target < 0 || target >= SCREENS.length) return;
+      // A move during the enter animation starts cleanly: the old screen's
+      // pending timers must not land in the middle of the new exit.
+      timers.current.forEach((t) => window.clearTimeout(t));
+      timers.current = [];
       setFlag(null);
       setDir(direction);
       if (prefersReducedMotion()) {
@@ -175,7 +179,7 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
   };
 
   const next = () => {
-    if (phase !== "idle" || busy || working) return;
+    if (phase === "exit" || busy || working) return;
     const why = problem();
     if (why) {
       setFlag(why);
@@ -185,7 +189,7 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
     else go(index + 1, 1);
   };
   const back = () => {
-    if (phase !== "idle" || busy || working) return;
+    if (phase === "exit" || busy || working) return;
     go(index - 1, -1);
   };
 
@@ -214,7 +218,7 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
   }, []);
 
   const pick = (choice: NotesMode) => {
-    if (phase !== "idle") return;
+    if (phase === "exit") return;
     setMode(choice);
     setFlag(null);
     setBlink(choice);
