@@ -1238,3 +1238,19 @@ written into the follow-up's value; details stay on show until the doctor
 confirms the "No". `/forms/{id}/pdf` does not enforce the link: it writes
 what the doctor sent, since overriding on purpose is theirs to do. Links are
 hand-written and refused at load if broken; uploaded forms get none yet.
+
+**An uploaded note is shown as its own pages; what is sent is still the
+server's text (2026-12-10).** On the website's `#/app`, the notes beside the
+name, the DOB and the review are the uploaded PDFs drawn by pdf.js
+(`frontend/src/NotesPane.tsx`), with each answer's source highlighted on the
+page. The pages are display only. The model still receives the text
+`note_intake.py` extracted, byte for byte, and the highlights are still
+offsets into that text: the page's characters are lined up with it on
+visible characters alone (`notePages.ts`, since the two extractors disagree
+only about whitespace). Any disagreement shows that document as text rather
+than drawing a highlight in the wrong place, and so do pasted notes and a
+document edited after it was read. Sending the PDF itself to the model was
+considered and rejected: a blur leaves the text layer underneath, real
+redaction of a page is image-level, and pass 1/2 and the sweep can only find
+what is in text. The PDF bytes are held in the tab's memory and sent
+nowhere new; pdf.js loads only when a document is first shown.
