@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import Logo from "./landing/Logo";
+import NotesPane, { type NoteDoc } from "./NotesPane";
 import "./claimflow.css";
 import "./formreview.css";
 
@@ -116,6 +117,7 @@ export default function FormReview({
   pages,
   boxes,
   notes,
+  docs = [],
   onDownload,
   busy = false,
   error = null,
@@ -123,6 +125,8 @@ export default function FormReview({
   pages: FormPage[];
   boxes: ReviewBox[];
   notes: string;
+  /** Uploaded notes as files: shown as their own pages, highlights on top. */
+  docs?: NoteDoc[];
   /** Answers by field. A field left empty or blank is absent. */
   onDownload: (values: Record<string, string>) => void;
   /** The filled PDF is being made: download is shut meanwhile. */
@@ -464,25 +468,19 @@ export default function FormReview({
         <div className="fr-body">
           <aside className="fr-notes" aria-label="The notes">
             <p className="tf-notes-label">Notes</p>
-            <div className="fr-notes-text">
-              {segments.map((seg, i) =>
-                seg.keys.length ? (
-                  <mark
-                    key={i}
-                    className={"fr-src" + (activeSrc && seg.keys.includes(activeSrc) ? " is-on" : "")}
-                    onMouseEnter={() => {
-                      setHover(null);
-                      setHoverSrc(seg.keys[0]);
-                    }}
-                    onMouseLeave={leave}
-                  >
-                    {seg.text}
-                  </mark>
-                ) : (
-                  <span key={i}>{seg.text}</span>
-                ),
-              )}
-            </div>
+            <NotesPane
+              notes={notes}
+              docs={docs}
+              segments={segments}
+              active={activeSrc}
+              onEnter={(key) => {
+                setHover(null);
+                setHoverSrc(key);
+              }}
+              onLeave={leave}
+              textClassName="fr-notes-text"
+              markClassName="fr-src"
+            />
           </aside>
 
           <div className="fr-form">
