@@ -1,0 +1,766 @@
+/* The PDF claim page (/app), one question per screen.
+ *
+ * Layout, sizing and motion follow joinecy.com/apply/student; colours and type
+ * are the homepage's (home.css). Everything is scoped under .tf because
+ * styles.css is global and already owns bare button, input, label, main,
+ * header, .hint, .error and .upload — so every element rule here states its
+ * own display, font and background rather than inheriting them.
+ */
+
+.tf {
+  --tf-ink: #0a2238;
+  --tf-ink-06: rgba(10, 34, 56, 0.06);
+  --tf-ink-10: rgba(10, 34, 56, 0.1);
+  --tf-ink-24: rgba(10, 34, 56, 0.24);
+  --tf-ink-30: rgba(10, 34, 56, 0.3);
+  --tf-ink-60: rgba(10, 34, 56, 0.6);
+  --tf-soft: rgba(10, 34, 56, 0.8);
+  --tf-ground: #f3f8fc;
+  --tf-card: #ffffff;
+  --tf-sky: #3aa0dc;
+  --tf-sky-tint: #e3f2fc;
+  /* Buttons and the badge: white on #1a6fb8 is 5.24:1. The logo's sky blue
+     fails AA under white, so it only fills the progress bar and focus ring. */
+  --tf-accent: #1a6fb8;
+  --tf-accent-hover: #155c99;
+  --tf-ok: #157553;
+  --tf-display: "Bricolage Grotesque", "Figtree", ui-sans-serif, system-ui, sans-serif;
+  --tf-text: "Figtree", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --tf-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --tf-gutter: 20px;
+  --tf-page: 1120px;
+
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--tf-ground);
+  color: var(--tf-ink);
+  font-family: var(--tf-text);
+  font-size: 17px;
+  font-weight: 450;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+.tf *,
+.tf *::before,
+.tf *::after {
+  box-sizing: border-box;
+}
+
+.tf :focus-visible {
+  outline: 2px solid var(--tf-sky);
+  outline-offset: 2px;
+}
+
+/* ---- Progress -------------------------------------------------------- */
+
+.tf-progress {
+  position: absolute;
+  z-index: 3;
+  top: 4px;
+  left: 6px;
+  right: 6px;
+  display: flex;
+  height: 3px;
+}
+
+.tf-progress-fill {
+  flex: none;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--tf-sky);
+  transition: width 0.5s ease-out;
+}
+
+.tf-progress-rest {
+  flex: 1;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--tf-ink-30);
+}
+
+/* ---- Header ---------------------------------------------------------- */
+
+.tf-header {
+  position: absolute;
+  z-index: 2;
+  top: 22px;
+  left: max(var(--tf-gutter), calc((100% - var(--tf-page)) / 2 + var(--tf-gutter)));
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--tf-ink);
+  font-family: var(--tf-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+
+.tf-header img {
+  display: block;
+  width: auto;
+  height: 40px;
+}
+
+/* ---- Screens and their motion ---------------------------------------- */
+
+.tf-stage {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  /* styles.css gives bare <main> a max-width and padding. */
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tf-screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 96px 24px;
+  overflow-y: auto;
+}
+
+/* Exit, then enter — never both at once. The direction flips on Back. */
+@keyframes tf-exit {
+  to {
+    opacity: 0;
+    transform: translateY(calc(-90px * var(--tf-dir, 1)));
+  }
+}
+
+@keyframes tf-enter {
+  from {
+    opacity: 0;
+    transform: translateY(calc(90px * var(--tf-dir, 1)));
+  }
+}
+
+.tf-screen.is-exit {
+  animation: tf-exit 0.28s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+.tf-screen.is-enter {
+  animation: tf-enter 0.5s var(--tf-ease-out) backwards;
+}
+
+.tf-block {
+  width: 100%;
+  max-width: 880px;
+  margin: auto;
+  padding: 0 80px;
+}
+
+.tf-title {
+  position: relative;
+  margin: 0;
+  font-family: var(--tf-display);
+  font-size: 26px;
+  font-weight: 400;
+  line-height: 34px;
+  letter-spacing: -0.01em;
+}
+
+.tf-num {
+  position: absolute;
+  top: 8px;
+  right: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 19px;
+  margin-right: 10px;
+  padding: 0 4px;
+  border-radius: 5px 3px;
+  background: var(--tf-accent);
+  color: #fff;
+  font-family: var(--tf-text);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 14px;
+}
+
+.tf-description {
+  margin: 8px 0 0;
+  color: var(--tf-soft);
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.tf-field {
+  margin-top: 32px;
+}
+
+/* ---- Text input ------------------------------------------------------ */
+
+.tf input.tf-input,
+.tf textarea.tf-input {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 8px 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  box-shadow: 0 1px 0 0 var(--tf-ink-30);
+  color: var(--tf-ink);
+  font: inherit;
+  font-size: 26px;
+  line-height: 34px;
+  transition: box-shadow 0.1s;
+}
+
+.tf input.tf-input:focus,
+.tf textarea.tf-input:focus {
+  box-shadow: 0 2px 0 0 var(--tf-accent);
+}
+
+.tf .tf-input::placeholder {
+  color: var(--tf-ink-30);
+}
+
+/* Notes are paragraphs, not a one-liner: smaller type, a box that grows. */
+.tf textarea.tf-input {
+  min-height: 180px;
+  max-height: 42vh;
+  font-size: 18px;
+  line-height: 26px;
+  resize: vertical;
+}
+
+/* ---- Choices --------------------------------------------------------- */
+
+.tf-choices {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 256px;
+  max-width: 100%;
+}
+
+.tf button.tf-choice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--tf-ink-06);
+  box-shadow: 0 0 0 1px var(--tf-ink-10);
+  color: var(--tf-ink);
+  font: inherit;
+  font-weight: 450;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.1s, box-shadow 0.1s;
+}
+
+@media (hover: hover) {
+  .tf button.tf-choice:not(:disabled):hover {
+    background: var(--tf-ink-10);
+  }
+}
+
+.tf button.tf-choice.is-on,
+.tf button.tf-choice.is-on:not(:disabled):hover {
+  background: var(--tf-card);
+  box-shadow: 0 0 0 2px var(--tf-accent);
+}
+
+@keyframes tf-blink {
+  0%,
+  50%,
+  to {
+    background: var(--tf-card);
+  }
+  25%,
+  75% {
+    background: var(--tf-ink-10);
+  }
+}
+
+.tf button.tf-choice.is-blink {
+  animation: tf-blink 0.36s linear;
+}
+
+.tf-choice-label {
+  flex: 1;
+  min-width: 0;
+  padding: 4px;
+  font-size: 18px;
+  line-height: 24px;
+  opacity: 0.9;
+  overflow-wrap: anywhere;
+}
+
+.tf-key {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--tf-ink-24);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.4);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.tf-choice.is-on .tf-key {
+  border-color: var(--tf-accent);
+  background: var(--tf-accent);
+  color: #fff;
+}
+
+/* ---- File pick, and what came back ----------------------------------- */
+
+.tf-file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.tf-picked {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 560px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--tf-card);
+  box-shadow: 0 0 0 2px var(--tf-accent);
+}
+
+.tf-picked-tick {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--tf-ok);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.tf-picked-name {
+  display: block;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.tf-picked-sub {
+  display: block;
+  color: var(--tf-soft);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.tf-files {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--tf-soft);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.tf-files li::before {
+  content: "✓ ";
+  color: var(--tf-ok);
+  font-weight: 700;
+}
+
+.tf-after {
+  margin-top: 20px;
+}
+
+/* ---- Timed steps while something is being read ------------------------ */
+
+.tf-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tf-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--tf-ink-60);
+  font-size: 18px;
+  line-height: 24px;
+  transition: color 0.2s;
+}
+
+.tf-step.is-active {
+  color: var(--tf-ink);
+}
+
+.tf-step.is-done {
+  color: var(--tf-soft);
+}
+
+.tf-step-mark {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--tf-ink-24);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.tf-step.is-done .tf-step-mark {
+  background: var(--tf-ok);
+  box-shadow: none;
+  color: #fff;
+}
+
+@keyframes tf-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.tf-step.is-active .tf-step-mark {
+  box-shadow: inset 0 0 0 2px var(--tf-sky-tint);
+}
+
+.tf-step.is-active .tf-step-mark::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid transparent;
+  border-top-color: var(--tf-sky);
+  border-radius: 50%;
+  animation: tf-spin 0.8s linear infinite;
+}
+
+@keyframes tf-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.tf-step.is-active,
+.tf-step.is-done {
+  animation: tf-rise 0.3s var(--tf-ease-out) backwards;
+}
+
+/* ---- Actions --------------------------------------------------------- */
+
+.tf-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  margin-top: 32px;
+}
+
+.tf button.tf-button,
+.tf label.tf-button {
+  display: inline-flex;
+  align-items: center;
+  height: 40px;
+  margin: 0;
+  padding: 8px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--tf-accent);
+  color: #fff;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.12s ease, translate 0.2s var(--tf-ease-out), scale 0.12s ease;
+}
+
+.tf button.tf-button:hover:not(:disabled),
+.tf label.tf-button:hover {
+  background: var(--tf-accent-hover);
+}
+
+@media (hover: hover) {
+  .tf button.tf-button:not(:disabled):hover,
+  .tf label.tf-button:hover {
+    translate: 0 -1px;
+  }
+}
+
+.tf button.tf-button:not(:disabled):active,
+.tf label.tf-button:active {
+  translate: 0;
+  scale: 0.98;
+}
+
+.tf button.tf-button:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.tf-button-text {
+  padding: 0 8px;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.tf button.tf-link {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tf-accent);
+  font: inherit;
+  font-size: 15px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.tf button.tf-link:hover:not(:disabled) {
+  background: none;
+  color: var(--tf-accent-hover);
+}
+
+.tf-hint {
+  color: var(--tf-soft);
+  font-size: 12px;
+}
+
+.tf-hint strong {
+  font-weight: 700;
+}
+
+@media (hover: none) {
+  .tf-hint {
+    display: none;
+  }
+}
+
+@keyframes tf-error-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.tf-error {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid rgba(248, 205, 216, 0.7);
+  border-radius: 6px;
+  background: rgba(248, 228, 227, 0.6);
+  color: #913b21;
+  font-size: 14px;
+  line-height: 18px;
+  animation: tf-error-in 0.3s ease-out;
+}
+
+.tf-error svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+/* ---- Up / down ------------------------------------------------------- */
+
+.tf-nav {
+  position: absolute;
+  z-index: 2;
+  right: 32px;
+  bottom: 32px;
+  display: flex;
+  gap: 2px;
+}
+
+.tf button.tf-nav-button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--tf-accent);
+  color: #fff;
+  cursor: pointer;
+}
+
+.tf button.tf-nav-button:first-child {
+  border-radius: 8px 2px 2px 8px;
+}
+
+.tf button.tf-nav-button:last-child {
+  border-radius: 2px 8px 8px 2px;
+}
+
+.tf button.tf-nav-button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.tf-nav-button svg {
+  width: 16px;
+  height: 16px;
+}
+
+.tf-bar {
+  display: none;
+}
+
+/* ---- Smaller screens ------------------------------------------------- */
+
+@media (max-width: 1000px) {
+  .tf-block {
+    padding: 0 40px;
+  }
+}
+
+@media (max-width: 640px) {
+  .tf-header {
+    top: 16px;
+  }
+
+  .tf-header img {
+    height: 32px;
+  }
+
+  .tf-screen {
+    padding: 72px var(--tf-gutter) 104px;
+  }
+
+  .tf-block {
+    padding: 0;
+  }
+
+  .tf-num {
+    position: static;
+    display: flex;
+    width: fit-content;
+    margin: 0 0 11px;
+  }
+
+  .tf-title {
+    font-size: 20px;
+    line-height: 26px;
+  }
+
+  .tf-description {
+    font-size: 15px;
+    line-height: 21px;
+  }
+
+  .tf-choices {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .tf input.tf-input {
+    font-size: 22px;
+    line-height: 30px;
+  }
+
+  .tf .tf-inline-only,
+  .tf-nav {
+    display: none;
+  }
+
+  .tf-actions {
+    min-height: 0;
+  }
+
+  .tf-bar {
+    position: absolute;
+    z-index: 2;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    gap: 7px;
+    padding: 12px 32px calc(16px + env(safe-area-inset-bottom));
+    background: linear-gradient(rgba(243, 248, 252, 0), var(--tf-ground) 28%);
+  }
+
+  .tf button.tf-bar-back,
+  .tf button.tf-bar-next {
+    height: 44px;
+    margin: 0;
+    border: 0;
+    border-radius: 8px;
+    background: var(--tf-accent);
+    color: #fff;
+    cursor: pointer;
+  }
+
+  .tf button.tf-bar-back {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 44px;
+    padding: 0;
+  }
+
+  .tf-bar-back svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .tf button.tf-bar-next {
+    flex: 1;
+    padding: 0 12px;
+    font: inherit;
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 26px;
+  }
+
+  .tf button.tf-bar-next:disabled {
+    opacity: 0.7;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tf-screen.is-exit,
+  .tf-screen.is-enter,
+  .tf-step,
+  .tf-error,
+  .tf button.tf-choice.is-blink {
+    animation: none;
+  }
+
+  .tf-progress-fill,
+  .tf button.tf-button,
+  .tf label.tf-button {
+    transition: none;
+  }
+}
