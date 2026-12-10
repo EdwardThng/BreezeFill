@@ -325,6 +325,338 @@ def _finite(value: float) -> bool:
     return value == value and value not in (float("inf"), float("-inf"))
 
 
+# ---------------------------------------------------------------------------
+# The measured path: box_detect finds the boxes, the model names them
+# ---------------------------------------------------------------------------
+#
+# On a ruled page the boxes are measured from the pixels (box_detect), drawn
+# onto the page image with a number in each, and the model is asked only what
+# each numbered box is for. Where a box goes is then a measurement, the same
+# on every run, and the model's job is the one it is good at: reading the
+# form. It may still add a box nobody measured — an answer space with no
+# printed line around it — and that box has to clear `crosses_print` as well
+# as `_to_box`.
+
+LABEL_SYSTEM_PROMPT = """\
+You are looking at one page of a BLANK medical insurance claim form, scanned \
+from paper. It has no patient in it and nothing you are shown is confidential.
+
+Every empty answer space on this page that could be measured has been outlined \
+in colour with a NUMBER inside it, and the same numbers are listed under the \
+image. Your job is to say what each question on the page is and which \
+numbered boxes its answer goes in. You do not need to say where any numbered \
+box is: that is already known exactly.
+
+For each question return:
+
+- label: the question as the form prints it, in the form's own words. Short. \
+Keep the form's own numbering ("18c) Dental treatment?").
+- description: one sentence saying precisely what belongs there, as you would \
+tell a colleague filling it. Include the format if the form implies one. Empty \
+string when the label says everything.
+- type: "text", "date", or "checkbox"
+- options: for a question answered by ticking one of a printed set, those \
+answers in the form's own wording, in the order printed. Empty otherwise.
+- boxes: the numbers its answer goes in. With options, one number per option, \
+in the same order (the tick box beside "Yes", then the one beside "No"). \
+Without options, exactly one number: a row of character squares is ONE \
+number. Empty only when no number fits (see x, y, w, h).
+- x, y, w, h: ONLY when the question's answer space has no number — usually a \
+blank area with no printed line around it, or one printed cell holding two \
+answers. The writing space as fractions of the page between 0 and 1, top-left \
+corner first. Otherwise all four are 0.
+- depends_on_label, depends_on_answer: when the form says to answer this only \
+for a particular answer to another question ("If yes, please elaborate"), \
+that question's label exactly as you gave it, and the answer that opens this \
+one. Otherwise both are empty strings.
+
+Rules:
+- A number belongs to at most one question. Never give the same number twice.
+- Leave out anything the INSURER fills or marked "for office use", signature \
+lines, the date beside a signature, and doctor's stamp boxes. Their numbered \
+boxes simply go unused, which is expected: not every number is an answer.
+- If you cannot tell which number a question's answer goes in, leave the \
+question out. A question left out costs the doctor a few seconds of \
+handwriting; an answer printed in the wrong box costs them the form.
+
+Return an empty array if this page has nothing to fill in.
+"""
+
+# Drawn numbers: big enough to read in a downscaled page, small enough to sit
+# inside a tick square.
+_NUMBER_PT = (5.0, 9.0)
+
+
+def _label_output_schema() -> dict[str, Any]:
+    """Flat, for the same grammar limits as `_vision_output_schema`."""
+    return {
+        "type": "object",
+        "properties": {
+            "fields": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "label": {"type": "string"},
+                        "description": {"type": "string"},
+                        "type": {"type": "string", "enum": ["text", "date", "checkbox"]},
+                        "options": {"type": "array", "items": {"type": "string"}},
+                        "boxes": {"type": "array", "items": {"type": "integer"}},
+                        "x": {"type": "number"},
+                        "y": {"type": "number"},
+                        "w": {"type": "number"},
+                        "h": {"type": "number"},
+                        "depends_on_label": {"type": "string"},
+                        "depends_on_answer": {"type": "string"},
+                    },
+                    "required": [
+                        "label", "description", "type", "options", "boxes",
+                        "x", "y", "w", "h", "depends_on_label", "depends_on_answer",
+                    ],
+                    "additionalProperties": False,
+                },
+            }
+        },
+        "required": ["fields"],
+        "additionalProperties": False,
+    }
+
+
+_COLOURS = {
+    "tick": (0.85, 0.0, 0.0),
+    "cell": (0.0, 0.25, 0.85),
+    "comb": (0.0, 0.55, 0.0),
+    "underline": (0.9, 0.45, 0.0),
+}
+
+
+def annotated_page(data: bytes, page: RenderedPage, shapes) -> bytes:
+    """The page as a JPEG with every candidate outlined and numbered.
+
+    Drawn on an in-memory copy of the document, so the uploaded bytes are
+    never changed. A candidate is blank paper by construction, so a number
+    inside it covers no print.
+    """
+    import pymupdf
+
+    with pymupdf.open(stream=data, filetype="pdf") as doc:
+        pdf_page = doc[page.number - 1]
+        for c in shapes.candidates:
+            b = c.box
+            rect = pymupdf.Rect(b.x, b.y, b.x + b.w, b.y + b.h)
+            colour = _COLOURS.get(c.kind, (0.5, 0.0, 0.5))
+            pdf_page.draw_rect(rect, color=colour, width=0.8)
+            size = max(_NUMBER_PT[0], min(_NUMBER_PT[1], b.h * 0.85))
+            pdf_page.insert_text(
+                (b.x + 1.0, b.y + min(b.h, size) - 0.5),
+                str(c.id),
+                fontsize=size,
+                color=colour,
+            )
+        zoom = TARGET_LONG_EDGE_PX / max(page.width_pt, page.height_pt)
+        pixmap = pdf_page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom))
+        return pixmap.tobytes("jpg", jpg_quality=JPEG_QUALITY)
+
+
+def _candidate_list(shapes) -> str:
+    words = {
+        "tick": "tick box",
+        "cell": "empty box",
+        "comb": "row of {n} character squares",
+        "underline": "ruled writing line",
+    }
+    lines = []
+    for c in shapes.candidates:
+        b = c.box
+        kind = words.get(c.kind, c.kind).format(n=c.cells)
+        lines.append(
+            f"{c.id}: {kind} at x={b.x / shapes.width_pt:.3f}, y={b.y / shapes.height_pt:.3f}, "
+            f"w={b.w / shapes.width_pt:.3f}, h={b.h / shapes.height_pt:.3f}"
+        )
+    return "\n".join(lines)
+
+
+def label_page(
+    data: bytes, page: RenderedPage, shapes, client, model: str = VISION_MODEL
+) -> list[dict[str, Any]]:
+    """What the model says each numbered box on one page is for."""
+    response = client.messages.create(
+        model=model,
+        max_tokens=16000,
+        system=LABEL_SYSTEM_PROMPT,
+        output_config={"format": {"type": "json_schema", "schema": _label_output_schema()}},
+        messages=[
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "image",
+                        "source": {
+                            "type": "base64",
+                            "media_type": "image/jpeg",
+                            "data": base64.b64encode(annotated_page(data, page, shapes)).decode("ascii"),
+                        },
+                    },
+                    {
+                        "type": "text",
+                        "text": f"Page {page.number} of this form. Numbered boxes:\n{_candidate_list(shapes)}",
+                    },
+                ],
+            }
+        ],
+    )
+    if response.stop_reason in {"refusal", "max_tokens"}:
+        return []
+    text = next((b.text for b in response.content if b.type == "text"), None)
+    if text is None:
+        return []
+    try:
+        raw = json.loads(text)
+    except json.JSONDecodeError:
+        return []
+    fields = raw.get("fields")
+    return [f for f in fields if isinstance(f, dict)] if isinstance(fields, list) else []
+
+
+# The tallest single writing line, in points. A measured box taller than this
+# holds several lines of handwriting, and overlay_fill wraps into it.
+SINGLE_LINE_MAX_PT = 26.0
+# An option's box is a tick square or a small cell; anything wider is not
+# somewhere a tick goes.
+MAX_OPTION_BOX_PT = 40.0
+
+
+def _union(boxes: list[FieldBox]) -> FieldBox:
+    x1 = min(b.x for b in boxes)
+    y1 = min(b.y for b in boxes)
+    x2 = max(b.x + b.w for b in boxes)
+    y2 = max(b.y + b.h for b in boxes)
+    return FieldBox(page=boxes[0].page, x=x1, y=y1, w=x2 - x1, h=y2 - y1)
+
+
+def _numbers(raw: dict[str, Any]) -> list[int] | None:
+    values = raw.get("boxes")
+    if values is None:
+        return []
+    if not isinstance(values, list):
+        return None
+    out: list[int] = []
+    for v in values:
+        if isinstance(v, bool) or not isinstance(v, int):
+            return None
+        out.append(v)
+    return out
+
+
+def placed_from_labels(
+    raws: list[dict[str, Any]], page: RenderedPage, shapes, dark
+) -> list[tuple[dict[str, Any], FieldBox, dict[str, Any]]]:
+    """The model's labels joined to measured boxes. Every branch that is not
+    the last line of a loop iteration is a refusal.
+
+    Returns (raw, box, extras), where extras carries `options`,
+    `option_boxes`, `comb`, `multiline` and `type` for FormField.
+    """
+    from box_detect import crosses_print
+
+    by_id = {c.id: c for c in shapes.candidates}
+
+    # A number claimed by two questions belongs to neither: one of them is
+    # wrong and nothing here can say which.
+    claims: dict[int, int] = {}
+    for raw in raws:
+        for n in set(_numbers(raw) or []):
+            claims[n] = claims.get(n, 0) + 1
+    contested = {n for n, count in claims.items() if count > 1}
+
+    out: list[tuple[dict[str, Any], FieldBox, dict[str, Any]]] = []
+    for raw in raws:
+        label = str(raw.get("label") or "").strip()
+        if not label:
+            continue
+        numbers = _numbers(raw)
+        if numbers is None or len(set(numbers)) != len(numbers):
+            continue
+        if any(n not in by_id for n in numbers) or any(n in contested for n in numbers):
+            continue
+        options = [str(o).strip() for o in (raw.get("options") or []) if str(o).strip()]
+        kind = str(raw.get("type") or "text")
+        if kind not in {"text", "date", "checkbox"}:
+            kind = "text"
+        extras: dict[str, Any] = {"options": [], "option_boxes": {}, "comb": None, "multiline": False}
+
+        if options:
+            # One tick box per printed answer, in order, or nothing.
+            if len(numbers) != len(options) or len(set(o.lower() for o in options)) != len(options):
+                continue
+            picked = [by_id[n] for n in numbers]
+            if any(c.kind not in ("tick", "cell") or c.box.w > MAX_OPTION_BOX_PT for c in picked):
+                continue
+            option_boxes = {o: c.box for o, c in zip(options, picked)}
+            extras.update(options=options, option_boxes=option_boxes, type="checkbox")
+            out.append((raw, _union(list(option_boxes.values())), extras))
+        elif len(numbers) == 1:
+            c = by_id[numbers[0]]
+            if c.kind == "tick":
+                extras["type"] = "checkbox"
+            else:
+                extras["type"] = "date" if kind == "date" else "text"
+                if c.kind == "comb" and c.cells and c.cells >= 2:
+                    extras["comb"] = c.cells
+                extras["multiline"] = c.kind != "comb" and c.box.h > SINGLE_LINE_MAX_PT
+            out.append((raw, c.box, extras))
+        elif not numbers:
+            # A box nobody measured: the model's word, so it must clear both
+            # the shape check and the print check.
+            box = _to_box(raw, page)
+            if box is None or crosses_print(dark, box):
+                continue
+            extras["type"] = "date" if kind == "date" else "text"
+            extras["multiline"] = box.h > SINGLE_LINE_MAX_PT
+            out.append((raw, box, extras))
+        # More than one number with no options: a question cannot be written
+        # into two places, so it is refused.
+    return out
+
+
+def _measure(data: bytes, max_pages: int) -> dict[int, tuple[Any, Any]]:
+    """page number -> (PageShapes, ink mask). Empty when numpy is missing, so
+    a deployment without it reads every page the old way rather than failing."""
+    try:
+        from box_detect import dark_pages, detect_page
+    except Exception:  # pragma: no cover - environment-dependent
+        return {}
+    out: dict[int, tuple[Any, Any]] = {}
+    for number, (dark, w, h) in enumerate(dark_pages(data, max_pages), start=1):
+        out[number] = (detect_page(dark, number, w, h), dark)
+    return out
+
+
+def _link_follow_ups(fields: list[FormField], raws: list[dict[str, Any]]) -> None:
+    """Attach "only if" links the model reported, where they are sound.
+
+    A bad link is dropped rather than refused: FormSchema's validator raises on
+    a missing parent, an answer the parent does not offer, or a cycle, and one
+    misread "if yes" must not cost the whole form. Only links to an earlier
+    question are kept, which rules out cycles by construction.
+    """
+    from mapping import FollowUp
+
+    seen: dict[str, FormField] = {}
+    for f, raw in zip(fields, raws):
+        parent_label = str(raw.get("depends_on_label") or "").strip().lower()
+        answer = str(raw.get("depends_on_answer") or "").strip()
+        parent = seen.get(parent_label)
+        if parent is not None and answer and parent is not f:
+            if parent.options:
+                match = next((o for o in parent.options if o.lower() == answer.lower()), None)
+                if match is not None:
+                    f.depends_on = FollowUp(field=parent.id, equals=match)
+            elif parent.type == "checkbox" and answer.lower() in {"yes", "ticked", "true"}:
+                f.depends_on = FollowUp(field=parent.id, equals=True)
+        seen.setdefault(f.label.lower(), f)
+
+
 def derive_overlay_schema(
     data: bytes,
     form_id: str,
@@ -353,25 +685,41 @@ def derive_overlay_schema(
 
     client = client or _default_client()
 
+    # Measure first. A ruled, level page is labelled against its measured
+    # boxes; any other page falls back to the model placing them itself.
+    measured = _measure(data, max_pages)
+
+    def read(_number, page):
+        found = measured.get(page.number)
+        if found is not None and found[0].looks_ruled:
+            shapes, dark = found
+            return ("measured", label_page(data, page, shapes, client, model))
+        return ("placed", describe_page(page, client, model))
+
     # Every page at once. A vision call carries an image and is the slowest
     # thing in this product, so reading a seven-page form in series is seven
     # times the wall clock for no benefit — the pages do not inform each other.
     # See MAX_CONCURRENT_PAGES in form_intake for the cap and what it prevents.
     by_page = read_pages_in_parallel(
         {page.number: page for page in pages},
-        lambda _number, page: describe_page(page, client, model),
+        read,
     )
 
-    found: list[tuple[dict[str, Any], FieldBox]] = []
+    found: list[tuple[dict[str, Any], FieldBox, dict[str, Any]]] = []
     for page in pages:
-        for raw in by_page.get(page.number) or []:
+        how, raws = by_page.get(page.number) or ("placed", [])
+        if how == "measured":
+            shapes, dark = measured[page.number]
+            found.extend(placed_from_labels(raws, page, shapes, dark))
+            continue
+        for raw in raws:
             label = str(raw.get("label") or "").strip()
             if not label:
                 continue
             box = _to_box(raw, page)
             if box is None:
                 continue
-            found.append((raw, box))
+            found.append((raw, box, {}))
 
     if not found:
         raise IntakeError(
@@ -382,19 +730,24 @@ def derive_overlay_schema(
     # Demographics off the derived label, deterministically, by the helper the
     # live-page and AcroForm paths both use. The model reads the box; it does
     # not decide that a box holds the patient's NRIC.
-    sources = sources_for_labels([str(raw["label"]).strip() for raw, _ in found])
+    sources = sources_for_labels([str(raw["label"]).strip() for raw, _, _ in found])
 
     taken: set[str] = set()
     fields: list[FormField] = []
-    for (raw, box), source in zip(found, sources):
-        kind = str(raw.get("type") or "text")
+    for (raw, box, extras), source in zip(found, sources):
+        kind = extras.get("type") or str(raw.get("type") or "text")
         if kind not in {"text", "date", "checkbox"}:
             kind = "text"
-        options = [str(o) for o in (raw.get("options") or []) if str(o).strip()]
-        # On a scan a tick box has no export value to set — overlay_fill draws
-        # an X — so a checkbox is a boolean and has nowhere to put a choice.
-        if kind == "checkbox":
-            options = []
+        if extras:
+            # Measured: each printed answer has its own tick box, so a
+            # checkbox keeps its options and overlay_fill ticks the chosen one.
+            options = extras["options"]
+        else:
+            options = [str(o) for o in (raw.get("options") or []) if str(o).strip()]
+            # Placed by the model: a tick box has no per-option position, so
+            # a checkbox is a boolean and has nowhere to put a choice.
+            if kind == "checkbox":
+                options = []
 
         label = str(raw["label"]).strip()
         fields.append(
@@ -406,8 +759,13 @@ def derive_overlay_schema(
                 label=label,
                 description=str(raw.get("description") or "").strip() or None,
                 options=options,
+                option_boxes=extras.get("option_boxes") or {},
+                comb=extras.get("comb"),
+                multiline=bool(extras.get("multiline")),
             )
         )
+
+    _link_follow_ups(fields, [raw for raw, _, _ in found])
 
     return FormSchema(
         form_id=form_id,
