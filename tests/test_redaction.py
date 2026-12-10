@@ -230,3 +230,36 @@ def test_redacted_text_only_contains_known_tokens(note):
     result = redact(PatientRecord(**note["record"]))
     for token in TOKEN_RE.findall(result.redacted_text):
         assert token in result.redaction_map, f"orphan token {token}"
+
+
+# ---------------------------------------------------------------------------
+# NRIC is optional: the PDF claim page asks only for name and date of birth
+# ---------------------------------------------------------------------------
+
+
+NOTE_WITH_NRIC = "Tan Wei Ming, NRIC S1234567A, seen for fever on 02/07/2026."
+
+
+@pytest.mark.parametrize("missing", [None, "", "   "])
+def test_no_nric_leaves_the_note_intact(missing):
+    # An empty NRIC must not become an empty pattern: r"\b\b" matches at every
+    # word boundary and would shred the whole note into [NRIC] tokens.
+    record = make_record(nric=missing, clinical_text="Fever for three days, no cough.")
+    result = redact(record)
+    assert result.redacted_text == "Fever for three days, no cough."
+    assert "[NRIC]" not in result.redaction_map
+
+
+@pytest.mark.parametrize("missing", [None, ""])
+def test_no_nric_still_catches_an_nric_in_the_note_by_shape(missing):
+    result = redact(make_record(nric=missing, clinical_text=NOTE_WITH_NRIC))
+    assert "S1234567A" not in result.redacted_text
+    assert "[NRIC]" in result.redacted_text
+    # Name and date of birth are still the pass-1 dictionary.
+    assert "Tan" not in result.redacted_text and "[PATIENT]" in result.redacted_text
+
+
+def test_a_given_nric_is_still_used_as_the_dictionary():
+    result = redact(make_record(clinical_text=NOTE_WITH_NRIC))
+    assert "S1234567A" not in result.redacted_text
+    assert result.redaction_map["[NRIC]"] == "S1234567A"
