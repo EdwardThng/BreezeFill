@@ -196,6 +196,52 @@
   margin-top: 32px;
 }
 
+/* ---- Beside the notes: name and date of birth ------------------------ */
+
+.tf-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 48px;
+  width: 100%;
+  max-width: 1240px;
+  margin: auto;
+  padding: 0 40px;
+}
+
+.tf-notes-panel {
+  max-height: calc(100vh - 220px);
+  padding: 20px 22px;
+  overflow-y: auto;
+  border-radius: 12px;
+  background: var(--tf-card);
+  box-shadow: 0 0 0 1px var(--tf-ink-10), 0 8px 28px rgba(10, 34, 56, 0.06);
+}
+
+.tf-notes-label {
+  margin: 0 0 8px;
+  color: var(--tf-ink-60);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.tf-notes-text {
+  color: var(--tf-ink);
+  font-size: 15px;
+  line-height: 23px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The question keeps the reference's layout, in the right-hand column. */
+.tf-split .tf-block-side {
+  max-width: none;
+  margin: 0;
+  padding: 0 0 0 40px;
+}
+
 /* ---- Text input ------------------------------------------------------ */
 
 .tf input.tf-input,
@@ -335,6 +381,8 @@
 }
 
 .tf-picked {
+  cursor: pointer;
+  transition: box-shadow 0.1s;
   display: flex;
   align-items: flex-start;
   gap: 10px;
@@ -646,6 +694,11 @@
   .tf-block {
     padding: 0 40px;
   }
+
+  .tf-split {
+    gap: 24px;
+    padding: 0 24px;
+  }
 }
 
 @media (max-width: 640px) {
@@ -662,6 +715,23 @@
   }
 
   .tf-block {
+    padding: 0;
+  }
+
+  /* Stacked: the notes stay in view above the question, in a short pane. */
+  .tf-split {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    padding: 0;
+    margin: 0;
+  }
+
+  .tf-notes-panel {
+    max-height: 30vh;
+    padding: 14px 16px;
+  }
+
+  .tf-split .tf-block-side {
     padding: 0;
   }
 
