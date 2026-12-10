@@ -37,8 +37,11 @@ from overlay_fill import FieldBox
 
 DPI = 130
 SCALE = DPI / 72  # pixels per point
-# Grey level below which a pixel is ink. Scans are rarely pure black.
-DARK = 110
+# Grey level below which a pixel is ink, set per page between its paper and
+# its darkest print. One fixed level does not fit every scan: the AIA claim
+# prints near-black, the AIA medical report's rules come out mid-grey.
+INK_SHARE = 0.55
+MIN_DARK, MAX_DARK = 90, 190
 
 # A ruled line is at least this long. Long enough that the strokes of ordinary
 # printed letters (a 10pt capital is about 13px tall here) never count.
@@ -66,8 +69,13 @@ MAX_CELL_INK = 0.4
 # Height of the writing space above an underline.
 UNDERLINE_SPACE_PT = 12.0
 MIN_UNDERLINE_PX = 54  # 30pt
-# A page with fewer ruled lines than this is not something to measure.
-MIN_RULES_ON_A_RULED_PAGE = 8
+# A page is measurable when it is straight and its lines close real shapes.
+# A page tilted by more than this drifts several pixels across its width, its
+# rules break into steps, and cells stop closing: measured, it would give
+# boxes that are wrong in exactly the way this module exists to prevent.
+MAX_SKEW_DEG = 0.3
+# Fewer closed shapes than this, and the page is not a ruled form.
+MIN_SHAPES_ON_A_RULED_PAGE = 3
 
 Kind = Literal["tick", "cell", "comb", "underline"]
 
@@ -92,15 +100,25 @@ class PageShapes:
     height_pt: float
     candidates: list[Candidate] = field(default_factory=list)
     rules: int = 0
+    skew: float = 0.0
 
     @property
     def looks_ruled(self) -> bool:
-        return self.rules >= MIN_RULES_ON_A_RULED_PAGE
+        """Whether these measurements can be trusted for this page. When not,
+        the caller falls back to asking the model for the boxes."""
+        closed = sum(1 for c in self.candidates if c.kind in ("tick", "cell", "comb"))
+        return abs(self.skew) <= MAX_SKEW_DEG and closed >= MIN_SHAPES_ON_A_RULED_PAGE
 
 
 # ---------------------------------------------------------------------------
 # Rendering
 # ---------------------------------------------------------------------------
+
+
+def ink_threshold(gray: np.ndarray) -> float:
+    """Between the paper (the median pixel) and the darkest print on it."""
+    paper, ink = np.percentile(gray, [50, 1])
+    return float(np.clip(paper - INK_SHARE * (paper - ink), MIN_DARK, MAX_DARK))
 
 
 def dark_pages(data: bytes, max_pages: int = 12) -> list[tuple[np.ndarray, float, float]]:
@@ -114,7 +132,7 @@ def dark_pages(data: bytes, max_pages: int = 12) -> list[tuple[np.ndarray, float
                 break
             pix = page.get_pixmap(matrix=pymupdf.Matrix(SCALE, SCALE), colorspace=pymupdf.csGRAY)
             gray = np.frombuffer(pix.samples, np.uint8).reshape(pix.h, pix.stride)[:, : pix.w]
-            out.append((gray < DARK, float(page.rect.width), float(page.rect.height)))
+            out.append((gray < ink_threshold(gray), float(page.rect.width), float(page.rect.height)))
     return out
 
 
@@ -503,11 +521,41 @@ def _inside(inner: tuple[int, int, int, int], outer: tuple[int, int, int, int], 
     )
 
 
+def skew_degrees(dark: np.ndarray, limit: float = 3.0, step: float = 0.1) -> float:
+    """How far the page's print is turned from level, in degrees.
+
+    The angle at which the rows of ink line up most sharply: each dark pixel
+    is projected onto a row along a candidate angle, and level print piles
+    into a few tall rows (its rules and baselines) instead of a smear.
+    """
+    ys, xs = np.nonzero(dark)
+    if len(ys) == 0:
+        return 0.0
+    if len(ys) > 400_000:
+        keep = np.random.default_rng(0).choice(len(ys), 400_000, replace=False)
+        ys, xs = ys[keep], xs[keep]
+    centre = dark.shape[1] / 2
+    best, best_score = 0.0, -1.0
+    for angle in np.arange(-limit, limit + step / 2, step):
+        rows = np.round(ys + np.tan(np.deg2rad(angle)) * (xs - centre)).astype(np.int64)
+        rows -= rows.min()
+        score = float((np.bincount(rows).astype(np.float64) ** 2).sum())
+        if score > best_score:
+            best, best_score = float(angle), score
+    return round(best, 2)
+
+
 def detect_page(dark: np.ndarray, page: int, width_pt: float, height_pt: float) -> PageShapes:
     """Every tick square, cell, comb and underline on one page, numbered in
     reading order (top to bottom, then left to right)."""
     horizontal, vertical = ruled_segments(dark)
-    shapes = PageShapes(page=page, width_pt=width_pt, height_pt=height_pt, rules=len(horizontal) + len(vertical))
+    shapes = PageShapes(
+        page=page,
+        width_pt=width_pt,
+        height_pt=height_pt,
+        rules=len(horizontal) + len(vertical),
+        skew=skew_degrees(dark),
+    )
     found: list[tuple[Kind, tuple[int, int, int, int], int | None, tuple[int, int, int, int] | None]] = []
 
     ticks = [(x, y, x + s, y + s) for x, y, s in tick_squares(dark)]
