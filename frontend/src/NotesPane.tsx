@@ -58,6 +58,20 @@ export default function NotesPane({
   const ranges = useMemo(() => segmentRanges(segs), [segs]);
   const drawable = canDraw() && parts.some((p) => p.doc !== undefined && !failed[p.doc]);
 
+  // Pages are tall, so the words an answer came from are often out of sight
+  // when its box is hovered. Bring them into the pane's view — the pane's
+  // own scroll only, never the page's.
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = root.current?.querySelector<HTMLElement>(".is-on");
+    const pane = root.current?.parentElement;
+    if (!el || !pane || pane.scrollHeight <= pane.clientHeight) return;
+    const at = el.getBoundingClientRect();
+    const view = pane.getBoundingClientRect();
+    if (at.top >= view.top && at.bottom <= view.bottom) return;
+    pane.scrollTo({ top: pane.scrollTop + (at.top - view.top) - pane.clientHeight / 3, behavior: "smooth" });
+  }, [active]);
+
   const text = (from: number, to: number, key: string) => (
     <div className={textClassName} key={key}>
       {clip(segs, from, to).map((s, i) =>
@@ -78,7 +92,7 @@ export default function NotesPane({
   );
 
   return (
-    <div className="np" data-phi>
+    <div className="np" data-phi ref={root}>
       {drawable && (
         <button type="button" className="np-toggle" onClick={() => setAsText((v) => !v)}>
           {asText ? "Show the pages" : "Show as text"}
