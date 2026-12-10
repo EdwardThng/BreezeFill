@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { HelpButton } from "./Feedback";
 import { extractNote, uploadForm, type UploadPhase } from "./api";
 import { isPreview, PreviewBar } from "./DevPreview";
+import NotesPane, { type NoteDoc } from "./NotesPane";
 import Logo from "./landing/Logo";
 import type { PatientInput, UploadedForm } from "./types";
 import "./claimflow.css";
@@ -15,6 +16,8 @@ interface Props {
      * and the blank PDF itself. Both null for a form this repo describes.
      */
     form: { schema: unknown | null; blankForm: File | null },
+    /** The uploaded notes as files, so step 2 can show their own pages. */
+    docs?: NoteDoc[],
   ) => void;
   /** The notes are being mapped. Shown as a final screen of timed steps. */
   busy?: boolean;
@@ -43,8 +46,9 @@ interface Props {
 type Screen = "form" | "how" | "notes" | "name" | "dob";
 
 /** A document read into the notes, and the text it added — kept so that
- *  removing it takes its text back out. */
-type Attached = { name: string; text: string };
+ *  removing it takes its text back out, and the file so its pages can be
+ *  shown beside the questions. Held in memory only. */
+type Attached = NoteDoc;
 
 /** Append a block to the notes, a blank line between, never replacing. */
 const appendBlock = (current: string, block: string) =>
@@ -239,6 +243,7 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
       // Only what the server lacks. A curated form carries no schema back and
       // its PDF is already in the deployment, so neither is sent.
       { schema: form.schema, blankForm: form.schema ? blankForm : null },
+      attached,
     );
   };
 
@@ -399,7 +404,7 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
         // The same document picked twice would put its text in twice, and the
         // model would read every date in it twice over.
         if (attachedRef.current.some((a) => a.name === file.name && a.text === got)) continue;
-        attachedRef.current = [...attachedRef.current, { name: file.name, text: got }];
+        attachedRef.current = [...attachedRef.current, { name: file.name, text: got, file }];
         // Appended, never replaced: a pasted note and an attached record are
         // both meant to be sent, and losing the first is unrecoverable here.
         setText((current) => appendBlock(current, got));
@@ -616,7 +621,7 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
             <div className="tf-split">
               <aside className="tf-notes-panel" aria-label="The notes">
                 <p className="tf-notes-label">Notes</p>
-                <div className="tf-notes-text" data-phi>{text}</div>
+                <NotesPane notes={text} docs={attached} textClassName="tf-notes-text" />
               </aside>
               <div className="tf-block tf-block-side">{body}</div>
             </div>
