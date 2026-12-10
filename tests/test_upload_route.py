@@ -149,6 +149,11 @@ def no_model(monkeypatch):
         return real_overlay(data, form_id, client=vision, **kwargs)
 
     monkeypatch.setattr(main, "derive_overlay_schema", derive_overlay)
+    # The stub answers in the model-placed shape, so every page reads that way
+    # here; the measured path has its own tests in test_vision_intake.
+    import vision_intake
+
+    monkeypatch.setattr(vision_intake, "_measure", lambda data, max_pages: {})
     stub.vision = vision
     return stub
 
