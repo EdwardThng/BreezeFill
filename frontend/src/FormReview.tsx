@@ -109,6 +109,8 @@ const NOTE_W = 226;
 /** The value a ticked lone tick box carries. */
 export const TICKED = "✓";
 const GUTTER = 250;
+/** One question's row inside a wide shared note under the form. */
+const WIDE_ROW_W = 340;
 
 export default function FormReview({
   pages,
@@ -292,6 +294,7 @@ export default function FormReview({
     colour: Colour;
     y: number;
     x: number;
+    w: number;
     h: number;
     under: boolean;
   };
@@ -343,22 +346,42 @@ export default function FormReview({
     const y = Math.max(e.cy - 18, floor);
     if (y + e.h > pageEnd) return overflow.push(e);
     floor = y + e.h + 8;
-    sideNotes.push({ ...e, colour: noteColour(e.members), y, x: W + 24, under: false });
+    sideNotes.push({ ...e, colour: noteColour(e.members), y, x: W + 24, w: NOTE_W, under: false });
   });
-  // Under the form: rows across its full width, in the same top-to-bottom order.
-  const cols = Math.max(1, Math.floor((W + GUTTER - 24) / (NOTE_W + 16)));
+  // Under the form: rows across its full width, in the same top-to-bottom
+  // order. A shared note takes a whole row and lays its questions out side by
+  // side, rather than as one long column.
+  const fullW = W + GUTTER - 48;
+  const cols = Math.max(1, Math.floor((fullW + 16) / (NOTE_W + 16)));
+  const wideCols = Math.max(1, Math.floor((fullW - 28 + 12) / (WIDE_ROW_W + 12)));
   let rowTop = layout.total + 8;
   let rowH = 0;
-  overflow.forEach((e, i) => {
-    const col = i % cols;
-    if (col === 0 && i > 0) {
-      rowTop += rowH + 12;
-      rowH = 0;
+  let col = 0;
+  const newRow = () => {
+    if (col === 0) return;
+    rowTop += rowH + 12;
+    rowH = 0;
+    col = 0;
+  };
+  overflow.forEach((e) => {
+    const colour = noteColour(e.members);
+    if (e.group) {
+      newRow();
+      const h =
+        38 + Math.ceil(e.group.note.length / 110) * 16 + Math.ceil(e.members.length / wideCols) * 50 + 44;
+      sideNotes.push({ ...e, colour, h, y: rowTop, x: 24, w: fullW, under: true });
+      rowH = h;
+      col = cols; // the row is full
+      newRow();
+      return;
     }
+    if (col === cols) newRow();
     rowH = Math.max(rowH, e.h);
-    sideNotes.push({ ...e, colour: noteColour(e.members), y: rowTop, x: 24 + col * (NOTE_W + 16), under: true });
+    sideNotes.push({ ...e, colour, y: rowTop, x: 24 + col * (NOTE_W + 16), w: NOTE_W, under: true });
+    col += 1;
   });
-  const canvasH = overflow.length ? rowTop + rowH + 24 : layout.total;
+  if (col === 0 && overflow.length) rowTop -= 12;
+  const canvasH = overflow.length ? rowTop + rowH + 36 : layout.total;
   function noteColour(members: ReviewBox[]): Colour {
     return members.some((m) => colourOf(m) === "yellow") ? "yellow" : members.some((m) => colourOf(m) === "red") ? "red" : colourOf(members[0]);
   }
@@ -634,13 +657,17 @@ export default function FormReview({
                   );
                 })}
 
-              {sideNotes.map(({ key, members, group, y, x, colour }) => {
+              {sideNotes.map(({ key, members, group, y, x, w, colour }) => {
                 const b = members[0];
                 return (
                   <div
                     key={`n-${key}`}
-                    className={`fr-note is-${colour}` + (members.some((m) => hover === m.id) ? " is-active" : "")}
-                    style={{ left: x, top: y, width: NOTE_W }}
+                    className={
+                      `fr-note is-${colour}` +
+                      (w > NOTE_W ? " is-wide" : "") +
+                      (members.some((m) => hover === m.id) ? " is-active" : "")
+                    }
+                    style={{ left: x, top: y, width: w }}
                     onMouseEnter={() => {
                       setHoverSrc(null);
                       setHover(b.id);
@@ -650,12 +677,14 @@ export default function FormReview({
                     {group ? (
                       <>
                         <p className="fr-note-text">{group.note}</p>
-                        {members.map((m) => (
-                          <div key={m.id} className="fr-group-row" onMouseEnter={() => setHover(m.id)}>
-                            <p className="fr-note-label">{m.label}</p>
-                            {choiceButtons(m)}
-                          </div>
-                        ))}
+                        <div className="fr-group-rows">
+                          {members.map((m) => (
+                            <div key={m.id} className="fr-group-row" onMouseEnter={() => setHover(m.id)}>
+                              <p className="fr-note-label">{m.label}</p>
+                              {choiceButtons(m)}
+                            </div>
+                          ))}
+                        </div>
                         <button type="button" className="fr-confirm-all" onClick={() => confirmAll(members)}>
                           Confirm all as shown
                         </button>
