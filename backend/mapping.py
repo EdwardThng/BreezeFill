@@ -55,10 +55,16 @@ string; date: DD/MM/YYYY; checkbox: "true" or "false" — UNLESS the field lists
 type, checkbox included)
 - status: "extracted" (directly stated in the notes) | "inferred" (a \
 reasonable clinical inference from the notes) | "missing" (not determinable)
-- source: the verbatim snippet from the notes that supports the value, or \
-an empty string when status is "missing"
+- sources: the verbatim snippets from the notes that support the value, as a \
+list — one quote per fact the value rests on. A value built from two \
+statements (an admission period from the admission date and the discharge \
+date, a treatment from two lines of the plan) has two quotes, one for each. \
+Each quote is one contiguous stretch of the notes copied character for \
+character: never join two stretches with "..." or any other mark, and never \
+shorten a quote to a bare date or number that could appear elsewhere in the \
+notes — take the words around it too. An empty list when status is "missing".
 - reasoning: ONLY when status is "inferred", one sentence saying why that \
-value follows from that snippet — naming the value and what it was worked out \
+value follows from those snippets — naming the value and what it was worked out \
 from. Empty string for "extracted" and "missing". An extracted value is \
 already in its snippet and needs no argument; an inferred one is not, and the \
 doctor is signing it as their own clinical statement, so they have to be able \
@@ -76,12 +82,12 @@ Rules:
 - When in doubt, return "missing". Ambiguity, a plausible-but-unstated \
 detail, or a value you would have to reason towards are all "missing".
 - Use "extracted" only when the notes state the answer directly, and quote \
-that statement verbatim in source.
-- source is a QUOTE, for "inferred" exactly as much as for "extracted". Copy \
-it out of the notes character for character — never paraphrase it, never \
-describe it, never leave it empty because the value is not written in there. \
-An inferred value was worked out FROM a sentence, and that sentence is what \
-goes in source; what you worked out goes in reasoning. The doctor is shown \
+that statement verbatim in sources.
+- sources are QUOTES, for "inferred" exactly as much as for "extracted". Copy \
+each out of the notes character for character — never paraphrase it, never \
+describe it, never leave the list empty because the value is not written in \
+there. An inferred value was worked out FROM a sentence, and that sentence is \
+what goes in sources; what you worked out goes in reasoning. The doctor is shown \
 the note with your quote marked in it, so a quote that is not in the notes \
 word for word cannot be marked at all, and the value arrives looking as \
 though it came from nowhere.
