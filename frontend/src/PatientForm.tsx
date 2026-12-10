@@ -3,6 +3,7 @@ import { HelpButton } from "./Feedback";
 import { extractNote, uploadForm, type UploadPhase } from "./api";
 import { isPreview, PreviewBar } from "./DevPreview";
 import NotesPane, { type NoteDoc } from "./NotesPane";
+import { dobSpans, markSpans, nameSpans } from "./noteFind";
 import Logo from "./landing/Logo";
 import type { PatientInput, UploadedForm } from "./types";
 import "./claimflow.css";
@@ -418,6 +419,14 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
     setAttaching(null);
   };
 
+  // Beside the name and DOB questions, the notes light up where what is being
+  // typed is written (or its label, before anything is typed).
+  const found = useMemo(() => {
+    if (screen === "name") return markSpans(text, nameSpans(text, name), "name");
+    if (screen === "dob") return markSpans(text, dobSpans(text, dob), "dob");
+    return undefined;
+  }, [screen, text, name, dob]);
+
   // Memoised: Steps restarts its timers when handed a new array.
   const questions = form?.fields.length ?? 20;
   const fillSteps = useMemo(() => mapSteps(questions), [questions]);
@@ -621,7 +630,14 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
             <div className="tf-split">
               <aside className="tf-notes-panel" aria-label="The notes">
                 <p className="tf-notes-label">Notes</p>
-                <NotesPane notes={text} docs={attached} textClassName="tf-notes-text" />
+                <NotesPane
+                  notes={text}
+                  docs={attached}
+                  segments={found}
+                  active={screen}
+                  textClassName="tf-notes-text"
+                  markClassName="np-mark"
+                />
               </aside>
               <div className="tf-block tf-block-side">{body}</div>
             </div>

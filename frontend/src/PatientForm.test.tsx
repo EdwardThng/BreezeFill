@@ -357,6 +357,21 @@ describe("name and date of birth, beside the notes", () => {
     expect(panel.textContent).toContain("acute tonsillitis");
   });
 
+  test("the notes light up the name as it is typed, and its label before", async () => {
+    const user = userEvent.setup();
+    render(<PatientForm onSubmit={vi.fn()} />);
+    await pasteNotes(user, "Patient: Synthetic Person\nSynthetic Person seen today.");
+    await user.click(ok());
+    await screen.findByLabelText(/patient name/i);
+    const lit = () =>
+      [...screen.getByRole("complementary", { name: /the notes/i }).querySelectorAll("mark.is-on")].map(
+        (m) => m.textContent,
+      );
+    expect(lit()).toEqual(["Patient:"]);
+    await user.type(screen.getByLabelText(/patient name/i), "synthetic person");
+    expect(lit()).toEqual(["Synthetic Person", "Synthetic Person"]);
+  });
+
   test("the notes stay on screen for the date of birth", async () => {
     const user = userEvent.setup();
     render(<PatientForm onSubmit={vi.fn()} />);

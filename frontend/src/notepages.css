@@ -78,3 +78,15 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* A highlight in notes shown as text (page 1 has no .fr styles). */
+.np mark.np-mark {
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+}
+
+.np mark.np-mark.is-on {
+  background: #fde68a;
+  box-shadow: 0 0 0 2px #f59e0b;
+}

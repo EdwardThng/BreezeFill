@@ -69,6 +69,9 @@ export default function NotesPane({
   // when its box is hovered. Bring them into the pane's view — the pane's
   // own scroll only, never the page's.
   const root = useRef<HTMLDivElement>(null);
+  // Pages draw after a moment; a highlight that was asked for before its page
+  // existed is brought into view once it does.
+  const [drawn, setDrawn] = useState(0);
   useEffect(() => {
     const inPane = fromPane.current;
     fromPane.current = false;
@@ -76,7 +79,7 @@ export default function NotesPane({
     const el = root.current?.querySelector<HTMLElement>(".is-on");
     const pane = root.current?.parentElement;
     if (el && pane) revealIn(el, pane);
-  }, [active]);
+  }, [active, segs, drawn]);
 
   const text = (from: number, to: number, key: string) => (
     <div className={textClassName} key={key}>
@@ -122,6 +125,7 @@ export default function NotesPane({
                 onEnter={enter}
                 onLeave={onLeave}
                 onFail={() => setFailed((cur) => ({ ...cur, [p.doc!]: true }))}
+                onDrawn={() => setDrawn((n) => n + 1)}
                 fallback={text(p.from, p.to, `f-${p.from}`)}
               />
             ),
@@ -300,6 +304,7 @@ function DocPages({
   onEnter,
   onLeave,
   onFail,
+  onDrawn,
   fallback,
 }: {
   doc: NoteDoc;
@@ -308,6 +313,7 @@ function DocPages({
   onEnter?: (key: string) => void;
   onLeave?: () => void;
   onFail: () => void;
+  onDrawn: () => void;
   fallback: JSX.Element;
 }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -315,6 +321,8 @@ function DocPages({
   const box = useRef<HTMLDivElement>(null);
   const failRef = useRef(onFail);
   failRef.current = onFail;
+  const drawnRef = useRef(onDrawn);
+  drawnRef.current = onDrawn;
 
   useEffect(() => {
     let live = true;
@@ -325,6 +333,7 @@ function DocPages({
         if (!l) return failRef.current();
         got = l;
         setLoaded(l);
+        drawnRef.current();
       })
       .catch(() => live && failRef.current());
     return () => {
