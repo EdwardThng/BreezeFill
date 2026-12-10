@@ -35,6 +35,7 @@ const field = (id: string, over: Partial<FormLayout["fields"][number]> = {}): Fo
   comb: null,
   multiline: false,
   hint: null,
+  depends_on: null,
   ...over,
 });
 
@@ -69,6 +70,19 @@ describe("claimToReview", () => {
     expect(seen.confident).toBe(false);
     expect(seen.choices?.map((c) => c.label)).toEqual(["4 Mar 26", "3 Apr 26", "Leave blank"]);
     expect(seen.choices?.[1].value).toBe("03/04/26");
+  });
+
+  test("a follow-up carries the answer that opens it, on every one of its boxes", () => {
+    const [p, d1, d2] = only(
+      claim([row({ field_id: "rel" }), row({ field_id: "rel_detail" })]),
+      layout([
+        field("rel"),
+        field("rel_detail", { boxes: [box(), box(1, 10, 40)], depends_on: { field: "rel", equals: "Yes" } }),
+      ]),
+    );
+    expect(p.dependsOn).toBeUndefined();
+    expect(d1.dependsOn).toEqual({ field: "rel", equals: "Yes" });
+    expect(d2.dependsOn).toEqual({ field: "rel", equals: "Yes" });
   });
 
   test("a patient's box is grey, and a signature is never a control", () => {

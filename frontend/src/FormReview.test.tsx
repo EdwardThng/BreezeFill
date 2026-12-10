@@ -134,6 +134,71 @@ describe("FormReview, wired to a real claim", () => {
   });
 });
 
+describe("FormReview, follow-up questions", () => {
+  // "18c) Dental?" Yes / No, and below it "If yes, elaborate".
+  const parent = (over: Partial<ReviewBox> = {}) =>
+    box({
+      id: "rel",
+      label: "Dental",
+      value: "No",
+      confident: true,
+      choices: [
+        { label: "Yes", value: "Yes" },
+        { label: "No", value: "No" },
+      ],
+      note: "Pick one.",
+      ...over,
+    });
+  const detail = (over: Partial<ReviewBox> = {}) =>
+    box({ id: "rel_detail", label: "Elaborate", rect: [0, 60, 100, 100], dependsOn: { field: "rel", equals: "Yes" }, ...over });
+
+  test("a follow-up whose parent says No is grey, does not hold up the download, and sends nothing", async () => {
+    const { onDownload, user } = setup([parent(), detail({ value: "Abscess" })]);
+    expect(screen.getByRole("button", { name: /^Elaborate: not needed/ })).toBeTruthy();
+    const download = screen.getByRole("button", { name: /download/i }) as HTMLButtonElement;
+    expect(download.disabled).toBe(false);
+    await user.click(download);
+    expect(onDownload).toHaveBeenCalledWith({ rel: "No" });
+  });
+
+  test("changing the parent to Yes opens the follow-up again, with its answer", async () => {
+    const { user } = setup([parent({ confident: false }), detail({ value: "Abscess" })]);
+    await user.click(screen.getByRole("button", { name: "Yes" }));
+    expect(screen.getByRole("button", { name: /^Elaborate: Abscess/ })).toBeTruthy();
+    // Open again means checked again: the details hold the download.
+    expect((screen.getByRole("button", { name: /download/i }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  test("a parent with no answer leaves its follow-up open", () => {
+    setup([parent({ value: undefined, confident: false }), detail()]);
+    expect(screen.getByRole("button", { name: /^Elaborate: empty/ })).toBeTruthy();
+  });
+
+  test("a parent answered with the opening answer leaves its follow-up open", () => {
+    setup([parent({ value: "Yes" }), detail({ value: "Abscess", confident: true })]);
+    expect(screen.getByRole("button", { name: /^Elaborate: Abscess/ }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  test("a click on a greyed follow-up opens it, and what is typed is sent", async () => {
+    const { onDownload, user } = setup([parent(), detail()]);
+    await user.click(screen.getByRole("button", { name: /^Elaborate: not needed/ }));
+    await user.type(screen.getByRole("textbox", { name: "Answer for Elaborate" }), "Extraction{Enter}");
+    await user.click(screen.getByRole("button", { name: /download/i }));
+    expect(onDownload).toHaveBeenCalledWith({ rel: "No", rel_detail: "Extraction" });
+  });
+
+  test("a lone tick box opens its follow-up when ticked", async () => {
+    const { user } = setup([
+      box({ id: "adm", label: "Admitted", toggle: true }),
+      detail({ label: "Ward", dependsOn: { field: "adm", equals: true } }),
+    ]);
+    // Unticked is unanswered, so the follow-up stays open.
+    expect(screen.getByRole("button", { name: /^Ward: empty/ })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /^Admitted/ }));
+    expect(screen.getByRole("button", { name: /^Ward: empty/ })).toBeTruthy();
+  });
+});
+
 describe("splitNotes", () => {
   test("cuts out each quoted source, case-insensitively", () => {
     const segs = splitNotes("Seen today. DX: acute tonsillitis. Review.", [box({ source: "Dx: Acute tonsillitis" })]);
