@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { fillPdf, mapClaim } from "./api";
-import { isPreview, PreviewBar, SAMPLE_CLAIM } from "./DevPreview";
+import { isPreview, PreviewBar } from "./DevPreview";
 import PatientForm from "./PatientForm";
 import ReviewScreen from "./ReviewScreen";
 import Stepper from "./Stepper";
@@ -9,9 +9,14 @@ import type { ClaimResponse, PatientInput } from "./types";
 type Stage =
   | { name: "input" }
   | { name: "review"; claim: ClaimResponse }
-  | { name: "done"; fileName: string };
+  | { name: "done"; fileName: string }
+  | { name: "form-sample" };
 
-const STEP_OF: Record<Stage["name"], number> = { input: 1, review: 2, done: 3 };
+// TEMPORARY (DevPreview.tsx): step 2 as the form itself, on a synthetic AIA
+// claim. Dev only — a production build drops both the import and the chunk.
+const FormReviewSample = import.meta.env.DEV ? lazy(() => import("./preview/FormReviewSample")) : null;
+
+const STEP_OF: Record<Stage["name"], number> = { input: 1, review: 2, done: 3, "form-sample": 2 };
 
 /**
  * The PDF claim flow: paste notes, review, download a filled form.
@@ -120,11 +125,24 @@ export default function ClaimApp() {
     <PreviewBar
       items={[
         { label: "questions", onClick: () => setStage({ name: "input" }) },
-        { label: "review (sample)", onClick: () => setStage({ name: "review", claim: SAMPLE_CLAIM }) },
+        { label: "review (sample)", onClick: () => setStage({ name: "form-sample" }) },
         { label: "done", onClick: () => setStage({ name: "done", fileName: "preview_sample_filled.pdf" }) },
       ]}
     />
   );
+
+  if (stage.name === "form-sample" && FormReviewSample) {
+    return (
+      <>
+        <Suspense fallback={null}>
+          <FormReviewSample
+            onDownload={() => setStage({ name: "done", fileName: "aia_group_hs_claim_filled.pdf" })}
+          />
+        </Suspense>
+        {previewBar}
+      </>
+    );
+  }
 
   if (stage.name === "input") {
     return (
