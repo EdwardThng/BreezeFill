@@ -169,6 +169,29 @@ describe("FormReview, follow-up questions", () => {
     expect((screen.getByRole("button", { name: /download/i }) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  test("details under an unconfirmed No stay on show until the No is confirmed", async () => {
+    // The server's contradiction: "No" from the notes, and details from them too.
+    const { onDownload, user } = setup([
+      parent({ confident: false, note: "Your notes give details for the follow-up." }),
+      detail({ value: "Abscess" }),
+    ]);
+    expect(screen.getByRole("button", { name: /^Elaborate: Abscess/ })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /^Dental/ }));
+    expect(screen.getByRole("button", { name: /^Elaborate: not needed/ })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /download/i }));
+    expect(onDownload).toHaveBeenCalledWith({ rel: "No" });
+  });
+
+  test("a follow-up opened by hand closes again when the parent is answered again", async () => {
+    const { user } = setup([parent({ confident: false }), detail()]);
+    await user.click(screen.getByRole("button", { name: /^Elaborate: not needed/ }));
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Yes" }));
+    await user.click(screen.getByRole("button", { name: /^Dental/ })); // undo the confirm
+    await user.click(screen.getByRole("button", { name: "No" }));
+    expect(screen.getByRole("button", { name: /^Elaborate: not needed/ })).toBeTruthy();
+  });
+
   test("a parent with no answer leaves its follow-up open", () => {
     setup([parent({ value: undefined, confident: false }), detail()]);
     expect(screen.getByRole("button", { name: /^Elaborate: empty/ })).toBeTruthy();
