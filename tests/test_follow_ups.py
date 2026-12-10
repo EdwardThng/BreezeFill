@@ -290,3 +290,67 @@ def test_aia_question_18s_elaboration_hangs_on_its_yes(letter):
     assert detail.depends_on is not None
     assert detail.depends_on.field == f"related_{letter}"
     assert detail.depends_on.equals == "Yes"
+
+
+@pytest.mark.parametrize(
+    "child, parent, answer",
+    [
+        ("prior_symptoms_detail", "prior_symptoms", "Yes"),
+        ("similar_condition_detail", "similar_condition", "Yes"),
+        ("prior_doctor_name", "prior_treatment", "Yes"),
+        ("prior_consult_date", "prior_treatment", "Yes"),
+        ("prior_clinic_name", "prior_treatment", "Yes"),
+        ("prior_clinic_address", "prior_treatment", "Yes"),
+        # "If 'No' please give date service was terminated": opened by No.
+        ("followup_status", "still_under_care", "No"),
+    ],
+)
+def test_aia_details_hang_on_the_answer_that_asks_for_them(child, parent, answer):
+    form = load_form_schema(SCHEMAS / "aia_group_hs_claim.json")
+    detail = next(f for f in form.fields if f.id == child)
+    assert detail.depends_on is not None, f"{child} stays red after {parent} is answered against it"
+    assert (detail.depends_on.field, detail.depends_on.equals) == (parent, answer)
+
+
+def _question_number(label: str) -> str | None:
+    import re
+
+    m = re.match(r"\s*(\d+[a-z]?)\)", label or "")
+    return m.group(1) if m else None
+
+
+@pytest.mark.parametrize("path", sorted(SCHEMAS.glob("*.json")), ids=lambda p: p.stem)
+def test_every_written_answer_under_a_tick_question_carries_a_link(path):
+    # A box printed under "10) ... Yes / No" belongs to that question. Without
+    # a link, ticking the answer that skips it leaves it red, demanding an
+    # answer the form does not ask for. Matched by the printed question number.
+    form = load_form_schema(path)
+    parents = {
+        _question_number(f.label): f
+        for f in form.fields
+        if f.type == "checkbox" and f.options and _question_number(f.label)
+    }
+    unlinked = [
+        f.id
+        for f in form.fields
+        if f.type != "checkbox"
+        and not f.signature
+        and _question_number(f.label) in parents
+        and f.depends_on is None
+    ]
+    assert unlinked == []
+
+
+def test_the_link_check_sees_a_missing_link():
+    # The positive case for the check above: drop one link and it is caught.
+    raw = json.loads((SCHEMAS / "aia_group_hs_claim.json").read_text())
+    for f in raw["fields"]:
+        if f["id"] == "related_c_detail":
+            f.pop("depends_on")
+    form = FormSchema.model_validate(raw)
+    assert _question_number("18c) If yes, elaborate") == "18c"
+    parents = {_question_number(f.label) for f in form.fields if f.type == "checkbox" and f.options}
+    assert any(
+        f.id == "related_c_detail" and f.depends_on is None and _question_number(f.label) in parents
+        for f in form.fields
+    )
