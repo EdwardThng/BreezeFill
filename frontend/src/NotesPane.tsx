@@ -53,7 +53,20 @@ export default function NotesPane({
   const [asText, setAsText] = useState(false);
   // A whole page in a narrow pane is small print. Zoom widens the pages and
   // the pane scrolls sideways; the highlights scale with them.
-  const [zoom, setZoom] = useState(1);
+  // Kept across screens (name, then DOB), as the doctor last set it.
+  const [zoom, setZoomState] = useState(lastZoom);
+  const setZoom = (f: (z: number) => number) =>
+    setZoomState((z) => {
+      lastZoom = f(z);
+      return lastZoom;
+    });
+  // A highlight hovered in the pane is already in view: only a hover on the
+  // form should move the pane.
+  const fromPane = useRef(false);
+  const enter = (key: string) => {
+    fromPane.current = true;
+    onEnter?.(key);
+  };
   // Documents that could not be drawn or lined up, by index: shown as text.
   const [failed, setFailed] = useState<Record<number, boolean>>({});
   const parts = useMemo(() => locateDocs(notes, docs), [notes, docs]);
@@ -66,10 +79,21 @@ export default function NotesPane({
   // own scroll only, never the page's.
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    const inPane = fromPane.current;
+    fromPane.current = false;
+    if (inPane || !active) return;
     const el = root.current?.querySelector<HTMLElement>(".is-on");
-    const pane = root.current?.parentElement;
-    if (!el || !pane || pane.scrollHeight <= pane.clientHeight) return;
+    if (!el) return;
     const at = el.getBoundingClientRect();
+    const side = el.closest<HTMLElement>(".np-scroll");
+    if (side && side.scrollWidth > side.clientWidth) {
+      const box = side.getBoundingClientRect();
+      if (at.left < box.left || at.right > box.right) {
+        side.scrollTo({ left: side.scrollLeft + (at.left - box.left) - 16, behavior: "smooth" });
+      }
+    }
+    const pane = root.current?.parentElement;
+    if (!pane || pane.scrollHeight <= pane.clientHeight) return;
     const view = pane.getBoundingClientRect();
     if (at.top >= view.top && at.bottom <= view.bottom) return;
     pane.scrollTo({ top: pane.scrollTop + (at.top - view.top) - pane.clientHeight / 3, behavior: "smooth" });
@@ -82,7 +106,7 @@ export default function NotesPane({
           <mark
             key={i}
             className={markClassName + (active && s.keys.includes(active) ? " is-on" : "")}
-            onMouseEnter={() => onEnter?.(s.keys[0])}
+            onMouseEnter={() => enter(s.keys[0])}
             onMouseLeave={onLeave}
           >
             {s.text}
@@ -138,7 +162,7 @@ export default function NotesPane({
                   .map((r) => ({ from: r.from - p.from, to: r.to - p.from, keys: r.keys }))}
                 active={active}
                 zoom={zoom}
-                onEnter={onEnter}
+                onEnter={enter}
                 onLeave={onLeave}
                 onFail={() => setFailed((cur) => ({ ...cur, [p.doc!]: true }))}
                 fallback={text(p.from, p.to, `f-${p.from}`)}
@@ -150,6 +174,10 @@ export default function NotesPane({
 }
 
 const ZOOMS = [1, 1.5, 2, 2.5];
+let lastZoom = 1;
+/** Below this a page's body text is too small to read, whatever the pane's
+ *  width: 100% is never narrower, and the pane scrolls sideways instead. */
+const MIN_PAGE_W = 520;
 
 /** pdf.js needs a real canvas. A test DOM has none, so it shows text. */
 function canDraw(): boolean {
@@ -381,7 +409,7 @@ function DocPages({
       ) : (
         width > 0 &&
         loaded.pages.map((page, n) => {
-          const w = width * zoom;
+          const w = Math.max(width, MIN_PAGE_W) * zoom;
           const s = w / page.width;
           return (
             <div key={n} className="np-page" style={{ width: w, height: page.height * s }}>
