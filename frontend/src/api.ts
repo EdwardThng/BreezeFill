@@ -1,4 +1,4 @@
-import type { ClaimResponse, FormInfo, PatientInput, UploadedForm } from "./types";
+import type { ClaimResponse, FormInfo, FormLayout, PatientInput, UploadedForm } from "./types";
 
 // Empty means "same origin", which is right when the backend serves this
 // bundle. Set VITE_API_URL at build time when the site is hosted separately —
@@ -49,6 +49,31 @@ export async function mapClaim(
       // keeps no copy between requests unless a bank is provisioned, and a
       // doctor should not lose a typed-in claim to a storage decision.
       body: JSON.stringify({ form_id: formId, patient, schema: schema ?? null }),
+    }),
+  );
+  return res.json();
+}
+
+/**
+ * The blank form's pages as images, and where every field's box is on them.
+ *
+ * Carries no patient data and makes no model call, so it runs beside mapClaim
+ * rather than after it. An uploaded form needs its schema and file sent back,
+ * exactly as fillPdf does; a form this repo describes needs neither.
+ */
+export async function getLayout(
+  formId: string,
+  schema?: unknown | null,
+  blankForm?: File | null,
+): Promise<FormLayout> {
+  const res = await ensureOk(
+    await fetch(`${API_BASE}/forms/${encodeURIComponent(formId)}/layout`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        schema: schema ?? null,
+        pdf_base64: blankForm ? await fileToBase64(blankForm) : null,
+      }),
     }),
   );
   return res.json();
