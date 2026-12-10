@@ -160,11 +160,19 @@ async function sha256(file: File): Promise<string> {
  * The PDF must be BLANK. The server refuses one that already has answers in
  * it — that is a patient's completed claim, and this is the one route in the
  * product that keeps what it is given.
+ *
+ * `onPhase` says which of the two it turned out to be, as soon as that is
+ * known, so the page can show a short wait for a known form and a long one for
+ * a new one.
  */
+export type UploadPhase = "checking" | "known" | "new";
+
 export async function uploadForm(
   file: File,
   insurer: string,
+  onPhase?: (phase: UploadPhase) => void,
 ): Promise<UploadedForm> {
+  onPhase?.("checking");
   try {
     const known = await fetch(
       `${API_BASE}/forms/known?filename=${encodeURIComponent(file.name)}`,
@@ -174,7 +182,10 @@ export async function uploadForm(
         body: JSON.stringify({ sha256: await sha256(file) }),
       },
     );
-    if (known.ok) return known.json();
+    if (known.ok) {
+      onPhase?.("known");
+      return known.json();
+    }
     // Anything else — a 404 saying nobody has sent this form in, or a network
     // fault — falls through to the upload. This is an optimisation, and an
     // optimisation that can fail the request is a liability rather than a win.
@@ -182,6 +193,7 @@ export async function uploadForm(
     // Deliberately swallowed, same reason.
   }
 
+  onPhase?.("new");
   const res = await ensureOk(
     await fetch(`${API_BASE}/forms/upload`, {
       method: "POST",
