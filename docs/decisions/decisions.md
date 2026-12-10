@@ -1224,3 +1224,17 @@ is listed here rather than fixed because every candidate discriminator trades
 one false-positive class for another, and choosing between them from a verbal
 description of ClaimEZ is how the wrong one gets locked in. **Three open
 questions now wait on the same dump**; this is the third.
+
+**A follow-up's answer is never dropped by the server (2026-12-10).** A
+schema field may carry `depends_on: {field, equals}` ("18a) If yes,
+elaborate" opens on 18a's Yes). The model sees it as `only_if`. When the
+model answers the parent "No" and still fills the follow-up from the notes,
+one of the two is wrong and only the doctor can say which, so
+`_reconcile_follow_ups` holds BOTH rows with a reason and blanks neither.
+Details in the notes also stop a `default_if_unmentioned` "No" being
+proposed, because that default means the notes are silent. Greying is the
+review page's job, worked out live from the parent's answer and never
+written into the follow-up's value; details stay on show until the doctor
+confirms the "No". `/forms/{id}/pdf` does not enforce the link: it writes
+what the doctor sent, since overriding on purpose is theirs to do. Links are
+hand-written and refused at load if broken; uploaded forms get none yet.
