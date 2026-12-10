@@ -21,7 +21,7 @@ import re
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, Field, model_validator
 
 from overlay_fill import FieldBox
 from redaction import PatientRecord, remerge
@@ -170,6 +170,50 @@ class FormField(BaseModel):
     # whatever `<legend>` the learn-mode dumper recorded for that step.
     step: str | None = None
 
+    # --- What the form-shaped review page needs. All optional: a schema that
+    # sets none of them behaves exactly as it did.
+
+    # Who writes this box. Anything but "doctor" is shown greyed out on the
+    # review page — still fillable by the clinic, never sent to the model.
+    #
+    # SET BY A PERSON, NEVER BY A MODEL. A wrong grey hides a question the
+    # doctor has to answer and does not block the download, so it is the one
+    # mistake the page cannot surface. The default is the doctor's, which is
+    # the safe direction: a box wrongly left as theirs shows red and costs a
+    # glance.
+    filled_by: Literal["doctor", "patient", "employer"] = "doctor"
+    # A signature, a date beside one, or a stamp. Drawn, never typed into.
+    signature: bool = False
+    # Where each option's own printed tick box is, for an overlay form whose
+    # question is answered by ticking. Keys are options, verbatim.
+    option_boxes: dict[str, FieldBox] = {}
+    # How many printed character squares the box is divided into (an ICD code,
+    # an account number). The ruled lines between them are part of one answer,
+    # not boundaries between answers.
+    comb: int | None = Field(default=None, ge=2)
+    # The box spans several ruled writing lines. Horizontal rules inside it are
+    # writing lines, not boundaries between answers.
+    multiline: bool = False
+    # The answer proposed when the notes do not mention the question at all —
+    # "No" for "has the patient claimed from another insurer?". Only ever
+    # offered as a held answer the doctor clicks; never settled on its own.
+    default_if_unmentioned: str | None = None
+    # One line for the margin, written by whoever wrote the schema: "Only if
+    # the patient is a dependant."
+    hint: str | None = None
+
+    @model_validator(mode="after")
+    def _check_review_shape(self) -> FormField:
+        if self.source.startswith("demographics.") and (self.filled_by != "doctor" or self.signature):
+            # Copied from what the doctor typed, so theirs by definition.
+            raise ValueError(f"demographic field {self.id!r} cannot be someone else's box")
+        stray = sorted(set(self.option_boxes) - set(self.options))
+        if stray:
+            raise ValueError(f"field {self.id!r} has tick boxes for undeclared options: {stray}")
+        if self.default_if_unmentioned is not None and self.default_if_unmentioned not in self.options:
+            raise ValueError(f"field {self.id!r} defaults to an answer it does not offer")
+        return self
+
     @property
     def display_label(self) -> str:
         if self.label:
@@ -205,7 +249,14 @@ class FormSchema(BaseModel):
 
     @property
     def llm_fields(self) -> list[FormField]:
-        return [f for f in self.fields if f.source == "llm"]
+        # Only the doctor's boxes. A patient's or employer's box is never sent
+        # to the model even if its source was left as "llm" — who writes a box
+        # is decided by the schema, and the model is not asked.
+        return [
+            f
+            for f in self.fields
+            if f.source == "llm" and f.filled_by == "doctor" and not f.signature
+        ]
 
     @property
     def boxes(self) -> dict[str, FieldBox]:
