@@ -526,14 +526,6 @@ SINGLE_LINE_MAX_PT = 26.0
 MAX_OPTION_BOX_PT = 40.0
 
 
-def _union(boxes: list[FieldBox]) -> FieldBox:
-    x1 = min(b.x for b in boxes)
-    y1 = min(b.y for b in boxes)
-    x2 = max(b.x + b.w for b in boxes)
-    y2 = max(b.y + b.h for b in boxes)
-    return FieldBox(page=boxes[0].page, x=x1, y=y1, w=x2 - x1, h=y2 - y1)
-
-
 def _numbers(raw: dict[str, Any]) -> list[int] | None:
     values = raw.get("boxes")
     if values is None:
@@ -594,7 +586,11 @@ def placed_from_labels(
                 continue
             option_boxes = {o: c.box for o, c in zip(options, picked)}
             extras.update(options=options, option_boxes=option_boxes, type="checkbox")
-            out.append((raw, _union(list(option_boxes.values())), extras))
+            # The field's own box is where the proof sheet names it. Every
+            # value lands in an option box, so it holds no answer; the first
+            # tick box is used because a span across the options would cross
+            # the printed answers and the rules between them.
+            out.append((raw, picked[0].box, extras))
         elif len(numbers) == 1:
             c = by_id[numbers[0]]
             if c.kind == "tick":
