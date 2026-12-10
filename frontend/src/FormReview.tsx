@@ -142,6 +142,11 @@ export default function FormReview({
     const parent = boxes.find((x) => keyOf(x) === b.dependsOn!.field);
     if (!parent) return false;
     if (closedOf(parent)) return true;
+    // Details the notes gave stay on show until the doctor confirms the
+    // parent's answer: a "No" above them is a contradiction to settle, not a
+    // reason to hide them.
+    const own = (vals[keyOf(b)] ?? b.value ?? "").trim();
+    if (own !== "" && !conf[b.dependsOn.field]) return false;
     const answer = valueOf(parent).trim();
     // An unanswered parent closes nothing: the follow-up might still apply.
     if (answer === "") return false;
@@ -216,6 +221,12 @@ export default function FormReview({
     }
     setVals((cur) => ({ ...cur, [k]: value }));
     setConf((cur) => ({ ...cur, [k]: true }));
+    // A new answer decides its follow-ups afresh, including any opened by hand.
+    setReopened((cur) => {
+      const next = { ...cur };
+      boxes.forEach((x) => x.dependsOn?.field === k && delete next[keyOf(x)]);
+      return next;
+    });
   };
   const leave = () => {
     setHover(null);
