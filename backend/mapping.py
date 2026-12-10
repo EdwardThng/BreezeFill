@@ -821,6 +821,10 @@ FOLLOW_UP_CONFLICT = (
     "Your notes give details for the follow-up to this question, which only "
     "applies to a different answer. Check which is right."
 )
+FOLLOW_UP_CONFLICT_DETAIL = (
+    "The question this follows has a different answer, so this may not apply. "
+    "Check which is right."
+)
 FOLLOW_UP_UNANSWERED_PARENT = (
     "This only applies to one answer of the question before it, and your notes "
     "don't answer that question. Check both."
@@ -867,6 +871,11 @@ def _reconcile_follow_ups(schema: FormSchema, rows: list[MappedField]) -> list[M
         elif parent.value != link.equals:
             rows[at[link.field]] = parent.model_copy(
                 update={"needs_review": True, "recheck": FOLLOW_UP_CONFLICT}
+            )
+            # Both held: a view that cannot grey the follow-up would otherwise
+            # write it under "No" as soon as the parent is confirmed.
+            rows[at[field.id]] = child.model_copy(
+                update={"needs_review": True, "recheck": child.recheck or FOLLOW_UP_CONFLICT_DETAIL}
             )
     return rows
 
