@@ -19,3 +19,6 @@ stripe>=10.0
 # dev/test
 pytest>=8.0
 httpx>=0.27
+# The page-geometry checks in tests/test_schema_geometry.py read rendered pages
+# as arrays. Test-only: nothing deployed imports it.
+numpy>=1.26
