@@ -1,0 +1,73 @@
+/* The notes pane: uploaded PDFs drawn as their own pages (NotesPane.tsx).
+   Every rule is under .np so nothing here reaches the claim UI or landing. */
+
+.np .np-toggle {
+  display: block;
+  margin: -4px 0 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tf-ink-60);
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.np .np-toggle:hover {
+  color: var(--tf-ink);
+}
+
+.np .np-doc + .np-doc,
+.np .np-doc + div,
+.np div + .np-doc {
+  margin-top: 16px;
+}
+
+.np .np-page {
+  position: relative;
+  margin-bottom: 10px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--tf-ink-10), 0 2px 8px rgba(10, 34, 56, 0.08);
+}
+
+.np .np-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Every place an answer came from is faintly tinted, so the doctor can see
+   where to point; the one in question lights up as on the text view. */
+.np mark.np-hl {
+  position: absolute;
+  display: block;
+  border-radius: 3px;
+  background: rgba(253, 230, 138, 0.35);
+  box-shadow: inset 0 -2px 0 rgba(245, 158, 11, 0.55);
+  mix-blend-mode: multiply;
+  cursor: default;
+}
+
+.np mark.np-hl.is-on {
+  background: rgba(253, 230, 138, 0.95);
+  box-shadow: 0 0 0 2px #f59e0b;
+}
+
+.np .np-caption {
+  margin: 0 0 4px;
+  color: var(--tf-ink-60);
+  font-size: 12px;
+}
+
+.np .np-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
