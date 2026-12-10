@@ -3,6 +3,7 @@ import { fillPdf, getLayout, mapClaim } from "./api";
 import { claimToReview, reviewToValues } from "./claimToReview";
 import { isPreview, PreviewBar } from "./DevPreview";
 import FormReview from "./FormReview";
+import type { NoteDoc } from "./NotesPane";
 import PatientForm from "./PatientForm";
 import ReviewScreen from "./ReviewScreen";
 import Stepper from "./Stepper";
@@ -11,7 +12,7 @@ import type { ClaimResponse, FormLayout, PatientInput } from "./types";
 type Stage =
   | { name: "input" }
   // Step 2 as the form itself: the rows laid onto the blank pages.
-  | { name: "form"; claim: ClaimResponse; layout: FormLayout; notes: string }
+  | { name: "form"; claim: ClaimResponse; layout: FormLayout; notes: string; docs: NoteDoc[] }
   // Step 2 as a list of rows: only when the form's pages could not be drawn.
   | { name: "review"; claim: ClaimResponse }
   | { name: "done"; fileName: string }
@@ -63,6 +64,7 @@ export default function ClaimApp() {
     formId: string,
     patient: PatientInput,
     form: { schema: unknown | null; blankForm: File | null },
+    docs: NoteDoc[] = [],
   ) => {
     setCarried(form);
     setBusy(true);
@@ -78,7 +80,7 @@ export default function ClaimApp() {
       ]);
       setStage(
         layout
-          ? { name: "form", claim, layout, notes: patient.clinical_text }
+          ? { name: "form", claim, layout, notes: patient.clinical_text, docs }
           : { name: "review", claim },
       );
       window.scrollTo({ top: 0 });
@@ -168,6 +170,7 @@ export default function ClaimApp() {
           pages={pages}
           boxes={boxes}
           notes={stage.notes}
+          docs={stage.docs}
           busy={busy}
           error={error}
           onDownload={(answers) => handleApprove(stage.claim, reviewToValues(stage.claim, answers))}
