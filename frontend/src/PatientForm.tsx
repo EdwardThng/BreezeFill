@@ -49,7 +49,9 @@ const ENTER_MS = 500;
 /** A choice blinks, then moves on. */
 const PICK_ADVANCE_MS = 420;
 
-type Step = { label: string; ms: number };
+/** `ms`: how long it runs before the next. `min`: the least it shows once the
+ * answer is in, so a fast path is still readable. */
+type Step = { label: string; ms: number; min?: number };
 
 /**
  * What the server does with a blank form, in its own order (main.py
@@ -58,9 +60,9 @@ type Step = { label: string; ms: number };
  */
 const CHECK_STEP: Step = { label: "Checking whether we've seen this form before", ms: 700 };
 const KNOWN_STEPS: Step[] = [
-  CHECK_STEP,
-  { label: "Found it — loading its saved questions", ms: 500 },
-  { label: "Ready", ms: 0 },
+  { ...CHECK_STEP, min: 600 },
+  { label: "Found it — loading its saved questions", ms: 500, min: 600 },
+  { label: "Ready", ms: 0, min: 400 },
 ];
 const NEW_STEPS: Step[] = [
   CHECK_STEP,
@@ -422,7 +424,7 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
           {flag ? (
             <ErrorPill message={flag} />
           ) : (
-            screen !== "how" && (
+            (
               <>
                 <button
                   type="button"
@@ -459,10 +461,12 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
         <div className="tf-progress-rest" />
       </div>
 
-      <a className="tf-header" href="/">
+      {/* Not a link: nothing here is saved, so a stray click would lose the
+          notes. The reference's logo is not a link either. */}
+      <header className="tf-header">
         <Logo />
         <span>BreezeFill</span>
-      </a>
+      </header>
 
       <main className="tf-stage">
         <section
@@ -564,11 +568,9 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
               </svg>
             </button>
           )}
-          {screen !== "how" && (
-            <button type="button" className="tf-bar-next" onClick={next} disabled={working}>
-              {okLabel}
-            </button>
-          )}
+          <button type="button" className="tf-bar-next" onClick={next} disabled={working}>
+            {okLabel}
+          </button>
         </div>
       )}
     </div>
@@ -616,7 +618,10 @@ function Steps({
   useEffect(() => {
     if (finished) {
       if (active < steps.length) {
-        const t = window.setTimeout(() => setActive((a) => a + 1), 120);
+        const t = window.setTimeout(
+          () => setActive((a) => a + 1),
+          Math.max(120, steps[active].min ?? 0),
+        );
         return () => window.clearTimeout(t);
       }
       const t = window.setTimeout(() => doneRef.current?.(), 200);
