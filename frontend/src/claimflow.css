@@ -104,6 +104,34 @@
   height: 40px;
 }
 
+/* ---- How far along: the header's mirror on the right ----------------- */
+
+.tf-done {
+  position: absolute;
+  z-index: 2;
+  top: 22px;
+  right: max(var(--tf-gutter), calc((100% - var(--tf-page)) / 2 + var(--tf-gutter)));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  margin: 0;
+  color: var(--tf-ink-60);
+  font-size: 14px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tf-done-pct {
+  min-width: 48px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--tf-sky-tint);
+  color: var(--tf-accent);
+  font-weight: 700;
+  text-align: center;
+}
+
 /* ---- Screens and their motion ---------------------------------------- */
 
 .tf-stage {
@@ -708,6 +736,12 @@
 
   .tf-header img {
     height: 32px;
+  }
+
+  .tf-done {
+    top: 16px;
+    height: 32px;
+    font-size: 13px;
   }
 
   .tf-screen {

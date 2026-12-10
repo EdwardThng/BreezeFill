@@ -475,6 +475,15 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
         <span>BreezeFill</span>
       </header>
 
+      {/* Mirrors the logo on the right, on the same line: how far along, and
+          how many questions there are. Same fraction as the bar above. */}
+      <p className="tf-done" aria-live="polite">
+        <span className="tf-done-count">
+          {busy ? "All answered" : `Question ${index + 1} of ${SCREENS.length}`}
+        </span>
+        <span className="tf-done-pct">{Math.round(progress * 100)}%</span>
+      </p>
+
       <main className="tf-stage">
         <section
           key={busy ? "busy" : screen}
@@ -500,7 +509,7 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
 
       {preview && (
         <PreviewBar
-          top={48}
+          top={112}
           items={[
             ...SCREENS.map((id, i) => ({
               label: `${i + 1} ${id}`,

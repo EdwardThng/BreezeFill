@@ -18,7 +18,7 @@ export function isPreview(): boolean {
 
 export type PreviewItem = { label: string; onClick: () => void };
 
-export function PreviewBar({ items, top = 8 }: { items: PreviewItem[]; top?: number }) {
+export function PreviewBar({ items, top = 72 }: { items: PreviewItem[]; top?: number }) {
   return (
     <div
       style={{

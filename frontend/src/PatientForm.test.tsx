@@ -145,6 +145,24 @@ describe("one question per screen, notes first", () => {
   });
 });
 
+describe("how far along", () => {
+  test("it says which question of how many, and the percentage done", async () => {
+    const user = userEvent.setup();
+    render(<PatientForm onSubmit={vi.fn()} />);
+    expect(screen.getByText("Question 1 of 5")).toBeTruthy();
+    expect(screen.getByText("0%")).toBeTruthy();
+
+    await user.click(screen.getByRole("radio", { name: /paste/i }));
+    expect(await screen.findByText("Question 2 of 5")).toBeTruthy();
+    expect(screen.getByText("20%")).toBeTruthy();
+  });
+
+  test("while filling, everything is answered", () => {
+    render(<PatientForm onSubmit={vi.fn()} busy />);
+    expect(screen.getByText("100%")).toBeTruthy();
+  });
+});
+
 describe("the notes", () => {
   test("uploading says more than one PDF is fine", async () => {
     const user = userEvent.setup();
