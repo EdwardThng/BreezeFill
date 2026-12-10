@@ -41,6 +41,24 @@ interface Props {
  */
 
 type Screen = "form" | "how" | "notes" | "name" | "dob";
+
+// A date of birth has to be one a living patient could have. The date input
+// happily accepts a year typed with a digit missing (0197), and that would go
+// on the claim as written.
+const EARLIEST_DOB = "1900-01-01";
+
+function todayIso(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function dobProblem(dob: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dob)) return "That isn't a full date.";
+  if (dob < EARLIEST_DOB) return "Check the year: that's before 1900.";
+  if (dob > todayIso()) return "That date is in the future.";
+  return null;
+}
 // Notes first, so the name and date of birth can be read off them: those two
 // screens show the notes on the left. The blank form comes last.
 const SCREENS: Screen[] = ["how", "notes", "name", "dob", "form"];
@@ -170,7 +188,7 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
       case "name":
         return name.trim() ? null : "Please fill this in.";
       case "dob":
-        return dob ? null : "Please fill this in.";
+        return dob ? dobProblem(dob) : "Please fill this in.";
     }
   };
 
@@ -316,6 +334,9 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
   const shownError = flag ?? uploadError ?? (last ? error : null);
   const canAdvance = problem() === null;
   const okLabel = last ? "Fill the form" : "OK";
+  // On the blank-form screen the upload button is the only thing to press
+  // until a form is read; an OK beside it is a second button that does nothing.
+  const hideOk = screen === "form" && !form;
 
   let body: JSX.Element;
   if (busy) {
@@ -413,6 +434,8 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
               className="tf-input"
               type="date"
               aria-label="Date of birth"
+              min={EARLIEST_DOB}
+              max={todayIso()}
               value={dob}
               autoFocus
               onChange={(e) => {
@@ -434,7 +457,7 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
         <div className="tf-actions">
           {flag ? (
             <ErrorPill message={flag} />
-          ) : (
+          ) : hideOk ? null : (
             (
               <>
                 <button
@@ -599,9 +622,11 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
               </svg>
             </button>
           )}
-          <button type="button" className="tf-bar-next" onClick={next} disabled={working}>
-            {okLabel}
-          </button>
+          {!hideOk && (
+            <button type="button" className="tf-bar-next" onClick={next} disabled={working}>
+              {okLabel}
+            </button>
+          )}
         </div>
       )}
     </div>

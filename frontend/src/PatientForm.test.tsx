@@ -258,6 +258,37 @@ describe("name and date of birth, beside the notes", () => {
     expect(screen.getByRole("alert").textContent).toMatch(/fill this in/i);
   });
 
+  async function typeDob(user: User, value: string) {
+    await pasteNotes(user);
+    await user.click(ok());
+    await user.type(await screen.findByLabelText(/patient name/i), "Synthetic Patient");
+    await user.click(ok());
+    await user.type(await screen.findByLabelText(/date of birth/i), value);
+    await user.click(ok());
+  }
+
+  test("a year with a digit missing does not pass", async () => {
+    const user = userEvent.setup();
+    render(<PatientForm onSubmit={vi.fn()} />);
+    await typeDob(user, "0197-09-21");
+    expect(screen.getByRole("alert").textContent).toMatch(/check the year/i);
+    expect(screen.queryByRole("heading", { name: /blank insurance form/i })).toBeNull();
+  });
+
+  test("a date of birth in the future does not pass", async () => {
+    const user = userEvent.setup();
+    render(<PatientForm onSubmit={vi.fn()} />);
+    await typeDob(user, "2999-01-01");
+    expect(screen.getByRole("alert").textContent).toMatch(/future/i);
+  });
+
+  test("a real date of birth passes", async () => {
+    const user = userEvent.setup();
+    render(<PatientForm onSubmit={vi.fn()} />);
+    await typeDob(user, "1987-09-21");
+    expect(await title(/blank insurance form/i)).toBeTruthy();
+  });
+
   test("nothing else about the patient is asked for", async () => {
     const user = userEvent.setup();
     render(<PatientForm onSubmit={vi.fn()} />);
@@ -269,6 +300,15 @@ describe("name and date of birth, beside the notes", () => {
 });
 
 describe("the blank form, last", () => {
+  test("one button until a form is chosen", async () => {
+    const user = userEvent.setup();
+    render(<PatientForm onSubmit={vi.fn()} />);
+    await toFormScreen(user);
+    expect(screen.queryByRole("button", { name: /fill the form/i })).toBeNull();
+    await sendForm(user);
+    expect(screen.getAllByRole("button", { name: /fill the form/i }).length).toBeGreaterThan(0);
+  });
+
   test("what came back is reported, with how many questions", async () => {
     const user = userEvent.setup();
     render(<PatientForm onSubmit={vi.fn()} />);
@@ -364,7 +404,8 @@ describe("what the doctor sees while the form is being read", () => {
     render(<PatientForm onSubmit={vi.fn()} />);
     await toFormScreen(user);
     await user.upload(formInput(), pdf());
-    expect((ok() as HTMLButtonElement).disabled).toBe(true);
+    // No form is read yet, so there is no button to finish with at all.
+    expect(screen.queryByRole("button", { name: /fill the form/i })).toBeNull();
   });
 });
 
