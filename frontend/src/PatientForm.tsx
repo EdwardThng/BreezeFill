@@ -410,15 +410,17 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
           )}
         </div>
 
+        {/* A server's refusal sits above the button so it can be retried; a
+            missing answer replaces the button, as in the reference, and
+            clears as soon as the answer is given. */}
+        {shownError && !flag && (
+          <div className="tf-actions">
+            <ErrorPill message={shownError} />
+          </div>
+        )}
         <div className="tf-actions">
-          {shownError ? (
-            <div className="tf-error" role="alert">
-              <svg viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M8 2.2 14.6 13.5H1.4z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
-                <path d="M8 6.5v3.2M8 11.2v.6" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
-              </svg>
-              {shownError}
-            </div>
+          {flag ? (
+            <ErrorPill message={flag} />
           ) : (
             screen !== "how" && (
               <>
@@ -831,6 +833,18 @@ function ProofCheck({ formId }: { formId: string }) {
         </button>
       </p>
       {error && <p className="tf-error" role="alert">{error}</p>}
+    </div>
+  );
+}
+
+function ErrorPill({ message }: { message: string }) {
+  return (
+    <div className="tf-error" role="alert">
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M8 2.2 14.6 13.5H1.4z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+        <path d="M8 6.5v3.2M8 11.2v.6" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+      </svg>
+      {message}
     </div>
   );
 }
