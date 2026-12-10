@@ -306,8 +306,11 @@ export default function FormReview({
     seenKeys.add(k);
     shown.push(b);
   });
+  // Grouped per page: one note for questions pages apart would sit far from
+  // most of the boxes it answers for.
+  const groupKey = (b: ReviewBox) => `${b.group!.id}@${b.page}`;
   const byGroup = new Map<string, ReviewBox[]>();
-  shown.forEach((b) => b.group && byGroup.set(b.group.id, [...(byGroup.get(b.group.id) ?? []), b]));
+  shown.forEach((b) => b.group && byGroup.set(groupKey(b), [...(byGroup.get(groupKey(b)) ?? []), b]));
   const choicesH = (b: ReviewBox) => {
     const chars = (b.choices ?? []).reduce((sum, ch) => sum + ch.label.length + 5, 0);
     return b.choices ? 8 + 30 * Math.ceil(chars / 30) : 0;
@@ -315,15 +318,15 @@ export default function FormReview({
   const entries: { key: string; members: ReviewBox[]; group?: { id: string; note: string }; cy: number; h: number }[] = [];
   const grouped = new Set<string>();
   shown.forEach((b) => {
-    const mates = b.group ? byGroup.get(b.group.id) ?? [] : [];
+    const mates = b.group ? byGroup.get(groupKey(b)) ?? [] : [];
     if (mates.length > 1) {
-      if (grouped.has(b.group!.id)) return;
-      grouped.add(b.group!.id);
+      if (grouped.has(groupKey(b))) return;
+      grouped.add(groupKey(b));
       const h =
         38 + Math.ceil(b.group!.note.length / 33) * 16 +
         mates.reduce((sum, m) => sum + 6 + Math.ceil(m.label.length / 30) * 18 + choicesH(m), 0) + 44;
       const at = place(mates[0]);
-      entries.push({ key: `g-${b.group!.id}`, members: mates, group: b.group, cy: at.y + at.h / 2, h });
+      entries.push({ key: `g-${groupKey(b)}`, members: mates, group: b.group, cy: at.y + at.h / 2, h });
       return;
     }
     const at = place(b);
