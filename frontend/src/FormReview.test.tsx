@@ -222,6 +222,152 @@ describe("FormReview, follow-up questions", () => {
   });
 });
 
+describe("FormReview, picking answers", () => {
+  const YES_NO = [
+    { label: "Yes", value: "Yes" },
+    { label: "No", value: "No" },
+    { label: "Leave blank", value: null },
+  ];
+  const tickQ = (over: Partial<ReviewBox> = {}) =>
+    box({ id: "q", label: "Cosmetic", tickAt: { Yes: [20, 20], No: [80, 20] }, choices: YES_NO, ...over });
+
+  test("an unanswered tick question opens its choices on a click, never a typing box", async () => {
+    const { user } = setup([tickQ()]);
+    await user.click(screen.getByRole("button", { name: /^Cosmetic/ }));
+    expect(screen.queryByRole("textbox")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Yes" }));
+    expect(screen.getByRole("button", { name: /^Cosmetic: Yes/ })).toBeTruthy();
+  });
+
+  test("a double-click on a tick question opens its choices, never a typing box", async () => {
+    const { user } = setup([tickQ({ value: "No" })]);
+    await user.dblClick(screen.getByRole("button", { name: /^Cosmetic/ }));
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.getByRole("button", { name: "Yes" })).toBeTruthy();
+  });
+
+  test("the patient's tick question opens choices too", async () => {
+    const { user } = setup([tickQ({ kind: "other", who: "Patient" })]);
+    await user.click(screen.getByRole("button", { name: /^Cosmetic/ }));
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.getByRole("button", { name: "No" })).toBeTruthy();
+  });
+
+  test("a confirmed tick question with no note can still be changed", async () => {
+    const { onDownload, user } = setup([tickQ({ value: "Yes", confident: true })]);
+    expect(screen.queryByRole("button", { name: "No" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^Cosmetic: Yes/ }));
+    await user.click(screen.getByRole("button", { name: "No" }));
+    expect(screen.getByRole("button", { name: /^Cosmetic: No/ }).getAttribute("aria-pressed")).toBe("true");
+    await user.click(screen.getByRole("button", { name: /download/i }));
+    expect(onDownload).toHaveBeenCalledWith({ q: "No" });
+  });
+
+  test("after a pick, a click on the box brings the choices back, with the pick marked", async () => {
+    const { user } = setup([
+      box({
+        id: "seen",
+        label: "Seen",
+        value: "04/03/26",
+        note: "Which did you mean?",
+        choices: [
+          { label: "4 Mar 26", value: "04/03/26" },
+          { label: "3 Apr 26", value: "03/04/26" },
+        ],
+      }),
+    ]);
+    await user.click(screen.getByRole("button", { name: "3 Apr 26" }));
+    expect(screen.queryByRole("button", { name: "3 Apr 26" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^Seen: 03\/04\/26/ }));
+    const picked = screen.getByRole("button", { name: "3 Apr 26" });
+    expect(picked.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  test("a double-click on a lone tick box leaves it ticked", async () => {
+    const { user } = setup([box({ id: "giro", label: "GIRO", toggle: true })]);
+    await user.dblClick(screen.getByRole("button", { name: /^GIRO/ }));
+    expect(screen.getByRole("button", { name: /^GIRO: ✓/ })).toBeTruthy();
+  });
+
+  test("Escape puts the old answer back", async () => {
+    const { user } = setup([box({ id: "dx", label: "Diagnosis", value: "Tonsillitis", confident: true })]);
+    await user.dblClick(screen.getByRole("button", { name: /^Diagnosis/ }));
+    await user.type(screen.getByRole("textbox"), " typo{Escape}");
+    expect(screen.getByRole("button", { name: /^Diagnosis: Tonsillitis\./ })).toBeTruthy();
+  });
+
+  test("an answer too long for its squares shows as plain text, as it will print", () => {
+    setup([box({ id: "icd", label: "ICD", value: "J0390123", comb: 4, confident: true })]);
+    expect(screen.getByText("J0390123")).toBeTruthy();
+  });
+});
+
+describe("FormReview, questions with the usual answer", () => {
+  const USUAL = { id: "usual", note: "Your notes don't mention these, so each is set to the usual answer." };
+  const q = (id: string, y: number) =>
+    box({
+      id,
+      label: `Q ${id}`,
+      value: "No",
+      rect: [0, y, 100, y + 30],
+      tickAt: { Yes: [20, y + 15], No: [80, y + 15] },
+      note: "Your notes don't mention this, so it's set to the usual answer.",
+      choices: [
+        { label: "Yes", value: "Yes" },
+        { label: "No", value: "No" },
+      ],
+      group: USUAL,
+    });
+
+  test("several of them share one note", () => {
+    setup([q("a", 0), q("b", 40), q("c", 80)]);
+    expect(screen.getAllByText(USUAL.note)).toHaveLength(1);
+    expect(screen.queryByText("Your notes don't mention this, so it's set to the usual answer.")).toBeNull();
+  });
+
+  test("one click confirms them all as shown", async () => {
+    const { onDownload, user } = setup([q("a", 0), q("b", 40), q("c", 80)]);
+    await user.click(screen.getByRole("button", { name: /confirm all/i }));
+    const download = screen.getByRole("button", { name: /download/i }) as HTMLButtonElement;
+    expect(download.disabled).toBe(false);
+    await user.click(download);
+    expect(onDownload).toHaveBeenCalledWith({ a: "No", b: "No", c: "No" });
+  });
+
+  test("each can still be answered on its own from the shared note", async () => {
+    const { user } = setup([q("a", 0), q("b", 40)]);
+    await user.click(screen.getAllByRole("button", { name: "Yes" })[1]);
+    expect(screen.getByRole("button", { name: /^Q b: Yes/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Q a: No/ }).getAttribute("aria-pressed")).toBe("false");
+  });
+
+  test("a lone one keeps its own note", () => {
+    setup([q("a", 0)]);
+    expect(screen.getByText("Your notes don't mention this, so it's set to the usual answer.")).toBeTruthy();
+  });
+});
+
+describe("FormReview, notes past the end of the form", () => {
+  test("go under the page instead of running down the margin", () => {
+    const short = { src: "p.jpg", width: 1000, height: 300 };
+    const many = Array.from({ length: 8 }, (_, i) =>
+      box({ id: `n${i}`, label: `N${i}`, rect: [0, 250, 100, 280], value: "x", note: "Check it." }),
+    );
+    const { container } = render(<FormReview pages={[short]} boxes={many} notes="" onDownload={vi.fn()} />);
+    const tops = [...container.querySelectorAll<HTMLElement>(".fr-note")].map((n) => ({
+      top: parseFloat(n.style.top),
+      left: parseFloat(n.style.left),
+    }));
+    const pageBottom = 300 + 24;
+    const under = tops.filter((t) => t.top >= pageBottom);
+    expect(under.length).toBeGreaterThan(0);
+    // Laid out across the width under the page, not one long column.
+    expect(new Set(under.map((t) => t.left)).size).toBeGreaterThan(1);
+    // The margin column stops at the page.
+    expect(tops.filter((t) => t.top < pageBottom).every((t) => t.top < 300)).toBe(true);
+  });
+});
+
 describe("splitNotes", () => {
   test("cuts out each quoted source, case-insensitively", () => {
     const segs = splitNotes("Seen today. DX: acute tonsillitis. Review.", [box({ source: "Dx: Acute tonsillitis" })]);

@@ -72,6 +72,29 @@ describe("claimToReview", () => {
     expect(seen.choices?.[1].value).toBe("03/04/26");
   });
 
+  test("a tick question settled from the notes still offers its choices", () => {
+    const [q] = only(
+      claim([row({ field_id: "q", field_type: "checkbox", value: "No", status: "extracted", needs_review: false, options: ["Yes", "No"] })]),
+      layout([field("q", { option_boxes: { Yes: box(1, 10, 10), No: box(1, 60, 10) } })]),
+    );
+    expect(q.confident).toBe(true);
+    expect(q.choices?.map((c) => c.label)).toEqual(["Yes", "No", "Leave blank"]);
+  });
+
+  test("questions set to their usual answer share a group, others do not", () => {
+    const [a, b, c] = only(
+      claim([
+        row({ field_id: "a", field_type: "checkbox", value: "No", status: "default", recheck: "Usual.", options: ["Yes", "No"] }),
+        row({ field_id: "b", field_type: "checkbox", value: "No", status: "default", recheck: "Usual.", options: ["Yes", "No"] }),
+        row({ field_id: "c", field_type: "checkbox", value: "No", status: "inferred", options: ["Yes", "No"] }),
+      ]),
+      layout([field("a"), field("b"), field("c")]),
+    );
+    expect(a.group?.id).toBe("usual");
+    expect(b.group).toEqual(a.group);
+    expect(c.group).toBeUndefined();
+  });
+
   test("a follow-up carries the answer that opens it, on every one of its boxes", () => {
     const [p, d1, d2] = only(
       claim([row({ field_id: "rel" }), row({ field_id: "rel_detail" })]),
