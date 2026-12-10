@@ -35,6 +35,11 @@ export interface FormPage {
 
 export interface ReviewBox {
   id: string;
+  /**
+   * The answer this box shows. Two boxes with the same field (a policy number
+   * printed on two pages) share one value and one confirmation. Defaults to id.
+   */
+  field?: string;
   /** Zero-based page index. */
   page: number;
   rect: Rect;
@@ -60,10 +65,28 @@ export interface ReviewBox {
   wrap?: boolean;
   /** The words in the notes this answer came from, quoted exactly. */
   source?: string | null;
+  /**
+   * Where in the notes this answer came from, as [start, end) indexes — one
+   * per quote, so an answer built from two sentences lights up both. When
+   * present these win over searching the notes for `source`.
+   */
+  spans?: [number, number][];
+  /**
+   * Tick positions by answer: when the value equals a key, a tick is drawn
+   * there (the option's own printed square). Page units, like `rect`.
+   */
+  tickAt?: Record<string, [number, number]>;
+  /** Printed character squares: the value is drawn one character per square. */
+  comb?: number;
+  /** A lone tick box: a click ticks or unticks it rather than opening a typing box. */
+  toggle?: boolean;
   /** Side note, shown in the margin while the box is not green. */
   note?: string;
-  /** One-click alternatives, e.g. a date read either way round. */
-  choices?: { label: string; value: string }[];
+  /**
+   * One-click alternatives, e.g. a date read either way round. A null value
+   * is "leave blank": the box turns grey and counts as answered by nobody.
+   */
+  choices?: { label: string; value: string | null }[];
   /** The tag on a grey or signature box. */
   who?: string;
 }
@@ -71,6 +94,8 @@ export interface ReviewBox {
 type Colour = "green" | "yellow" | "red" | "grey" | "sign";
 
 const NOTE_W = 226;
+/** The value a ticked lone tick box carries. */
+export const TICKED = "✓";
 const GUTTER = 250;
 
 export default function FormReview({
@@ -84,22 +109,28 @@ export default function FormReview({
   notes: string;
   onDownload: (values: Record<string, string>) => void;
 }) {
+  const keyOf = (b: ReviewBox) => b.field ?? b.id;
   const [vals, setVals] = useState<Record<string, string>>({});
   const [conf, setConf] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(boxes.filter((b) => b.kind === "answer" && b.confident).map((b) => [b.id, true])),
+    Object.fromEntries(boxes.filter((b) => b.kind === "answer" && b.confident).map((b) => [keyOf(b), true])),
   );
+  // Left blank on purpose, from a side note's "Leave blank". Grey, like a box
+  // that is someone else's: answered by nobody, and not holding up download.
+  const [blank, setBlank] = useState<Record<string, boolean>>({});
   const [hover, setHover] = useState<string | null>(null);
   const [hoverSrc, setHoverSrc] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [zoom, setZoom] = useState(100);
 
-  const valueOf = (b: ReviewBox) => vals[b.id] ?? b.value ?? "";
+  const valueOf = (b: ReviewBox) => (blank[keyOf(b)] ? "" : vals[keyOf(b)] ?? b.value ?? "");
   const colourOf = (b: ReviewBox): Colour => {
     if (b.kind === "sign") return "sign";
+    if (blank[keyOf(b)]) return "grey";
     const has = !!b.ticks?.length || valueOf(b).trim() !== "";
     if (!has) return b.kind === "other" ? "grey" : "red";
-    return conf[b.id] ? "green" : "yellow";
+    return conf[keyOf(b)] ? "green" : "yellow";
   };
+  const srcKeyOf = (b: ReviewBox) => (b.spans?.length ? `#${keyOf(b)}` : b.source ?? null);
 
   const W = Math.round(1000 * (zoom / 100));
   const fs = Math.round((14 * W) / 1000);
@@ -118,21 +149,41 @@ export default function FormReview({
     return { s, x: x1 * s, y: layout.top[b.page] + y1 * s, w: (x2 - x1) * s, h: (y2 - y1) * s };
   };
 
-  const counts = { yellow: 0 };
-  boxes.forEach((b) => {
-    if (colourOf(b) === "yellow") counts.yellow++;
-  });
+  // Counted per answer, not per box: a policy number printed twice is one
+  // thing to check.
+  const yellowKeys = new Set(boxes.filter((b) => colourOf(b) === "yellow").map(keyOf));
+  const counts = { yellow: yellowKeys.size };
 
   const click = (b: ReviewBox) => {
     if (editing || b.kind === "sign") return;
+    const k = keyOf(b);
+    if (blank[k]) {
+      // A box left blank opens again on a click, back to whatever it was.
+      return setBlank((cur) => ({ ...cur, [k]: false }));
+    }
     const c = colourOf(b);
+    if (b.toggle && (c === "red" || c === "grey" || c === "green")) {
+      const on = valueOf(b) === "";
+      setVals((cur) => ({ ...cur, [k]: on ? TICKED : "" }));
+      setConf((cur) => ({ ...cur, [k]: on }));
+      return;
+    }
     if (c === "red" || c === "grey") return setEditing(b.id);
-    setConf((cur) => ({ ...cur, [b.id]: !cur[b.id] }));
+    setConf((cur) => ({ ...cur, [k]: !cur[k] }));
   };
   const commit = (b: ReviewBox) => {
     const v = valueOf(b).trim();
-    setConf((cur) => ({ ...cur, [b.id]: v !== "" }));
+    setConf((cur) => ({ ...cur, [keyOf(b)]: v !== "" }));
     setEditing(null);
+  };
+  const choose = (b: ReviewBox, value: string | null) => {
+    const k = keyOf(b);
+    if (value === null) {
+      setBlank((cur) => ({ ...cur, [k]: true }));
+      return;
+    }
+    setVals((cur) => ({ ...cur, [k]: value }));
+    setConf((cur) => ({ ...cur, [k]: true }));
   };
   const leave = () => {
     setHover(null);
@@ -140,14 +191,21 @@ export default function FormReview({
   };
 
   const hovered = boxes.find((b) => b.id === hover);
-  const activeSrc = hoverSrc ?? hovered?.source ?? null;
+  const activeSrc = hoverSrc ?? (hovered ? srcKeyOf(hovered) : null);
   const segments = useMemo(() => splitNotes(notes, boxes), [notes, boxes]);
 
   // Side notes, stacked down the margin so none overlap, each joined to its box.
   const sideNotes: { b: ReviewBox; y: number; cy: number; right: number; colour: Colour }[] = [];
   let floor = 0;
+  const noted = new Set<string>();
   boxes
-    .filter((b) => b.note && (colourOf(b) === "yellow" || colourOf(b) === "red"))
+    .filter((b) => {
+      // One note per answer, beside its first box.
+      if (!b.note || noted.has(keyOf(b))) return false;
+      if (colourOf(b) !== "yellow" && colourOf(b) !== "red") return false;
+      noted.add(keyOf(b));
+      return true;
+    })
     .map((b) => {
       const at = place(b);
       return { b, cy: at.y + at.h / 2, right: at.x + at.w, colour: colourOf(b) };
@@ -166,7 +224,7 @@ export default function FormReview({
     if (blocked) return;
     const out: Record<string, string> = {};
     boxes.forEach((b) => {
-      if (b.kind !== "sign" && valueOf(b).trim()) out[b.id] = valueOf(b);
+      if (b.kind !== "sign" && valueOf(b).trim()) out[keyOf(b)] = valueOf(b);
     });
     onDownload(out);
   };
@@ -210,13 +268,13 @@ export default function FormReview({
             <p className="tf-notes-label">Notes</p>
             <div className="fr-notes-text">
               {segments.map((seg, i) =>
-                seg.source ? (
+                seg.keys.length ? (
                   <mark
                     key={i}
-                    className={"fr-src" + (seg.source === activeSrc ? " is-on" : "")}
+                    className={"fr-src" + (activeSrc && seg.keys.includes(activeSrc) ? " is-on" : "")}
                     onMouseEnter={() => {
                       setHover(null);
-                      setHoverSrc(seg.source);
+                      setHoverSrc(seg.keys[0]);
                     }}
                     onMouseLeave={leave}
                   >
@@ -257,7 +315,25 @@ export default function FormReview({
                 const at = place(b);
                 const c = colourOf(b);
                 const v = valueOf(b);
-                const active = hover === b.id || (!!hoverSrc && b.source === hoverSrc);
+                const active =
+                  hover === b.id ||
+                  (!!hovered && keyOf(hovered) === keyOf(b)) ||
+                  (!!hoverSrc && srcKeyOf(b) === hoverSrc);
+                const ticks = [
+                  ...(b.ticks ?? []),
+                  ...(b.tickAt && b.tickAt[v] ? [b.tickAt[v]] : []),
+                  ...(b.toggle && v ? [[(b.rect[0] + b.rect[2]) / 2, (b.rect[1] + b.rect[3]) / 2] as [number, number]] : []),
+                ];
+                const chars: [string, number, number][] =
+                  b.chars ??
+                  (b.comb && v
+                    ? [...v.replace(/[^\p{L}\p{N}]/gu, "")].slice(0, b.comb).map((ch, i) => [
+                        ch,
+                        b.rect[0] + ((b.rect[2] - b.rect[0]) * (i + 0.5)) / b.comb!,
+                        (b.rect[1] + b.rect[3]) / 2,
+                      ])
+                    : []);
+                const asText = !!v && !chars.length && !(b.tickAt && b.tickAt[v]) && !b.toggle;
                 const style = { left: at.x, top: at.y, width: at.w, height: at.h };
                 if (c === "sign") {
                   return (
@@ -267,7 +343,8 @@ export default function FormReview({
                   );
                 }
                 const tip =
-                  c === "grey" ? "Usually the patient's · click to fill it in"
+                  blank[keyOf(b)] ? "Left blank · click to undo"
+                  : c === "grey" ? "Usually the patient's · click to fill it in"
                   : c === "red" ? "Click to type an answer"
                   : c === "green" ? "Confirmed · click to undo"
                   : "Click to confirm · double-click to edit";
@@ -277,11 +354,15 @@ export default function FormReview({
                     type="button"
                     className={`fr-box is-${c}` + (active ? " is-active" : "")}
                     style={{ ...style, fontSize: fs, lineHeight: `${fs + 3}px` }}
-                    aria-label={`${b.label}: ${v || (b.ticks ? "ticked" : "empty")}. ${tip}`}
+                    aria-label={`${b.label}: ${v || (ticks.length ? "ticked" : blank[keyOf(b)] ? "left blank" : "empty")}. ${tip}`}
                     aria-pressed={c === "green"}
                     onClick={() => click(b)}
                     onDoubleClick={() => {
-                      if (b.kind !== "sign" && !b.chars) setEditing(b.id);
+                      if (b.kind === "sign" || b.chars || b.toggle) return;
+                      // An answer picked from the form's own options is
+                      // changed from its side note, not typed over.
+                      if (b.tickAt) return setConf((cur) => ({ ...cur, [keyOf(b)]: false }));
+                      setEditing(b.id);
                     }}
                     onMouseEnter={() => {
                       setHoverSrc(null);
@@ -289,15 +370,15 @@ export default function FormReview({
                     }}
                     onMouseLeave={leave}
                   >
-                    {v && !b.chars && (
+                    {asText && (
                       <span
                         className={"fr-answer" + (b.wrap ? " is-wrap" : "")}
-                        style={{ top: ((b.answerY ?? b.rect[1] + 22) - b.rect[1]) * at.s }}
+                        style={b.answerY !== undefined ? { top: (b.answerY - b.rect[1]) * at.s } : undefined}
                       >
                         {v}
                       </span>
                     )}
-                    {b.ticks?.map(([tx, ty], i) => (
+                    {ticks.map(([tx, ty], i) => (
                       <svg
                         key={i}
                         className="fr-tick"
@@ -310,7 +391,7 @@ export default function FormReview({
                         <path d="M3 9.5l3.6 3.6L15 4" />
                       </svg>
                     ))}
-                    {b.chars?.map(([ch, cx, cy], i) => (
+                    {chars.map(([ch, cx, cy], i) => (
                       <span
                         key={i}
                         className="fr-char"
@@ -320,7 +401,7 @@ export default function FormReview({
                       </span>
                     ))}
                     {c === "grey" ? (
-                      <span className="fr-who">{b.who}</span>
+                      <span className="fr-who">{blank[keyOf(b)] ? "Left blank" : b.who}</span>
                     ) : (
                       <span className={`fr-mark is-${c}`} aria-hidden="true">
                         {c === "yellow" ? "!" : ""}
@@ -343,7 +424,7 @@ export default function FormReview({
                       placeholder="Type, then Enter"
                       autoFocus
                       value={valueOf(b)}
-                      onChange={(e) => setVals((cur) => ({ ...cur, [b.id]: e.target.value }))}
+                      onChange={(e) => setVals((cur) => ({ ...cur, [keyOf(b)]: e.target.value }))}
                       onKeyDown={(e) => {
                         if (e.key === "Enter" || e.key === "Escape") commit(b);
                       }}
@@ -372,10 +453,8 @@ export default function FormReview({
                         <button
                           key={ch.label}
                           type="button"
-                          onClick={() => {
-                            setVals((cur) => ({ ...cur, [b.id]: ch.value }));
-                            setConf((cur) => ({ ...cur, [b.id]: true }));
-                          }}
+                          className={ch.value === null ? "is-blank" : undefined}
+                          onClick={() => choose(b, ch.value)}
                         >
                           {ch.label}
                         </button>
@@ -393,29 +472,42 @@ export default function FormReview({
 }
 
 /**
- * The notes, cut so every quoted source is its own segment. A source is found
- * by exact (case-insensitive) match; one the notes do not contain is simply
- * not highlighted, which is the honest outcome — a fuzzy match would light up
- * words the answer did not come from.
+ * The notes, cut so every highlighted stretch is its own segment, each naming
+ * the answers it belongs to (`keys`). Several answers can share words.
+ *
+ * A box with `spans` is marked exactly there — the server found its quotes in
+ * this same text. A box without is found by exact (case-insensitive) match on
+ * `source`; one the notes do not contain is simply not highlighted, which is
+ * the honest outcome — a fuzzy match would light up words the answer did not
+ * come from.
  */
 export function splitNotes(notes: string, boxes: ReviewBox[]) {
-  const sources = [...new Set(boxes.map((b) => b.source).filter((s): s is string => !!s))]
-    .sort((a, z) => z.length - a.length);
-  const owner: (string | null)[] = new Array(notes.length).fill(null);
+  const owners: string[][] = Array.from({ length: notes.length }, () => []);
+  const own = (from: number, to: number, key: string) => {
+    for (let i = Math.max(0, from); i < Math.min(notes.length, to); i++) {
+      if (!owners[i].includes(key)) owners[i].push(key);
+    }
+  };
   const lower = notes.toLowerCase();
-  for (const src of sources) {
-    const needle = src.toLowerCase();
-    let at = lower.indexOf(needle);
-    while (at !== -1) {
-      for (let i = at; i < at + needle.length; i++) if (owner[i] === null) owner[i] = src;
-      at = lower.indexOf(needle, at + needle.length);
+  const searched = new Set<string>();
+  for (const b of boxes) {
+    if (b.spans?.length) {
+      for (const [from, to] of b.spans) own(from, to, `#${b.field ?? b.id}`);
+    } else if (b.source && !searched.has(b.source)) {
+      searched.add(b.source);
+      const needle = b.source.toLowerCase();
+      let at = lower.indexOf(needle);
+      while (at !== -1) {
+        own(at, at + needle.length, b.source);
+        at = lower.indexOf(needle, at + needle.length);
+      }
     }
   }
-  const out: { text: string; source: string | null }[] = [];
+  const out: { text: string; keys: string[] }[] = [];
   for (let i = 0; i < notes.length; i++) {
     const last = out[out.length - 1];
-    if (last && last.source === owner[i]) last.text += notes[i];
-    else out.push({ text: notes[i], source: owner[i] });
+    if (last && last.keys.join("\n") === owners[i].join("\n")) last.text += notes[i];
+    else out.push({ text: notes[i], keys: owners[i] });
   }
   return out;
 }
