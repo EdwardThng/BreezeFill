@@ -690,7 +690,9 @@
     line-height: 30px;
   }
 
+  /* button.tf-button sets display at 0,2,1, so match it here. */
   .tf .tf-inline-only,
+  .tf button.tf-inline-only,
   .tf-nav {
     display: none;
   }
