@@ -681,15 +681,15 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
             ...(import.meta.env.DEV
               ? [
                   {
-                    label: "name: sample PDF",
+                    label: "name: sample PDFs",
                     onClick: async () => {
-                      const { sampleDoc } = await import("./preview/sampleDoc");
-                      const doc = await sampleDoc();
+                      const { sampleDocs } = await import("./preview/sampleDoc");
+                      const docs = await sampleDocs();
                       setPreviewBusy(false);
                       setMode("upload");
-                      attachedRef.current = [doc];
-                      setAttached([doc]);
-                      setText(doc.text);
+                      attachedRef.current = docs;
+                      setAttached(docs);
+                      setText(docs.map((d) => d.text).join("\n\n"));
                       go(SCREENS.indexOf("name"), 1);
                     },
                   },
