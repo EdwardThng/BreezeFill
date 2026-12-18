@@ -296,6 +296,16 @@ describe("FormReview, picking answers", () => {
     expect(screen.getByRole("button", { name: /^Diagnosis: Tonsillitis\./ })).toBeTruthy();
   });
 
+  test("a date in eight squares shows as padded digits, one per square, as it will print", () => {
+    setup([box({ id: "dob", label: "DOB", value: "1/4/1972", comb: 8, confident: true })]);
+    expect([...document.querySelectorAll(".fr-char")].map((c) => c.textContent).join("")).toBe("01041972");
+  });
+
+  test("a date in six squares drops the century", () => {
+    setup([box({ id: "dob", label: "DOB", value: "11/04/1972", comb: 6, confident: true })]);
+    expect([...document.querySelectorAll(".fr-char")].map((c) => c.textContent).join("")).toBe("110472");
+  });
+
   test("an answer too long for its squares shows as plain text, as it will print", () => {
     setup([box({ id: "icd", label: "ICD", value: "J0390123", comb: 4, confident: true })]);
     expect(screen.getByText("J0390123")).toBeTruthy();
