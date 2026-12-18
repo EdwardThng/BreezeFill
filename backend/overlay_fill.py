@@ -189,8 +189,11 @@ def overlay_fill(
             )
         per_page.setdefault(box.page, []).append((box, raw, combs.get(field_id)))
 
-    writer = PdfWriter()
-    for index, page in enumerate(reader.pages, start=1):
+    # Stamp the writer's own pages, not the reader's. pypdf 7 refuses to merge
+    # onto a page no writer owns (replace_contents raised DeprecationError and
+    # broke every scanned-form fill), and clone_from keeps the whole document.
+    writer = PdfWriter(clone_from=reader)
+    for index, page in enumerate(writer.pages, start=1):
         entries = per_page.get(index)
         if entries:
             width = float(page.mediabox.width)
@@ -209,7 +212,6 @@ def overlay_fill(
             c.save()
             buffer.seek(0)
             page.merge_page(PdfReader(buffer).pages[0])
-        writer.add_page(page)
 
     out = io.BytesIO()
     writer.write(out)
