@@ -13,6 +13,8 @@ fastapi>=0.115
 pydantic>=2.7
 pypdf>=5.0
 pymupdf>=1.24
+# Measures a scanned form's boxes from the page image (backend/box_detect.py).
+numpy>=1.26
 reportlab>=4.0
 
 # No uvicorn: Vercel provides the ASGI server. It stays in

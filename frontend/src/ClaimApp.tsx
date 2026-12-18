@@ -1,16 +1,28 @@
-import { useState } from "react";
-import { fillPdf, mapClaim } from "./api";
+import { lazy, Suspense, useState } from "react";
+import { fillPdf, getLayout, mapClaim } from "./api";
+import { claimToReview, reviewToValues } from "./claimToReview";
+import { isPreview, PreviewBar } from "./DevPreview";
+import FormReview from "./FormReview";
+import type { NoteDoc } from "./NotesPane";
 import PatientForm from "./PatientForm";
 import ReviewScreen from "./ReviewScreen";
 import Stepper from "./Stepper";
-import type { ClaimResponse, PatientInput } from "./types";
+import type { ClaimResponse, FormLayout, PatientInput } from "./types";
 
 type Stage =
   | { name: "input" }
+  // Step 2 as the form itself: the rows laid onto the blank pages.
+  | { name: "form"; claim: ClaimResponse; layout: FormLayout; notes: string; docs: NoteDoc[] }
+  // Step 2 as a list of rows: only when the form's pages could not be drawn.
   | { name: "review"; claim: ClaimResponse }
-  | { name: "done"; fileName: string };
+  | { name: "done"; fileName: string }
+  | { name: "form-sample" };
 
-const STEP_OF: Record<Stage["name"], number> = { input: 1, review: 2, done: 3 };
+// TEMPORARY (DevPreview.tsx): step 2 as the form itself, on a synthetic AIA
+// claim. Dev only — a production build drops both the import and the chunk.
+const FormReviewSample = import.meta.env.DEV ? lazy(() => import("./preview/FormReviewSample")) : null;
+
+const STEP_OF: Record<Stage["name"], number> = { input: 1, form: 2, review: 2, done: 3, "form-sample": 2 };
 
 /**
  * The PDF claim flow: paste notes, review, download a filled form.
@@ -52,13 +64,25 @@ export default function ClaimApp() {
     formId: string,
     patient: PatientInput,
     form: { schema: unknown | null; blankForm: File | null },
+    docs: NoteDoc[] = [],
   ) => {
     setCarried(form);
     setBusy(true);
     setError(null);
     try {
-      const claim = await mapClaim(formId, patient, form.schema);
-      setStage({ name: "review", claim });
+      // The picture of the form is fetched beside the mapping, not after it:
+      // it carries no patient data and needs no model, so it costs no wait.
+      // If it fails (a server that cannot render pages) the claim is still
+      // reviewed, as the list of rows.
+      const [claim, layout] = await Promise.all([
+        mapClaim(formId, patient, form.schema),
+        getLayout(formId, form.schema, form.blankForm).catch(() => null),
+      ]);
+      setStage(
+        layout
+          ? { name: "form", claim, layout, notes: patient.clinical_text, docs }
+          : { name: "review", claim },
+      );
       window.scrollTo({ top: 0 });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -111,36 +135,65 @@ export default function ClaimApp() {
     setStage({ name: "input" });
   };
 
-  // The LLM call takes 10-30s. Without a full-screen state people click twice
-  // or assume it has hung.
-  if (stage.name === "input" && busy) {
+  // The question flow fills the window itself, and stays mounted while the
+  // notes are mapped (10-30s): it shows timed steps meanwhile, and a failure
+  // lands back on the last question with everything still typed in.
+  // TEMPORARY (DevPreview.tsx): jump between the page's stages.
+  const previewBar = isPreview() && (
+    <PreviewBar
+      items={[
+        { label: "questions", onClick: () => setStage({ name: "input" }) },
+        { label: "review (sample)", onClick: () => setStage({ name: "form-sample" }) },
+        { label: "done", onClick: () => setStage({ name: "done", fileName: "preview_sample_filled.pdf" }) },
+      ]}
+    />
+  );
+
+  if (stage.name === "form-sample" && FormReviewSample) {
     return (
-      <main>
-        <Header />
-        <Stepper current={1} />
-        <div className="card center waiting" role="status">
-          <div className="spinner" aria-hidden="true" />
-          <h2>Reading the notes…</h2>
-          <p className="hint">
-            This usually takes 10 to 30 seconds. You'll get a chance to check
-            and correct every answer on the next screen.
-          </p>
-        </div>
-      </main>
+      <>
+        <Suspense fallback={null}>
+          <FormReviewSample
+            onDownload={() => setStage({ name: "done", fileName: "aia_group_hs_claim_filled.pdf" })}
+          />
+        </Suspense>
+        {previewBar}
+      </>
+    );
+  }
+
+  if (stage.name === "form") {
+    const { pages, boxes } = claimToReview(stage.claim, stage.layout);
+    return (
+      <>
+        <FormReview
+          pages={pages}
+          boxes={boxes}
+          notes={stage.notes}
+          docs={stage.docs}
+          busy={busy}
+          error={error}
+          onDownload={(answers) => handleApprove(stage.claim, reviewToValues(stage.claim, answers))}
+        />
+        {previewBar}
+      </>
+    );
+  }
+
+  if (stage.name === "input") {
+    return (
+      <>
+        <PatientForm onSubmit={handleCreate} busy={busy} error={error} />
+        {previewBar}
+      </>
     );
   }
 
   return (
     <main>
+      {previewBar}
       <Header />
       <Stepper current={STEP_OF[stage.name]} />
-
-      {stage.name === "input" && (
-        <>
-          {error && <div className="error" role="alert">{error}</div>}
-          <PatientForm onSubmit={handleCreate} />
-        </>
-      )}
 
       {stage.name === "review" && (
         <ReviewScreen

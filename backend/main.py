@@ -75,6 +75,7 @@ from form_intake import IntakeError, derive_schema, probe_pdf, refusal_for
 from note_intake import NoteIntakeError, extract_note_text
 from vision_intake import derive_overlay_schema, vision_available
 from overlay_fill import OverlayFillError, overlay_fill
+from form_layout import form_layout, overlay_plan
 from pdf_fill import PdfFillError, fill_pdf
 from redaction import PatientRecord, redact, scrub_patterns
 from redaction import _pass2_patterns, _pass3_llm_sweep
@@ -193,6 +194,17 @@ def _get_schema(form_id: str, carried: FormSchema | None = None) -> FormSchema:
     redefine what `aia_ghs_claim` means.
     """
     if carried is not None and key_from_form_id(form_id) is not None:
+        # The carried copy is the CLIENT'S word, so it may describe the boxes
+        # and nothing else. In particular it may not say where the blank PDF
+        # is: `_blank_form_bytes` opens a non-bank pdf_path off this checkout,
+        # and "../../" from there is any PDF the process can read, served back
+        # rendered or filled. Every upload is written with exactly this id and
+        # this path, so anything else was edited after it left the server.
+        key = key_from_form_id(form_id)
+        if carried.form_id != form_id or carried.pdf_path != f"bank://{key}.pdf":
+            raise HTTPException(
+                status_code=422, detail="That form's description does not match the form."
+            )
         return carried
 
     schema = FORM_SCHEMAS.get(form_id)
@@ -397,7 +409,9 @@ def parse_paste(request: ParseRequest) -> ParsedDemographics:
     return parse_demographics(request.text, known_name=request.full_name)
 
 
-def _review_rows(schema: FormSchema, patient: PatientRecord) -> list[MappedField]:
+def _review_rows(
+    schema: FormSchema, patient: PatientRecord, *, website: bool = False
+) -> list[MappedField]:
     """redact -> map -> re-merge. The shared middle of both fill targets.
 
     Kept as one function on purpose: the redaction step is the guardrail, and
@@ -433,7 +447,18 @@ def _review_rows(schema: FormSchema, patient: PatientRecord) -> list[MappedField
             ) from exc
         raise HTTPException(status_code=502, detail="LLM call failed") from exc
 
-    return assemble_claim(schema, patient, answers, result.redaction_map)
+    # The website's two differences, both about where its input came from:
+    # the date of birth was picked from a calendar, so it cannot be the wrong
+    # way round; and its review page proposes each unmentioned yes/no
+    # question's default, held for a click.
+    return assemble_claim(
+        schema,
+        patient,
+        answers,
+        result.redaction_map,
+        dob_from_picker=website,
+        defaults=website,
+    )
 
 
 @app.post("/map", response_model=MapResponse)
@@ -457,7 +482,9 @@ def map_claim(
     # this one spends exactly the same money, and `curl` reaches it identically.
     _require_licence(authorization)
     schema = _get_schema(request.form_id, request.schema_)
-    return MapResponse(form_id=schema.form_id, fields=_review_rows(schema, request.patient))
+    return MapResponse(
+        form_id=schema.form_id, fields=_review_rows(schema, request.patient, website=True)
+    )
 
 
 # The structured-output grammar has a bounded total size, and a live page can
@@ -828,7 +855,10 @@ def fill_form_pdf(form_id: str, request: FillPdfRequest) -> Response:
 
     try:
         if schema.fill_mode == "overlay":
-            pdf_bytes = overlay_fill(source, schema.boxes, by_id)
+            # A ticked option goes in that option's own printed square, and a
+            # comb box gets one character per square.
+            boxes, plan, combs = overlay_plan(schema, by_id)
+            pdf_bytes = overlay_fill(source, boxes, plan, combs=combs)
         else:
             named = {field.pdf_field_name: by_id[field.id] for field in schema.fields}
             pdf_bytes = fill_pdf(source, named)
@@ -842,6 +872,39 @@ def fill_form_pdf(form_id: str, request: FillPdfRequest) -> Response:
             "Content-Disposition": f'attachment; filename="{schema.form_id}_filled.pdf"'
         },
     )
+
+
+class LayoutRequest(BaseModel):
+    """What the layout of an uploaded form needs back: the schema and the blank
+    PDF, as the fill route takes them. Both empty for a form in this repo."""
+
+    schema_: FormSchema | None = Field(default=None, alias="schema")
+    pdf_base64: str | None = None
+
+
+@app.post("/forms/{form_id}/layout")
+def layout_form(form_id: str, request: LayoutRequest) -> dict:
+    """The blank form's pages as images, and every field's boxes on them.
+
+    For the website's review page, which is the form itself. No patient data
+    arrives here and no model is called: the answer depends only on the form,
+    so it runs beside the mapping call rather than inside it.
+
+    503 when this deployment cannot render a page; the page then falls back to
+    the row list, which needs no picture.
+    """
+    schema = _get_schema(form_id, request.schema_)
+    if schema.fill_mode == "web":
+        raise HTTPException(status_code=422, detail="this form is filled in the browser and has no pages")
+    if not vision_available():
+        raise HTTPException(status_code=503, detail="This server cannot render form pages.")
+    source = _blank_form_bytes(schema, request.pdf_base64)
+    try:
+        return form_layout(schema, source)
+    except Exception as exc:
+        # A blank form only, but the type is still all that is logged.
+        logger.error("layout failed: %s", type(exc).__name__)
+        raise HTTPException(status_code=422, detail="That form's pages could not be read.") from exc
 
 
 # ---------------------------------------------------------------------------
@@ -1057,6 +1120,13 @@ def upload_form(
         # Type only. A message or traceback from this path can quote the
         # form's own text, and the same rule applies to it as to a note.
         logger.error("form derivation failed: %s", type(exc).__name__)
+        # The usual cause of every page failing locally, and the one that was
+        # being reported to the doctor as a form with nothing on it.
+        if not os.environ.get("ANTHROPIC_API_KEY"):
+            raise HTTPException(
+                status_code=503,
+                detail="This server has no ANTHROPIC_API_KEY configured.",
+            ) from None
         raise HTTPException(
             status_code=502, detail="That form could not be read just now."
         ) from None

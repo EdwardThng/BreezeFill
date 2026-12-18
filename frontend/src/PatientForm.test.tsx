@@ -1,14 +1,15 @@
 /**
- * The PDF claim flow: the blank form in, the notes in, then who it is for.
+ * The PDF claim flow, one question per screen: how the notes arrive, the
+ * notes, the patient's name and date of birth beside the notes, the blank form.
  *
  * The properties worth pinning are the ones that would be invisible if they
- * broke — a wrong turn a doctor cannot back out of, an attached document that
- * silently replaced a pasted note, one unreadable scan costing the other three,
- * or an insurer quietly inferred from a filename and copied onto a claim
- * without review.
+ * broke — a wait that claims to be finished before it is, an attached document
+ * that silently replaced a pasted note, one unreadable scan costing the other
+ * three, Enter in the notes box skipping the question, or a patient detail
+ * sent that nobody typed.
  */
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -19,7 +20,7 @@ vi.mock("./api", () => ({
 }));
 
 import { extractNote, formProof, uploadForm } from "./api";
-import PatientForm from "./PatientForm";
+import PatientForm, { estimateText } from "./PatientForm";
 
 const pdf = (name = "blank_form.pdf") =>
   new File([new Uint8Array([0x25, 0x50, 0x44, 0x46])], name, {
@@ -47,9 +48,12 @@ function uploaded(over = {}) {
   };
 }
 
-const formInput = () => screen.getByLabelText(/blank form \(pdf\)/i);
-const notesBox = () =>
-  screen.getByRole("textbox", { name: /clinical notes|what was read/i });
+type User = ReturnType<typeof userEvent.setup>;
+
+const NOTE = "Synthetic Patient seen 03/07/2026, acute tonsillitis.";
+const formInput = () => screen.getByLabelText(/^blank form \(pdf\)/i);
+const ok = () => screen.getAllByRole("button", { name: /^(ok|fill the form)$/i })[0];
+const title = (re: RegExp) => screen.findByRole("heading", { name: re });
 
 beforeEach(() => {
   vi.mocked(uploadForm).mockReset();
@@ -57,25 +61,393 @@ beforeEach(() => {
   vi.mocked(formProof).mockReset();
 });
 
-async function sendForm(user: ReturnType<typeof userEvent.setup>, over = {}) {
-  vi.mocked(uploadForm).mockResolvedValue(uploaded(over) as never);
-  await user.upload(formInput(), pdf());
-  return screen.findByText(/questions found/i);
+async function pasteNotes(user: User, text = NOTE) {
+  await user.click(screen.getByRole("radio", { name: /paste/i }));
+  await user.type(await screen.findByRole("textbox", { name: /clinical notes/i }), text);
 }
 
-describe("section 1 — the blank insurance form", () => {
-  test("the form is uploaded, not picked from a list", () => {
-    // The picker is gone on purpose. A doctor holding a claim form does not
-    // know whether this repo has a schema for it, and the file answers the
-    // question they would otherwise have been asked.
+/** Notes pasted, name and date of birth typed: on the blank-form screen. */
+async function toFormScreen(user: User) {
+  await pasteNotes(user);
+  await user.click(ok());
+  await user.type(await screen.findByLabelText(/patient name/i), "Synthetic Patient");
+  await user.click(ok());
+  await user.type(await screen.findByLabelText(/date of birth/i), "1978-03-14");
+  await user.click(ok());
+  await title(/blank insurance form/i);
+}
+
+async function sendForm(user: User, over = {}, file = pdf()) {
+  vi.mocked(uploadForm).mockResolvedValue(uploaded(over) as never);
+  await user.upload(formInput(), file);
+  // A known form's steps are held long enough to read: allow for them.
+  return screen.findByText(/questions found/i, {}, { timeout: 3000 });
+}
+
+describe("one question per screen, notes first", () => {
+  test("it opens on how the notes arrive, and only that", () => {
     render(<PatientForm onSubmit={vi.fn()} />);
-    expect(formInput()).toBeTruthy();
-    expect(screen.queryByRole("radio")).toBeNull();
+    expect(screen.getByRole("heading", { name: /how do you have/i })).toBeTruthy();
+    expect(screen.queryByLabelText(/patient name/i)).toBeNull();
+    expect(screen.queryByLabelText(/^blank form/i)).toBeNull();
+  });
+
+  test("moving on without an answer says what is missing", async () => {
+    const user = userEvent.setup();
+    render(<PatientForm onSubmit={vi.fn()} />);
+    await user.click(ok());
+    expect(screen.getByRole("alert").textContent).toMatch(/choose one/i);
+  });
+
+  test("picking a way moves on by itself", async () => {
+    const user = userEvent.setup();
+    render(<PatientForm onSubmit={vi.fn()} />);
+    await user.click(screen.getByRole("radio", { name: /paste/i }));
+    expect(await title(/paste the consultation notes/i)).toBeTruthy();
+  });
+
+  test("the letter keys pick", async () => {
+    const user = userEvent.setup();
+    render(<PatientForm onSubmit={vi.fn()} />);
+    await user.keyboard("b");
+    expect(await title(/upload the notes/i)).toBeTruthy();
+  });
+
+  test("Enter in the notes box is a new line, not the next question", async () => {
+    const user = userEvent.setup();
+    render(<PatientForm onSubmit={vi.fn()} />);
+    await pasteNotes(user, "Line one{Enter}Line two");
+    await new Promise((r) => setTimeout(r, 400));
+    expect(screen.getByRole("heading", { name: /paste the consultation notes/i })).toBeTruthy();
+    const box = screen.getByRole("textbox", { name: /clinical notes/i });
+    expect((box as HTMLTextAreaElement).value).toBe("Line one\nLine two");
+  });
+
+  test("Enter moves on from a typed answer", async () => {
+    const user = userEvent.setup();
+    render(<PatientForm onSubmit={vi.fn()} />);
+    await pasteNotes(user);
+    await user.click(ok());
+    await user.type(await screen.findByLabelText(/patient name/i), "Synthetic Patient{Enter}");
+    expect(await title(/date of birth/i)).toBeTruthy();
+  });
+
+  test("Back returns to the previous question with its answer kept", async () => {
+    const user = userEvent.setup();
+    render(<PatientForm onSubmit={vi.fn()} />);
+    await pasteNotes(user);
+    await user.click(ok());
+    await screen.findByLabelText(/patient name/i);
+
+    await user.click(screen.getAllByRole("button", { name: /previous question/i })[0]);
+    const box = await screen.findByRole("textbox", { name: /clinical notes/i });
+    expect((box as HTMLTextAreaElement).value).toBe(NOTE);
+  });
+});
+
+describe("how far along", () => {
+  test("it says which question of how many, and the percentage done", async () => {
+    const user = userEvent.setup();
+    render(<PatientForm onSubmit={vi.fn()} />);
+    expect(screen.getByText("Question 1 of 5")).toBeTruthy();
+    expect(screen.getByText("0%")).toBeTruthy();
+
+    await user.click(screen.getByRole("radio", { name: /paste/i }));
+    expect(await screen.findByText("Question 2 of 5")).toBeTruthy();
+    expect(screen.getByText("20%")).toBeTruthy();
+  });
+
+  test("while filling, everything is answered", () => {
+    render(<PatientForm onSubmit={vi.fn()} busy />);
+    expect(screen.getByText("100%")).toBeTruthy();
+  });
+});
+
+describe("the notes", () => {
+  test("uploading says more than one PDF is fine", async () => {
+    const user = userEvent.setup();
+    render(<PatientForm onSubmit={vi.fn()} />);
+    await user.click(screen.getByRole("radio", { name: /upload/i }));
+    await title(/upload the notes/i);
+    expect(screen.getByText(/more than one pdf/i)).toBeTruthy();
+    expect((screen.getByLabelText(/documents \(pdf\)/i) as HTMLInputElement).multiple).toBe(true);
+  });
+
+  test("changing the way keeps what was already entered", async () => {
+    const user = userEvent.setup();
+    render(<PatientForm onSubmit={vi.fn()} />);
+    await pasteNotes(user);
+    await user.click(screen.getByRole("button", { name: /a different way/i }));
+    await title(/how do you have/i);
+    await user.click(screen.getByRole("radio", { name: /upload/i }));
+    const box = await screen.findByRole("textbox", { name: /what was read/i });
+    expect((box as HTMLTextAreaElement).value).toBe(NOTE);
+  });
+
+  test("several documents are read, appended, and listed by name", async () => {
+    vi.mocked(extractNote)
+      .mockResolvedValueOnce("Discharge summary text.")
+      .mockResolvedValueOnce("Operation record text.");
+    const user = userEvent.setup();
+    render(<PatientForm onSubmit={vi.fn()} />);
+    await user.click(screen.getByRole("radio", { name: /upload/i }));
+    await title(/upload the notes/i);
+
+    await user.upload(screen.getByLabelText(/documents \(pdf\)/i), [
+      pdf("discharge.pdf"),
+      pdf("op.pdf"),
+    ]);
+    const box = await screen.findByRole("textbox", { name: /what was read/i });
+    await waitFor(() =>
+      expect((box as HTMLTextAreaElement).value).toBe(
+        "Discharge summary text.\n\nOperation record text.",
+      ),
+    );
+    expect(screen.getByText("discharge.pdf")).toBeTruthy();
+    expect(screen.getByText("op.pdf")).toBeTruthy();
+  });
+
+  test("one unreadable document does not cost the others", async () => {
+    vi.mocked(extractNote)
+      .mockRejectedValueOnce(new Error("no text layer"))
+      .mockResolvedValueOnce("Referral text.");
+    const user = userEvent.setup();
+    render(<PatientForm onSubmit={vi.fn()} />);
+    await user.click(screen.getByRole("radio", { name: /upload/i }));
+    await title(/upload the notes/i);
+
+    await user.upload(screen.getByLabelText(/documents \(pdf\)/i), [
+      pdf("scan.pdf"),
+      pdf("referral.pdf"),
+    ]);
+    expect(await screen.findByText(/scan\.pdf: no text layer/)).toBeTruthy();
+    const box = await screen.findByRole("textbox", { name: /what was read/i });
+    expect((box as HTMLTextAreaElement).value).toBe("Referral text.");
+  });
+});
+
+describe("getting the notes in", () => {
+  test("pasting on the first screen takes the notes and moves on", async () => {
+    render(<PatientForm onSubmit={vi.fn()} />);
+    fireEvent.paste(document.body, { clipboardData: { getData: () => NOTE } });
+    const box = await screen.findByRole("textbox", { name: /clinical notes/i });
+    expect((box as HTMLTextAreaElement).value).toBe(NOTE);
+  });
+
+  test("a paste while the Help box is open is not taken as notes", async () => {
+    const user = userEvent.setup();
+    render(<PatientForm onSubmit={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: /help/i }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.paste(dialog, { clipboardData: { getData: () => NOTE } });
+    await new Promise((r) => setTimeout(r, 600));
+    expect(screen.queryByRole("textbox", { name: /clinical notes/i })).toBeNull();
+  });
+
+  test("pasting on the upload screen adds the text to what is read", async () => {
+    const user = userEvent.setup();
+    render(<PatientForm onSubmit={vi.fn()} />);
+    await user.click(screen.getByRole("radio", { name: /upload/i }));
+    await title(/upload the notes/i);
+    fireEvent.paste(document.body, { clipboardData: { getData: () => NOTE } });
+    const box = await screen.findByRole("textbox", { name: /what was read/i });
+    expect((box as HTMLTextAreaElement).value).toBe(NOTE);
+  });
+
+  test("the upload screen has one button until a document is read", async () => {
+    vi.mocked(extractNote).mockResolvedValueOnce("Discharge summary text.");
+    const user = userEvent.setup();
+    render(<PatientForm onSubmit={vi.fn()} />);
+    await user.click(screen.getByRole("radio", { name: /upload/i }));
+    await title(/upload the notes/i);
+    expect(screen.queryByRole("button", { name: /^ok$/i })).toBeNull();
+    await user.upload(screen.getByLabelText(/documents \(pdf\)/i), pdf("discharge.pdf"));
+    expect((await screen.findAllByRole("button", { name: /^ok$/i })).length).toBeGreaterThan(0);
+  });
+
+  test("a document can be taken out again, with its text", async () => {
+    vi.mocked(extractNote)
+      .mockResolvedValueOnce("Discharge summary text.")
+      .mockResolvedValueOnce("Wrong patient text.");
+    const user = userEvent.setup();
+    render(<PatientForm onSubmit={vi.fn()} />);
+    await user.click(screen.getByRole("radio", { name: /upload/i }));
+    await title(/upload the notes/i);
+    await user.upload(screen.getByLabelText(/documents \(pdf\)/i), [
+      pdf("discharge.pdf"),
+      pdf("wrong.pdf"),
+    ]);
+    await user.click(await screen.findByRole("button", { name: /remove wrong\.pdf/i }));
+    const box = screen.getByRole("textbox", { name: /what was read/i });
+    expect((box as HTMLTextAreaElement).value).toBe("Discharge summary text.");
+    expect(screen.queryByText("wrong.pdf")).toBeNull();
+    expect(screen.getByText("discharge.pdf")).toBeTruthy();
+  });
+
+  test("the same document twice is read once", async () => {
+    vi.mocked(extractNote).mockResolvedValue("Discharge summary text.");
+    const user = userEvent.setup();
+    render(<PatientForm onSubmit={vi.fn()} />);
+    await user.click(screen.getByRole("radio", { name: /upload/i }));
+    await title(/upload the notes/i);
+    await user.upload(screen.getByLabelText(/documents \(pdf\)/i), pdf("discharge.pdf"));
+    await screen.findByText("discharge.pdf");
+    await user.upload(screen.getByLabelText(/documents \(pdf\)/i), pdf("discharge.pdf"));
+    await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+    const box = screen.getByRole("textbox", { name: /what was read/i });
+    expect((box as HTMLTextAreaElement).value).toBe("Discharge summary text.");
+    expect(screen.getAllByText("discharge.pdf")).toHaveLength(1);
+  });
+});
+
+describe("an uploaded document's own pages", () => {
+  async function uploadThenName(user: User, onSubmit = vi.fn()) {
+    vi.mocked(extractNote).mockResolvedValueOnce("Discharge summary text.");
+    render(<PatientForm onSubmit={onSubmit} />);
+    await user.click(screen.getByRole("radio", { name: /upload/i }));
+    await title(/upload the notes/i);
+    await user.upload(screen.getByLabelText(/documents \(pdf\)/i), pdf("discharge.pdf"));
+    await screen.findByText("discharge.pdf");
+    await user.click(ok());
+    await screen.findByLabelText(/patient name/i);
+  }
+
+  test("the notes beside the name still carry the words where pages cannot be drawn", async () => {
+    const user = userEvent.setup();
+    await uploadThenName(user);
+    const panel = screen.getByRole("complementary", { name: /the notes/i });
+    expect(panel.textContent).toContain("Discharge summary text.");
+  });
+
+  test("the notes beside the name are blanked in a Help screenshot", async () => {
+    const user = userEvent.setup();
+    await uploadThenName(user);
+    const panel = screen.getByRole("complementary", { name: /the notes/i });
+    expect(panel.querySelector("[data-phi]")).toBeTruthy();
+  });
+
+  test("the file itself goes on to the review, so its pages can be shown there", async () => {
+    const onSubmit = vi.fn();
+    const user = userEvent.setup();
+    await uploadThenName(user, onSubmit);
+    await user.type(screen.getByLabelText(/patient name/i), "Synthetic Patient");
+    await user.click(ok());
+    await user.type(await screen.findByLabelText(/date of birth/i), "1978-03-14");
+    await user.click(ok());
+    await title(/blank insurance form/i);
+    await sendForm(user);
+    await user.click(ok());
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    const docs = onSubmit.mock.calls[0][3];
+    expect(docs).toHaveLength(1);
+    expect(docs[0].name).toBe("discharge.pdf");
+    expect(docs[0].text).toBe("Discharge summary text.");
+    expect(docs[0].file).toBeInstanceOf(File);
+  });
+});
+
+describe("name and date of birth, beside the notes", () => {
+  test("the notes are on screen while the name is typed", async () => {
+    const user = userEvent.setup();
+    render(<PatientForm onSubmit={vi.fn()} />);
+    await pasteNotes(user);
+    await user.click(ok());
+    await screen.findByLabelText(/patient name/i);
+    const panel = screen.getByRole("complementary", { name: /the notes/i });
+    expect(panel.textContent).toContain("acute tonsillitis");
+  });
+
+  test("the notes light up the name as it is typed, and its label before", async () => {
+    const user = userEvent.setup();
+    render(<PatientForm onSubmit={vi.fn()} />);
+    await pasteNotes(user, "Patient: Synthetic Person\nSynthetic Person seen today.");
+    await user.click(ok());
+    await screen.findByLabelText(/patient name/i);
+    const lit = () =>
+      [...screen.getByRole("complementary", { name: /the notes/i }).querySelectorAll("mark.is-on")].map(
+        (m) => m.textContent,
+      );
+    expect(lit()).toEqual(["Patient:"]);
+    await user.type(screen.getByLabelText(/patient name/i), "synthetic person");
+    expect(lit()).toEqual(["Synthetic Person", "Synthetic Person"]);
+  });
+
+  test("the notes stay on screen for the date of birth", async () => {
+    const user = userEvent.setup();
+    render(<PatientForm onSubmit={vi.fn()} />);
+    await pasteNotes(user);
+    await user.click(ok());
+    await user.type(await screen.findByLabelText(/patient name/i), "Synthetic Patient");
+    await user.click(ok());
+    await screen.findByLabelText(/date of birth/i);
+    expect(screen.getByRole("complementary", { name: /the notes/i })).toBeTruthy();
+  });
+
+  test("name is required", async () => {
+    const user = userEvent.setup();
+    render(<PatientForm onSubmit={vi.fn()} />);
+    await pasteNotes(user);
+    await user.click(ok());
+    await screen.findByLabelText(/patient name/i);
+    await user.click(ok());
+    expect(screen.getByRole("alert").textContent).toMatch(/fill this in/i);
+  });
+
+  async function typeDob(user: User, value: string) {
+    await pasteNotes(user);
+    await user.click(ok());
+    await user.type(await screen.findByLabelText(/patient name/i), "Synthetic Patient");
+    await user.click(ok());
+    await user.type(await screen.findByLabelText(/date of birth/i), value);
+    await user.click(ok());
+  }
+
+  test("a year with a digit missing does not pass", async () => {
+    const user = userEvent.setup();
+    render(<PatientForm onSubmit={vi.fn()} />);
+    await typeDob(user, "0197-09-21");
+    expect(screen.getByRole("alert").textContent).toMatch(/check the year/i);
+    expect(screen.queryByRole("heading", { name: /blank insurance form/i })).toBeNull();
+  });
+
+  test("a date of birth in the future does not pass", async () => {
+    const user = userEvent.setup();
+    render(<PatientForm onSubmit={vi.fn()} />);
+    await typeDob(user, "2999-01-01");
+    expect(screen.getByRole("alert").textContent).toMatch(/future/i);
+  });
+
+  test("a real date of birth passes", async () => {
+    const user = userEvent.setup();
+    render(<PatientForm onSubmit={vi.fn()} />);
+    await typeDob(user, "1987-09-21");
+    expect(await title(/blank insurance form/i)).toBeTruthy();
+  });
+
+  test("nothing else about the patient is asked for", async () => {
+    const user = userEvent.setup();
+    render(<PatientForm onSubmit={vi.fn()} />);
+    await toFormScreen(user);
+    for (const label of [/nric/i, /phone/i, /address/i, /policy/i, /insurer/i]) {
+      expect(screen.queryByLabelText(label)).toBeNull();
+    }
+  });
+});
+
+describe("the blank form, last", () => {
+  test("one button until a form is chosen", async () => {
+    const user = userEvent.setup();
+    render(<PatientForm onSubmit={vi.fn()} />);
+    await toFormScreen(user);
+    expect(screen.queryByRole("button", { name: /fill the form/i })).toBeNull();
+    await sendForm(user);
+    expect(screen.getAllByRole("button", { name: /fill the form/i }).length).toBeGreaterThan(0);
   });
 
   test("what came back is reported, with how many questions", async () => {
     const user = userEvent.setup();
     render(<PatientForm onSubmit={vi.fn()} />);
+    await toFormScreen(user);
     await sendForm(user);
     expect(screen.getByText(/GHS claim form/)).toBeTruthy();
     expect(screen.getByText(/1 questions found/)).toBeTruthy();
@@ -84,406 +456,177 @@ describe("section 1 — the blank insurance form", () => {
   test("a form the server already knew says so", async () => {
     const user = userEvent.setup();
     render(<PatientForm onSubmit={vi.fn()} />);
+    await toFormScreen(user);
     await sendForm(user, { known: true });
-    expect(screen.getByText(/already known/i)).toBeTruthy();
+    expect(screen.getByText(/already in our bank/i)).toBeTruthy();
   });
 
-  test("the wrong form can be backed out of", async () => {
+  test("the card itself swaps in a different form", async () => {
     const user = userEvent.setup();
     render(<PatientForm onSubmit={vi.fn()} />);
+    await toFormScreen(user);
     await sendForm(user);
-
-    await user.click(screen.getByRole("button", { name: /use a different form/i }));
-    expect(formInput()).toBeTruthy();
-    expect(screen.queryByText(/questions found/i)).toBeNull();
+    vi.mocked(uploadForm).mockResolvedValue(uploaded({ display_name: "Second form" }) as never);
+    await user.upload(screen.getByLabelText(/change the blank form/i), pdf("second.pdf"));
+    expect(await screen.findByText(/second form/i, {}, { timeout: 3000 })).toBeTruthy();
   });
 
-  test("the insurer is asked for, never taken from the filename", async () => {
-    // It goes onto the claim as a demographic — copied deterministically,
-    // skipping the model AND the review confirm — so it must be typed by the
-    // person who knows, not guessed from what the file happened to be called.
-    vi.mocked(uploadForm).mockResolvedValue(uploaded() as never);
+  test("no insurer is asked for, and none is guessed from the filename", async () => {
     const user = userEvent.setup();
     render(<PatientForm onSubmit={vi.fn()} />);
-
-    await user.type(screen.getByLabelText(/insurer/i), "AIA");
-    await user.upload(formInput(), pdf("great_eastern_claim.pdf"));
-
-    await waitFor(() => expect(uploadForm).toHaveBeenCalled());
-    expect(vi.mocked(uploadForm).mock.calls[0][1]).toBe("AIA");
-  });
-
-  test("the doctor is told not to send a form they already filled in", () => {
-    render(<PatientForm onSubmit={vi.fn()} />);
-    expect(screen.getByText(/already filled in/i)).toBeTruthy();
+    await toFormScreen(user);
+    await sendForm(user, {}, pdf("great_eastern_claim.pdf"));
+    expect(vi.mocked(uploadForm).mock.calls[0][1]).toBe("");
   });
 
   test("a refusal from the server is shown rather than swallowed", async () => {
-    vi.mocked(uploadForm).mockRejectedValue(
-      new Error("That PDF is password-protected."),
-    );
+    vi.mocked(uploadForm).mockRejectedValue(new Error("That PDF is password-protected."));
     const user = userEvent.setup();
     render(<PatientForm onSubmit={vi.fn()} />);
-
+    await toFormScreen(user);
     await user.upload(formInput(), pdf());
     expect(await screen.findByText(/password-protected/i)).toBeTruthy();
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(formInput()).toBeTruthy();
   });
 });
 
 describe("what the doctor sees while the form is being read", () => {
-  /**
-   * A 7-page scan is seven model calls, so this line can be on screen for the
-   * better part of a minute. What matters is that it is not the LAST thing
-   * they see — a progress message with no ending is indistinguishable from a
-   * hang, and the doctor's next move is to click the thing again.
-   */
-
-  function deferred() {
-    let resolve!: (v: unknown) => void;
-    let reject!: (e: unknown) => void;
-    const promise = new Promise((res, rej) => {
-      resolve = res;
-      reject = rej;
+  test("a new form shows the server's stages, not a bare spinner", async () => {
+    vi.mocked(uploadForm).mockImplementation((_f, _i, onPhase) => {
+      onPhase?.("checking");
+      onPhase?.("new");
+      return new Promise(() => {});
     });
-    return { promise, resolve, reject };
-  }
-
-  test("the reading line appears, then is replaced by the result", async () => {
-    const gate = deferred();
-    vi.mocked(uploadForm).mockReturnValue(gate.promise as never);
     const user = userEvent.setup();
     render(<PatientForm onSubmit={vi.fn()} />);
-
+    await toFormScreen(user);
     await user.upload(formInput(), pdf());
-
-    // While it runs.
-    expect(screen.getByText(/reading the form/i)).toBeTruthy();
-
-    gate.resolve(uploaded({ fields: [uploaded().fields[0], uploaded().fields[0]] }));
-
-    // After. The line is GONE, and what replaced it says what was found —
-    // which is a better completion signal than "done" because it is also the
-    // thing the doctor needs to know.
-    expect(await screen.findByText(/2 questions found/i)).toBeTruthy();
-    expect(screen.queryByText(/reading the form/i)).toBeNull();
+    expect(await screen.findByText(/reading every page/i)).toBeTruthy();
+    expect(screen.getByText(/finding the boxes/i)).toBeTruthy();
   });
 
-  test("a failure also clears the reading line, and says why", async () => {
-    // The other way it can end. Leaving "Reading the form…" up next to an
-    // error would read as still working.
-    const gate = deferred();
-    vi.mocked(uploadForm).mockReturnValue(gate.promise as never);
+  test("a known form shows the short sequence instead", async () => {
+    vi.mocked(uploadForm).mockImplementation((_f, _i, onPhase) => {
+      onPhase?.("checking");
+      onPhase?.("known");
+      return new Promise(() => {});
+    });
     const user = userEvent.setup();
     render(<PatientForm onSubmit={vi.fn()} />);
-
+    await toFormScreen(user);
     await user.upload(formInput(), pdf());
-    expect(screen.getByText(/reading the form/i)).toBeTruthy();
-
-    gate.reject(new Error("That PDF is password-protected."));
-
-    expect(await screen.findByText(/password-protected/i)).toBeTruthy();
-    expect(screen.queryByText(/reading the form/i)).toBeNull();
+    expect(await screen.findByText(/found it/i)).toBeTruthy();
+    expect(screen.queryByText(/finding the boxes/i)).toBeNull();
   });
 
-  test("the picker is disabled while it reads, and usable again after", async () => {
-    // Re-attaching mid-read would start a second call on the same file.
-    const gate = deferred();
-    vi.mocked(uploadForm).mockReturnValue(gate.promise as never);
+  test("the last step is never shown done before the answer arrives", async () => {
+    vi.mocked(uploadForm).mockImplementation((_f, _i, onPhase) => {
+      onPhase?.("new");
+      return new Promise(() => {});
+    });
     const user = userEvent.setup();
     render(<PatientForm onSubmit={vi.fn()} />);
-
+    await toFormScreen(user);
     await user.upload(formInput(), pdf());
-    expect((formInput() as HTMLInputElement).disabled).toBe(true);
+    const lastStep = await screen.findByText(/checking everything lines up/i);
+    expect(lastStep.className).not.toContain("is-done");
+  });
 
-    gate.reject(new Error("nope"));
-    await waitFor(() => expect((formInput() as HTMLInputElement).disabled).toBe(false));
+  test("you cannot finish while it reads", async () => {
+    vi.mocked(uploadForm).mockImplementation(() => new Promise(() => {}));
+    const user = userEvent.setup();
+    render(<PatientForm onSubmit={vi.fn()} />);
+    await toFormScreen(user);
+    await user.upload(formInput(), pdf());
+    // No form is read yet, so there is no button to finish with at all.
+    expect(screen.queryByRole("button", { name: /fill the form/i })).toBeNull();
   });
 });
 
-describe("section 2 — how the doctor has the notes", () => {
-  test("the choice is asked before either input appears", () => {
-    render(<PatientForm onSubmit={vi.fn()} />);
-    expect(screen.getByRole("button", { name: /type or paste/i })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /upload documents/i })).toBeTruthy();
-    expect(screen.queryByRole("textbox", { name: /clinical notes/i })).toBeNull();
-  });
-
-  test("choosing paste gives a box to paste into", async () => {
-    const user = userEvent.setup();
-    render(<PatientForm onSubmit={vi.fn()} />);
-    await user.click(screen.getByRole("button", { name: /type or paste/i }));
-    expect(notesBox()).toBeTruthy();
-  });
-
-  test("choosing upload gives a file picker that takes several", async () => {
-    const user = userEvent.setup();
-    render(<PatientForm onSubmit={vi.fn()} />);
-    await user.click(screen.getByRole("button", { name: /upload documents/i }));
-    const input = screen.getByLabelText(/documents \(pdf\)/i) as HTMLInputElement;
-    expect(input.multiple).toBe(true);
-  });
-
-  test("a wrong choice can be backed out of", async () => {
-    const user = userEvent.setup();
-    render(<PatientForm onSubmit={vi.fn()} />);
-
-    await user.click(screen.getByRole("button", { name: /upload documents/i }));
-    await user.click(screen.getByRole("button", { name: /a different way/i }));
-
-    expect(screen.getByRole("button", { name: /type or paste/i })).toBeTruthy();
-    expect(screen.queryByLabelText(/documents \(pdf\)/i)).toBeNull();
-  });
-
-  test("going back keeps what was already entered", async () => {
-    // Nothing is discarded by changing the answer — it is the same box either
-    // way — so the back button needs no warning and must not act like one.
-    const user = userEvent.setup();
-    render(<PatientForm onSubmit={vi.fn()} />);
-
-    await user.click(screen.getByRole("button", { name: /type or paste/i }));
-    await user.type(notesBox(), "Seen 03/07/2026, acute tonsillitis.");
-    await user.click(screen.getByRole("button", { name: /a different way/i }));
-    await user.click(screen.getByRole("button", { name: /upload documents/i }));
-
-    expect((notesBox() as HTMLTextAreaElement).value).toContain("acute tonsillitis");
-  });
-});
-
-describe("attaching documents", () => {
-  async function chooseUpload(user: ReturnType<typeof userEvent.setup>) {
-    await user.click(screen.getByRole("button", { name: /upload documents/i }));
-    return screen.getByLabelText(/documents \(pdf\)/i);
-  }
-
-  test("the extracted text lands in the box for checking", async () => {
-    // Shown, not sent onward. A PDF's text layer is not always what the page
-    // looks like, and this box is what redaction searches through.
-    vi.mocked(extractNote).mockResolvedValue("Dx acute tonsillitis. MC 2 days.");
-    const user = userEvent.setup();
-    render(<PatientForm onSubmit={vi.fn()} />);
-
-    await user.upload(await chooseUpload(user), pdf("discharge.pdf"));
-    await waitFor(() =>
-      expect((notesBox() as HTMLTextAreaElement).value).toContain("acute tonsillitis"),
-    );
-  });
-
-  test("several documents are read, and all of them are kept", async () => {
-    // A discharge summary, an operation record and a referral are one
-    // consultation's worth of evidence. Making the doctor choose between them
-    // means the mapper answering from a fraction of what they have.
-    vi.mocked(extractNote)
-      .mockResolvedValueOnce("Discharge summary text.")
-      .mockResolvedValueOnce("Operation record text.");
-    const user = userEvent.setup();
-    render(<PatientForm onSubmit={vi.fn()} />);
-
-    await user.upload(await chooseUpload(user), [
-      pdf("discharge.pdf"),
-      pdf("operation.pdf"),
-    ]);
-
-    await waitFor(() => expect(extractNote).toHaveBeenCalledTimes(2));
-    const value = (notesBox() as HTMLTextAreaElement).value;
-    expect(value).toContain("Discharge summary text.");
-    expect(value).toContain("Operation record text.");
-  });
-
-  test("each attachment is listed by name", async () => {
-    vi.mocked(extractNote).mockResolvedValue("text");
-    const user = userEvent.setup();
-    render(<PatientForm onSubmit={vi.fn()} />);
-
-    await user.upload(await chooseUpload(user), [
-      pdf("discharge.pdf"),
-      pdf("referral.pdf"),
-    ]);
-    expect(await screen.findByText("discharge.pdf")).toBeTruthy();
-    expect(screen.getByText("referral.pdf")).toBeTruthy();
-  });
-
-  test("one unreadable document does not cost the others", async () => {
-    vi.mocked(extractNote)
-      .mockRejectedValueOnce(new Error("There is no readable text in that PDF."))
-      .mockResolvedValueOnce("Operation record text.");
-    const user = userEvent.setup();
-    render(<PatientForm onSubmit={vi.fn()} />);
-
-    await user.upload(await chooseUpload(user), [pdf("scan.pdf"), pdf("operation.pdf")]);
-
-    expect(await screen.findByText(/scan\.pdf: .*no readable text/i)).toBeTruthy();
-    await waitFor(() =>
-      expect((notesBox() as HTMLTextAreaElement).value).toContain(
-        "Operation record text.",
-      ),
-    );
-  });
-
-  test("an attachment is added to what was typed, never over it", async () => {
-    vi.mocked(extractNote).mockResolvedValue("Discharge summary text.");
-    const user = userEvent.setup();
-    render(<PatientForm onSubmit={vi.fn()} />);
-
-    await user.click(screen.getByRole("button", { name: /type or paste/i }));
-    await user.type(notesBox(), "Typed consultation.");
-    await user.click(screen.getByRole("button", { name: /a different way/i }));
-    await user.upload(await chooseUpload(user), pdf("discharge.pdf"));
-
-    await waitFor(() =>
-      expect((notesBox() as HTMLTextAreaElement).value).toContain("Discharge summary"),
-    );
-    expect((notesBox() as HTMLTextAreaElement).value).toContain("Typed consultation.");
-  });
-});
-
-describe("checking where the boxes are, on a form read from a scan", () => {
-  test("a scanned form offers the check, and says why", async () => {
-    const user = userEvent.setup();
-    render(<PatientForm onSubmit={vi.fn()} />);
-    await sendForm(user, { fill_mode: "overlay" });
-
-    expect(screen.getByText(/that form is a scan/i)).toBeTruthy();
-    expect(
-      screen.getByRole("button", { name: /where the answers will go/i }),
-    ).toBeTruthy();
-  });
-
-  test("a fillable form does not offer it", async () => {
-    // Its PDF stated where its own boxes are. An offer to check something that
-    // cannot be wrong teaches the doctor to click past the one that can.
-    const user = userEvent.setup();
-    render(<PatientForm onSubmit={vi.fn()} />);
-    await sendForm(user, { fill_mode: "acroform" });
-    expect(screen.queryByText(/that form is a scan/i)).toBeNull();
-  });
-
-  test("the proof sheet is fetched for the form that was uploaded", async () => {
-    vi.mocked(formProof).mockResolvedValue(
-      new Blob(["%PDF-"], { type: "application/pdf" }),
-    );
-    globalThis.URL.createObjectURL = vi.fn(() => "blob:proof");
-    globalThis.URL.revokeObjectURL = vi.fn();
-    const open = vi.fn();
-    vi.stubGlobal("open", open);
-
-    const user = userEvent.setup();
-    render(<PatientForm onSubmit={vi.fn()} />);
-    await sendForm(user, { fill_mode: "overlay" });
-    await user.click(screen.getByRole("button", { name: /where the answers will go/i }));
-
-    await waitFor(() => expect(formProof).toHaveBeenCalledWith(uploaded().form_id));
-    // A tab, not a download: putting it in Downloads beside the real filled
-    // forms invites printing and signing the wrong one.
-    expect(open).toHaveBeenCalled();
-    vi.unstubAllGlobals();
-  });
-});
-
-describe("what still has to be true before anything is mapped", () => {
-  test("the form is named among what is still missing", () => {
-    render(<PatientForm onSubmit={vi.fn()} />);
-    const submit = screen.getByRole("button", { name: /read the notes/i });
-    expect((submit as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText(/still needed/i).textContent).toContain(
-      "the blank insurance form",
-    );
-  });
-
-  test("a complete claim reaches onSubmit with the uploaded form and typed insurer", async () => {
-    const onSubmit = vi.fn();
+describe("filling", () => {
+  async function complete(onSubmit: ReturnType<typeof vi.fn>, over = {}) {
     const user = userEvent.setup();
     render(<PatientForm onSubmit={onSubmit} />);
+    await toFormScreen(user);
+    await sendForm(user, over);
+    await user.click(ok());
+  }
 
-    await user.type(screen.getByLabelText(/insurer/i), "Prudential");
-    await sendForm(user);
-
-    await user.click(screen.getByRole("button", { name: /type or paste/i }));
-    await user.type(notesBox(), "Seen 03/07/2026, acute tonsillitis.");
-
-    await user.type(screen.getByLabelText(/patient name/i), "Synthetic Patient");
-    await user.type(screen.getByLabelText(/nric/i), "S8012345D");
-    await user.type(screen.getByLabelText(/date of birth/i), "1978-03-14");
-    await user.click(screen.getByRole("button", { name: /read the notes/i }));
-
-    expect(onSubmit).toHaveBeenCalled();
+  test("a complete claim reaches onSubmit with only what was typed", async () => {
+    const onSubmit = vi.fn();
+    await complete(onSubmit);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
     const [formId, patient] = onSubmit.mock.calls[0];
     expect(formId).toBe(uploaded().form_id);
-    expect(patient.insurer).toBe("Prudential");
+    expect(patient).toMatchObject({
+      full_name: "Synthetic Patient",
+      dob: "1978-03-14",
+      nric: null,
+      phone: null,
+      address: null,
+      policy_number: null,
+      insurer: "",
+    });
     expect(patient.clinical_text).toContain("acute tonsillitis");
   });
-});
-
-describe("what has to travel with the claim", () => {
-  /**
-   * The bug of 2026-08-18: `unknown form_id: upload_9868ee…`. The server
-   * derived a schema, handed back an id for it, and threw it away — nothing
-   * had been banked because no Blob store existed. A doctor lost a whole
-   * typed-in claim to a storage decision.
-   *
-   * So the schema and the blank PDF go WITH the claim. This browser is the
-   * only thing that reliably still has them.
-   */
-
-  async function completeClaim(onSubmit: ReturnType<typeof vi.fn>, over = {}) {
-    const user = userEvent.setup();
-    render(<PatientForm onSubmit={onSubmit} />);
-
-    vi.mocked(uploadForm).mockResolvedValue(uploaded(over) as never);
-    await user.upload(formInput(), pdf("blank_form.pdf"));
-    await screen.findByText(/questions found/i);
-
-    await user.click(screen.getByRole("button", { name: /type or paste/i }));
-    await user.type(notesBox(), "Seen 03/07/2026, acute tonsillitis.");
-    await user.type(screen.getByLabelText(/patient name/i), "Synthetic Patient");
-    await user.type(screen.getByLabelText(/nric/i), "S8012345D");
-    await user.type(screen.getByLabelText(/date of birth/i), "1978-03-14");
-    await user.click(screen.getByRole("button", { name: /read the notes/i }));
-  }
 
   test("an uploaded form sends its schema and the file back", async () => {
     const onSubmit = vi.fn();
-    await completeClaim(onSubmit);
-
+    await complete(onSubmit);
     const carried = onSubmit.mock.calls[0][2];
     expect(carried.schema).toEqual(uploaded().schema);
-    expect(carried.blankForm).toBeInstanceOf(File);
     expect(carried.blankForm.name).toBe("blank_form.pdf");
   });
 
   test("a form the repo already describes sends neither", async () => {
-    // The server has it. Shipping a schema and a multi-megabyte PDF back for
-    // a form every deployment already holds is bytes for nothing.
     const onSubmit = vi.fn();
-    await completeClaim(onSubmit, { schema: null });
-
+    await complete(onSubmit, { schema: null });
     const carried = onSubmit.mock.calls[0][2];
     expect(carried.schema).toBeNull();
     expect(carried.blankForm).toBeNull();
   });
 
-  test("backing out of the form drops the file with it", async () => {
-    const onSubmit = vi.fn();
+  test("while mapping, timed steps replace the question", () => {
+    render(<PatientForm onSubmit={vi.fn()} busy />);
+    expect(screen.getByRole("heading", { name: /filling in the form/i })).toBeTruthy();
+    expect(screen.getByText(/removing the patient's name/i)).toBeTruthy();
+  });
+
+  test("the wait says how long it usually takes", () => {
+    render(<PatientForm onSubmit={vi.fn()} busy />);
+    expect(screen.getByText(/usually under a minute/i)).toBeTruthy();
+  });
+
+  test("past the usual time it says it is still working, not just spinning", () => {
+    vi.useFakeTimers();
+    try {
+      render(<PatientForm onSubmit={vi.fn()} busy />);
+      // A step's timer is set after the one before it renders, so step through.
+      for (let i = 0; i < 60; i++) act(() => vi.advanceTimersByTime(5_000));
+      expect(screen.getByText(/longer than usual.*still working/i)).toBeTruthy();
+      // Every step before the last has been ticked off by then.
+      expect(screen.getAllByText("✓")).toHaveLength(4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test("estimates read in minutes past one minute", () => {
+    expect(estimateText(40_000)).toBe("Usually under a minute.");
+    expect(estimateText(110_000)).toBe("Usually about 2 minutes.");
+  });
+
+  test("a mapping failure is shown on the last question, and can be retried", async () => {
     const user = userEvent.setup();
-    render(<PatientForm onSubmit={onSubmit} />);
+    const { rerender } = render(<PatientForm onSubmit={vi.fn()} />);
+    await toFormScreen(user);
+    await sendForm(user);
 
-    vi.mocked(uploadForm).mockResolvedValue(uploaded() as never);
-    await user.upload(formInput(), pdf("first.pdf"));
-    await screen.findByText(/questions found/i);
-    await user.click(screen.getByRole("button", { name: /use a different form/i }));
-
-    vi.mocked(uploadForm).mockResolvedValue(uploaded() as never);
-    await user.upload(formInput(), pdf("second.pdf"));
-    await screen.findByText(/questions found/i);
-
-    await user.click(screen.getByRole("button", { name: /type or paste/i }));
-    await user.type(notesBox(), "Seen 03/07/2026.");
-    await user.type(screen.getByLabelText(/patient name/i), "Synthetic Patient");
-    await user.type(screen.getByLabelText(/nric/i), "S8012345D");
-    await user.type(screen.getByLabelText(/date of birth/i), "1978-03-14");
-    await user.click(screen.getByRole("button", { name: /read the notes/i }));
-
-    // The second form's file, not the first. A stale blank paired with a fresh
-    // schema is refused by the server, but arriving there at all is a bug.
-    expect(onSubmit.mock.calls[0][2].blankForm.name).toBe("second.pdf");
+    rerender(<PatientForm onSubmit={vi.fn()} busy />);
+    rerender(<PatientForm onSubmit={vi.fn()} error="LLM call failed" />);
+    expect(screen.getByRole("alert").textContent).toContain("LLM call failed");
+    expect(screen.getByText(/GHS claim form/)).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /fill the form/i }).length).toBeGreaterThan(0);
   });
 });

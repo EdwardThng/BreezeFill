@@ -1161,6 +1161,20 @@ schema's shape, the count says there is enough evidence for the rate to mean
 anything. Consequence to accept: a note that yielded one or two values gets no
 autofill at all.
 
+**The PDF claim page asks for name and date of birth only (2026-12-09).** The
+owner's call, made with the page's one-question-per-screen redesign. Both stay
+required because both are the pass-1 redaction dictionary and neither has a
+shape. NRIC, phone, address, policy number and insurer are no longer asked;
+`PatientRecord.nric` is optional and pass 1 skips it when blank (an empty NRIC
+had made the pattern `\b\b`, which shreds the note). The cost — those form
+boxes come back blank, and an address or policy number in the note now relies
+on the pass-3 sweep — and the fix (parse them out of the notes with
+`demographics.py`) are in `TODO.md`.
+Those blank boxes are held, not settled: `assemble_claim` returns an empty
+demographic row as `missing` with `needs_review`, so the review screen shows it
+unconfirmed instead of printing an empty box nobody looked at. `/map-live`
+shares that path, so a blank phone or policy row is held there too.
+
 ## Design decisions not yet resolved
 
 *Open on purpose. Each was left rather than guessed, and each names what would
@@ -1210,3 +1224,33 @@ is listed here rather than fixed because every candidate discriminator trades
 one false-positive class for another, and choosing between them from a verbal
 description of ClaimEZ is how the wrong one gets locked in. **Three open
 questions now wait on the same dump**; this is the third.
+
+**A follow-up's answer is never dropped by the server (2026-12-10).** A
+schema field may carry `depends_on: {field, equals}` ("18a) If yes,
+elaborate" opens on 18a's Yes). The model sees it as `only_if`. When the
+model answers the parent "No" and still fills the follow-up from the notes,
+one of the two is wrong and only the doctor can say which, so
+`_reconcile_follow_ups` holds BOTH rows with a reason and blanks neither.
+Details in the notes also stop a `default_if_unmentioned` "No" being
+proposed, because that default means the notes are silent. Greying is the
+review page's job, worked out live from the parent's answer and never
+written into the follow-up's value; details stay on show until the doctor
+confirms the "No". `/forms/{id}/pdf` does not enforce the link: it writes
+what the doctor sent, since overriding on purpose is theirs to do. Links are
+hand-written and refused at load if broken; uploaded forms get none yet.
+
+**An uploaded note is shown as its own pages; what is sent is still the
+server's text (2026-12-10).** On the website's `#/app`, the notes beside the
+name, the DOB and the review are the uploaded PDFs drawn by pdf.js
+(`frontend/src/NotesPane.tsx`), with each answer's source highlighted on the
+page. The pages are display only. The model still receives the text
+`note_intake.py` extracted, byte for byte, and the highlights are still
+offsets into that text: the page's characters are lined up with it on
+visible characters alone (`notePages.ts`, since the two extractors disagree
+only about whitespace). Any disagreement shows that document as text rather
+than drawing a highlight in the wrong place, and so do pasted notes and a
+document edited after it was read. Sending the PDF itself to the model was
+considered and rejected: a blur leaves the text layer underneath, real
+redaction of a page is image-level, and pass 1/2 and the sweep can only find
+what is in text. The PDF bytes are held in the tab's memory and sent
+nowhere new; pdf.js loads only when a document is first shown.

@@ -114,6 +114,16 @@ def test_map_returns_review_rows(stub_llm):
         assert identifier not in stub_llm["redacted_text"]
 
 
+
+def test_map_takes_a_patient_with_only_name_and_dob(stub_llm):
+    # The PDF claim page asks for name and date of birth only. An NRIC in the
+    # note must still be redacted before the model sees it.
+    patient = {k: v for k, v in PATIENT.items() if k not in ("nric", "phone")}
+    response = client.post("/map", json={"form_id": FORM, "patient": {**patient, "insurer": ""}})
+    assert response.status_code == 200, response.text
+    for identifier in ("Tan Wei Ming", "S1234567A", "14/03/1962"):
+        assert identifier not in stub_llm["redacted_text"]
+
 def test_unknown_form_404():
     assert client.post("/map", json={"form_id": "nope", "patient": PATIENT}).status_code == 404
     assert client.post("/forms/nope/pdf", json={"values": {}}).status_code == 404

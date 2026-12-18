@@ -30,7 +30,9 @@ class PatientRecord(BaseModel):
     # Structured demographics — the redaction dictionary AND the direct-copy
     # form values. The LLM never sees these.
     full_name: str
-    nric: str
+    # Optional: the PDF claim page asks only for name and date of birth. An
+    # NRIC in the note is still caught by pass 2's shape pattern.
+    nric: str | None = None
     dob: date
     phone: str | None = None
     address: str | None = None
@@ -161,14 +163,17 @@ def _pass1_known_identifiers(record: PatientRecord, text: str) -> tuple[str, dic
     canonical_dob = f"{record.dob.day:02d}/{record.dob.month:02d}/{record.dob.year}"
     redaction_map: dict[str, str] = {
         "[PATIENT]": record.full_name,
-        "[NRIC]": record.nric.replace(" ", "").upper(),
         "[DOB]": canonical_dob,
     }
     hits: set[str] = set()
 
     # Most-specific first, so e.g. the NRIC inside an address line is
-    # tokenized before the address pattern runs.
-    text = _apply(_nric_regex(record.nric), "[NRIC]", text, hits)
+    # tokenized before the address pattern runs. Skipped when blank: an empty
+    # NRIC makes the pattern r"\b\b", which matches at every word boundary.
+    nric = (record.nric or "").replace(" ", "").upper()
+    if nric:
+        redaction_map["[NRIC]"] = nric
+        text = _apply(_nric_regex(nric), "[NRIC]", text, hits)
     if record.phone:
         redaction_map["[PHONE]"] = record.phone
         text = _apply(_phone_regex(record.phone), "[PHONE]", text, hits)

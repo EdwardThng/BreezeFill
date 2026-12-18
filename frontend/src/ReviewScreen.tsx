@@ -25,6 +25,10 @@ const STATUS: Record<FieldStatus, { label: string; note: string }> = {
     note: "This wasn't in the notes. Type it in, or leave it blank to fill by hand.",
   },
   demographic: { label: "From patient details", note: "Copied from what you entered." },
+  default: {
+    label: "Usual answer",
+    note: "Your notes don't mention this, so it's set to the usual answer. Please check it.",
+  },
 };
 
 const MONTH_NAMES = [

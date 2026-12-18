@@ -139,7 +139,7 @@ def test_output_schema_covers_llm_fields_only():
         "diagnosis_primary", "date_first_consult", "symptoms_preexisting",
     }
     assert item["additionalProperties"] is False
-    assert set(item["required"]) == {"id", "value", "status", "source", "reasoning"}
+    assert set(item["required"]) == {"id", "value", "status", "sources", "reasoning"}
     # Values are always strings; checkbox booleans travel as "true"/"false".
     assert item["properties"]["value"] == {"type": "string"}
 
@@ -425,7 +425,9 @@ def test_an_extracted_date_still_needs_review():
             value="03/07/2026", status="extracted", source="First seen 03/07/2026"
         ),
         "diagnosis_primary": FieldAnswer(
-            value="Acute appendicitis", status="extracted", source="Dx: appendicitis"
+            # Quoted as the note words it: a quote the note does not contain
+            # is itself a reason to hold the row (test_form_review_mapping).
+            value="Acute appendicitis", status="extracted", source="Dx: acute appendicitis"
         ),
     }
     by_id = {r.field_id: r for r in assemble_claim(SAMPLE_SCHEMA, make_record(), answers, {})}
@@ -470,7 +472,9 @@ def test_a_day_over_twelve_reads_the_same_to_everyone_and_is_not_held():
     # ...and the same for a demographic date: 14/03/1962 is unambiguous too.
     by_id = {
         r.field_id: r
-        for r in assemble_claim(SAMPLE_SCHEMA, make_record(), answers, {})
+        for r in assemble_claim(
+            SAMPLE_SCHEMA, make_record(clinical_text="First seen 25/07/2026."), answers, {}
+        )
     }
 
     assert by_id["date_first_consult"].needs_review is False
@@ -904,7 +908,7 @@ def test_an_inferred_answer_is_asked_for_a_quote_too():
     # from, or to leave source empty because the value is not written there.
     # Either way the pane went blank on exactly the rows that matter.
     prompt = SYSTEM_PROMPT.lower()
-    assert "source is a quote" in prompt
+    assert "sources are quotes" in prompt
     assert '"inferred" exactly as much as' in prompt
     # And the division of labour between the two fields is spelled out, since
     # the failure was the model putting the substance in reasoning and
@@ -922,3 +926,43 @@ def test_symptom_timing_is_never_inferred():
     # decided by exactly this number.
     assert "symptom" in SYSTEM_PROMPT.lower()
     assert "never infer" in SYSTEM_PROMPT.lower()
+
+
+# A blank demographic is held for the doctor, never waved through.
+#
+# The website's claim page asks for the name and date of birth only, so NRIC,
+# phone, address and policy number now arrive as None. A row with no value
+# that still says "demographic, settled" starts confirmed on the review screen
+# and prints as an empty box the doctor was never shown.
+
+NRIC_SCHEMA = FormSchema.model_validate(
+    {
+        "form_id": "nric_probe_v1",
+        "pdf_path": "forms/dev_sample.pdf",
+        "fields": [
+            {
+                "id": "patient_nric",
+                "pdf_field_name": "Text_NRIC",
+                "type": "text",
+                "source": "demographics.nric",
+            },
+        ],
+    }
+)
+
+
+def test_a_blank_demographic_is_held_for_the_doctor():
+    [row] = assemble_claim(NRIC_SCHEMA, make_record(nric=None), {}, {})
+
+    assert row.value is None
+    assert row.status == "missing"
+    assert row.needs_review is True
+
+
+def test_a_given_demographic_is_still_settled():
+    # The positive case: a value the doctor typed is copied and not re-asked.
+    [row] = assemble_claim(NRIC_SCHEMA, make_record(nric="S1234567A"), {}, {})
+
+    assert row.value == "S1234567A"
+    assert row.status == "demographic"
+    assert row.needs_review is False

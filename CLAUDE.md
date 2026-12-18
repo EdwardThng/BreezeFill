@@ -309,6 +309,9 @@ is acceptable. See **Working style** at the end of this file.
 - Never let a cache become the only home for something a later request needs.
   If losing it 404s a doctor mid-claim, it is not a cache — give the client the
   copy and let the cache be an optimisation.
+- Give every printed answer cell its own box — one label, one cell, one
+  answer. A box with a ruled line inside it is two boxes; check by scanning the
+  page image, not by eye (the bank and cheque rows each shipped as one box).
 
 ---
 

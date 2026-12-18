@@ -1,4 +1,4 @@
-import type { ClaimResponse, FormInfo, PatientInput, UploadedForm } from "./types";
+import type { ClaimResponse, FormInfo, FormLayout, PatientInput, UploadedForm } from "./types";
 
 // Empty means "same origin", which is right when the backend serves this
 // bundle. Set VITE_API_URL at build time when the site is hosted separately —
@@ -49,6 +49,31 @@ export async function mapClaim(
       // keeps no copy between requests unless a bank is provisioned, and a
       // doctor should not lose a typed-in claim to a storage decision.
       body: JSON.stringify({ form_id: formId, patient, schema: schema ?? null }),
+    }),
+  );
+  return res.json();
+}
+
+/**
+ * The blank form's pages as images, and where every field's box is on them.
+ *
+ * Carries no patient data and makes no model call, so it runs beside mapClaim
+ * rather than after it. An uploaded form needs its schema and file sent back,
+ * exactly as fillPdf does; a form this repo describes needs neither.
+ */
+export async function getLayout(
+  formId: string,
+  schema?: unknown | null,
+  blankForm?: File | null,
+): Promise<FormLayout> {
+  const res = await ensureOk(
+    await fetch(`${API_BASE}/forms/${encodeURIComponent(formId)}/layout`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        schema: schema ?? null,
+        pdf_base64: blankForm ? await fileToBase64(blankForm) : null,
+      }),
     }),
   );
   return res.json();
@@ -160,11 +185,19 @@ async function sha256(file: File): Promise<string> {
  * The PDF must be BLANK. The server refuses one that already has answers in
  * it — that is a patient's completed claim, and this is the one route in the
  * product that keeps what it is given.
+ *
+ * `onPhase` says which of the two it turned out to be, as soon as that is
+ * known, so the page can show a short wait for a known form and a long one for
+ * a new one.
  */
+export type UploadPhase = "checking" | "known" | "new";
+
 export async function uploadForm(
   file: File,
   insurer: string,
+  onPhase?: (phase: UploadPhase) => void,
 ): Promise<UploadedForm> {
+  onPhase?.("checking");
   try {
     const known = await fetch(
       `${API_BASE}/forms/known?filename=${encodeURIComponent(file.name)}`,
@@ -174,7 +207,10 @@ export async function uploadForm(
         body: JSON.stringify({ sha256: await sha256(file) }),
       },
     );
-    if (known.ok) return known.json();
+    if (known.ok) {
+      onPhase?.("known");
+      return known.json();
+    }
     // Anything else — a 404 saying nobody has sent this form in, or a network
     // fault — falls through to the upload. This is an optimisation, and an
     // optimisation that can fail the request is a liability rather than a win.
@@ -182,6 +218,7 @@ export async function uploadForm(
     // Deliberately swallowed, same reason.
   }
 
+  onPhase?.("new");
   const res = await ensureOk(
     await fetch(`${API_BASE}/forms/upload`, {
       method: "POST",

@@ -21,7 +21,7 @@ import re
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, Field, model_validator
 
 from overlay_fill import FieldBox
 from redaction import PatientRecord, remerge
@@ -55,10 +55,16 @@ string; date: DD/MM/YYYY; checkbox: "true" or "false" — UNLESS the field lists
 type, checkbox included)
 - status: "extracted" (directly stated in the notes) | "inferred" (a \
 reasonable clinical inference from the notes) | "missing" (not determinable)
-- source: the verbatim snippet from the notes that supports the value, or \
-an empty string when status is "missing"
+- sources: the verbatim snippets from the notes that support the value, as a \
+list — one quote per fact the value rests on. A value built from two \
+statements (an admission period from the admission date and the discharge \
+date, a treatment from two lines of the plan) has two quotes, one for each. \
+Each quote is one contiguous stretch of the notes copied character for \
+character: never join two stretches with "..." or any other mark, and never \
+shorten a quote to a bare date or number that could appear elsewhere in the \
+notes — take the words around it too. An empty list when status is "missing".
 - reasoning: ONLY when status is "inferred", one sentence saying why that \
-value follows from that snippet — naming the value and what it was worked out \
+value follows from those snippets — naming the value and what it was worked out \
 from. Empty string for "extracted" and "missing". An extracted value is \
 already in its snippet and needs no argument; an inferred one is not, and the \
 doctor is signing it as their own clinical statement, so they have to be able \
@@ -76,12 +82,12 @@ Rules:
 - When in doubt, return "missing". Ambiguity, a plausible-but-unstated \
 detail, or a value you would have to reason towards are all "missing".
 - Use "extracted" only when the notes state the answer directly, and quote \
-that statement verbatim in source.
-- source is a QUOTE, for "inferred" exactly as much as for "extracted". Copy \
-it out of the notes character for character — never paraphrase it, never \
-describe it, never leave it empty because the value is not written in there. \
-An inferred value was worked out FROM a sentence, and that sentence is what \
-goes in source; what you worked out goes in reasoning. The doctor is shown \
+that statement verbatim in sources.
+- sources are QUOTES, for "inferred" exactly as much as for "extracted". Copy \
+each out of the notes character for character — never paraphrase it, never \
+describe it, never leave the list empty because the value is not written in \
+there. An inferred value was worked out FROM a sentence, and that sentence is \
+what goes in sources; what you worked out goes in reasoning. The doctor is shown \
 the note with your quote marked in it, so a quote that is not in the notes \
 word for word cannot be marked at all, and the value arrives looking as \
 though it came from nowhere.
@@ -115,12 +121,24 @@ character for character. Do not paraphrase, reorder or abbreviate an option, \
 and do not answer with wording the form does not offer. If none of the options \
 is right, the field is "missing" — a near-miss is rejected, not rounded to the \
 closest one.
+- A field with "only_if" is a follow-up ("If yes, elaborate"): it applies only \
+when the field it names has the answer given. If the notes support a different \
+answer to that field, the follow-up is "missing". Answer the two consistently: \
+never "No" to a question whose follow-up you have filled in.
 """
 
 
 class MappingError(Exception):
     """LLM call failed or returned unusable output. Message must never
     contain clinical text or patient data."""
+
+
+class FollowUp(BaseModel):
+    """Which question a follow-up hangs on, and the answer that opens it."""
+
+    field: str
+    # An option of the parent, verbatim, or True for a lone tick box.
+    equals: str | bool
 
 
 class FormField(BaseModel):
@@ -164,6 +182,55 @@ class FormField(BaseModel):
     # whatever `<legend>` the learn-mode dumper recorded for that step.
     step: str | None = None
 
+    # --- What the form-shaped review page needs. All optional: a schema that
+    # sets none of them behaves exactly as it did.
+
+    # Who writes this box. Anything but "doctor" is shown greyed out on the
+    # review page — still fillable by the clinic, never sent to the model.
+    #
+    # SET BY A PERSON, NEVER BY A MODEL. A wrong grey hides a question the
+    # doctor has to answer and does not block the download, so it is the one
+    # mistake the page cannot surface. The default is the doctor's, which is
+    # the safe direction: a box wrongly left as theirs shows red and costs a
+    # glance.
+    filled_by: Literal["doctor", "patient", "employer"] = "doctor"
+    # A signature, a date beside one, or a stamp. Drawn, never typed into.
+    signature: bool = False
+    # Where each option's own printed tick box is, for an overlay form whose
+    # question is answered by ticking. Keys are options, verbatim.
+    option_boxes: dict[str, FieldBox] = {}
+    # How many printed character squares the box is divided into (an ICD code,
+    # an account number). The ruled lines between them are part of one answer,
+    # not boundaries between answers.
+    comb: int | None = Field(default=None, ge=2)
+    # The box spans several ruled writing lines. Horizontal rules inside it are
+    # writing lines, not boundaries between answers.
+    multiline: bool = False
+    # The answer proposed when the notes do not mention the question at all —
+    # "No" for "has the patient claimed from another insurer?". Only ever
+    # offered as a held answer the doctor clicks; never settled on its own.
+    default_if_unmentioned: str | None = None
+    # One line for the margin, written by whoever wrote the schema: "Only if
+    # the patient is a dependant."
+    hint: str | None = None
+    # A follow-up ("18a) If yes, elaborate") applies only when another question
+    # has one particular answer. The model is told, the two answers are
+    # reconciled after it replies (see _reconcile_follow_ups), and the review
+    # page greys the follow-up while its parent says otherwise.
+    depends_on: FollowUp | None = None
+
+    @model_validator(mode="after")
+    def _check_review_shape(self) -> FormField:
+        if self.source.startswith("demographics.") and (self.filled_by != "doctor" or self.signature):
+            # Copied from what the doctor typed, so theirs by definition.
+            raise ValueError(f"demographic field {self.id!r} cannot be someone else's box")
+        stray = sorted(set(self.option_boxes) - set(self.options))
+        if stray:
+            raise ValueError(f"field {self.id!r} has tick boxes for undeclared options: {stray}")
+        if self.default_if_unmentioned is not None and self.default_if_unmentioned not in self.options:
+            raise ValueError(f"field {self.id!r} defaults to an answer it does not offer")
+        return self
+
     @property
     def display_label(self) -> str:
         if self.label:
@@ -199,7 +266,14 @@ class FormSchema(BaseModel):
 
     @property
     def llm_fields(self) -> list[FormField]:
-        return [f for f in self.fields if f.source == "llm"]
+        # Only the doctor's boxes. A patient's or employer's box is never sent
+        # to the model even if its source was left as "llm" — who writes a box
+        # is decided by the schema, and the model is not asked.
+        return [
+            f
+            for f in self.fields
+            if f.source == "llm" and f.filled_by == "doctor" and not f.signature
+        ]
 
     @property
     def boxes(self) -> dict[str, FieldBox]:
@@ -228,6 +302,39 @@ class FormSchema(BaseModel):
                 raise ValueError(f"acroform field {field.id!r} has no pdf_field_name")
         return self
 
+    @model_validator(mode="after")
+    def _check_follow_ups(self) -> FormSchema:
+        """A follow-up must hang on a real question, by an answer it offers.
+
+        Refused at load rather than ignored: a link to nothing would leave the
+        follow-up permanently open or permanently grey, and neither looks wrong
+        on the page.
+        """
+        by_id = {f.id: f for f in self.fields}
+        for field in self.fields:
+            link = field.depends_on
+            if link is None:
+                continue
+            parent = by_id.get(link.field)
+            if parent is None or parent is field:
+                raise ValueError(f"field {field.id!r} depends on {link.field!r}, which is not another question")
+            if parent.options:
+                ok = isinstance(link.equals, str) and link.equals in parent.options
+            else:
+                ok = parent.type == "checkbox" and link.equals is True
+            if not ok:
+                raise ValueError(f"field {field.id!r} opens on an answer {link.field!r} does not offer")
+            seen = {field.id}
+            step = parent
+            while step.depends_on is not None:
+                if step.id in seen:
+                    raise ValueError(f"follow-ups from {field.id!r} go round in a circle")
+                seen.add(step.id)
+                step = by_id[step.depends_on.field]
+            if step.id in seen:
+                raise ValueError(f"follow-ups from {field.id!r} go round in a circle")
+        return self
+
 
 def _remerged_or_none(text: str | None, redaction_map: dict[str, str]) -> str | None:
     """A supporting string, restored to the doctor's own words — or nothing.
@@ -246,10 +353,24 @@ def _remerged_or_none(text: str | None, redaction_map: dict[str, str]) -> str | 
 class FieldAnswer(BaseModel):
     value: str | bool | None
     status: Literal["extracted", "inferred", "missing"]
+    # Every quote the value rests on, in the model's order. An admission
+    # period is two dates from two sentences, and a single string could only
+    # ever point at one of them.
+    sources: list[str] = []
+    # The first quote, kept because the extension panel reads one string.
+    # Derived from `sources` unless given; given alone, it becomes the list.
     source: str | None = None
     # Why an inferred value follows from the sentence it quotes. Only ever set
     # for status="inferred" — see assemble_claim, which drops it otherwise.
     reasoning: str | None = None
+
+    @model_validator(mode="after")
+    def _one_source_of_truth(self) -> FieldAnswer:
+        if self.sources and self.source is None:
+            self.source = self.sources[0]
+        elif self.source and not self.sources:
+            self.sources = [self.source]
+        return self
 
 
 class MappedField(BaseModel):
@@ -263,11 +384,23 @@ class MappedField(BaseModel):
     label: str
     help: str | None
     value: str | bool | None
-    # "demographic" = deterministic copy, pre-approved green in the UI
-    status: Literal["extracted", "inferred", "missing", "demographic"]
+    # "demographic" = deterministic copy, pre-approved green in the UI.
+    # "default" = the notes never mention this yes/no question, and the value
+    # is the schema's declared default — always held for a click.
+    status: Literal["extracted", "inferred", "missing", "demographic", "default"]
     # The sentence in the doctor's own note that supports this value, remerged
     # out of the redacted copy the model read. The panel marks it.
     source: str | None
+    # Every quote this value rests on, restored to the doctor's words and
+    # checked against their note. A quote the note does not contain is dropped
+    # here rather than shown: the page lights up the words an answer came
+    # from, and a quote that lights up nothing reads as an answer from nowhere.
+    sources: list[str] = []
+    # Where each kept quote sits in the note the caller sent, as
+    # [start, end) offsets in UTF-16 code units — what a browser's string
+    # indexes count. Same order as `sources`; a quote found twice has a span
+    # for each place.
+    spans: list[tuple[int, int]] = []
     # Set only when status is "inferred": why that value follows from that
     # sentence. An extracted value is IN its sentence and needs no argument;
     # an inferred one is not, and is the value the doctor is most at risk of
@@ -328,7 +461,9 @@ def build_output_schema(fields: list[FormField]) -> dict[str, Any]:
                             "type": "string",
                             "enum": ["extracted", "inferred", "missing"],
                         },
-                        "source": {"type": "string"},
+                        # A list, because one answer can rest on two
+                        # sentences. Plain strings inside: no unions.
+                        "sources": {"type": "array", "items": {"type": "string"}},
                         # A plain string like everything else here. The panel
                         # marks `source` in the note beside the value, and for
                         # an inference the value is NOT in that sentence —
@@ -336,7 +471,7 @@ def build_output_schema(fields: list[FormField]) -> dict[str, Any]:
                         # is the sentence that closes that gap.
                         "reasoning": {"type": "string"},
                     },
-                    "required": ["id", "value", "status", "source", "reasoning"],
+                    "required": ["id", "value", "status", "sources", "reasoning"],
                     "additionalProperties": False,
                 },
             }
@@ -358,6 +493,8 @@ def _build_user_prompt(schema: FormSchema, redacted_text: str) -> str:
         # field accepts nothing" to a model skimming a 24-entry list.
         if f.options:
             line["options"] = f.options
+        if f.depends_on is not None:
+            line["only_if"] = f.depends_on.model_dump()
         field_lines.append(line)
     return (
         "Form fields to fill:\n"
@@ -517,12 +654,23 @@ def _coerce_answer(field: FormField, item: Any) -> FieldAnswer:
         parsed = flag == "true"
     elif field.type == "date":
         parsed = _apply_date_format(field, value)
-    source = item.get("source")
+    raw_sources = item.get("sources")
+    sources = (
+        [q for q in raw_sources if isinstance(q, str) and q.strip()]
+        if isinstance(raw_sources, list)
+        else []
+    )
+    if not sources:
+        # The single-string shape the grammar asked for until the form-shaped
+        # review page needed more than one quote per answer.
+        legacy = item.get("source")
+        if isinstance(legacy, str) and legacy.strip():
+            sources = [legacy]
     reasoning = item.get("reasoning")
     return FieldAnswer(
         value=parsed,
         status=status,
-        source=source if isinstance(source, str) and source else None,
+        sources=sources,
         reasoning=reasoning if isinstance(reasoning, str) and reasoning else None,
     )
 
@@ -639,6 +787,145 @@ def _date_recheck(field: FormField, value: str | bool | None) -> str | None:
     return DATE_RECHECK
 
 
+# A day-first date anywhere inside free text: "02/08/2026 - 04/08/2026".
+_DATE_IN_TEXT = re.compile(r"(?<![\d/])(\d{1,2})/(\d{1,2})/\d{2}(?:\d{2})?(?![\d/])")
+
+
+def _text_date_recheck(field: FormField, value: str | bool | None) -> str | None:
+    """The same hold as `_date_recheck`, for a date written inside a text box.
+
+    An admission period is a text field holding two dates, and a treatment box
+    often starts with one. Typed as text, they slipped past the date-only
+    check and arrived settled — the same swapped-date risk, unchecked. Held on
+    the same boundary: only where a day of 12 or under makes both readings
+    possible.
+    """
+    if field.type != "text" or not isinstance(value, str):
+        return None
+    for match in _DATE_IN_TEXT.finditer(value):
+        if int(match.group(1)) <= 12:
+            return DATE_RECHECK
+    return None
+
+
+QUOTE_NOT_FOUND = (
+    "BreezeFill couldn't find where your notes say this, so check it against "
+    "them before you confirm."
+)
+
+DEFAULT_RECHECK = (
+    "Your notes don't mention this, so it's set to the usual answer. Check it "
+    "before you confirm."
+)
+FOLLOW_UP_CONFLICT = (
+    "Your notes give details for the follow-up to this question, which only "
+    "applies to a different answer. Check which is right."
+)
+FOLLOW_UP_CONFLICT_DETAIL = (
+    "The question this follows has a different answer, so this may not apply. "
+    "Check which is right."
+)
+FOLLOW_UP_UNANSWERED_PARENT = (
+    "This only applies to one answer of the question before it, and your notes "
+    "don't answer that question. Check both."
+)
+
+
+def _has_answer(value: str | bool | None) -> bool:
+    if isinstance(value, str):
+        return value.strip() != ""
+    return value is True
+
+
+def _reconcile_follow_ups(schema: FormSchema, rows: list[MappedField]) -> list[MappedField]:
+    """Make a follow-up and the question it hangs on agree, or say they don't.
+
+    NEVER drops an answer. When "No" sits above details the notes gave, one of
+    the two is wrong and only the doctor can say which, so the parent is held
+    with the reason and the details stay where the doctor can see them. The
+    review page greys a follow-up whose parent says otherwise; that is a
+    display decision the doctor can reverse with a click, not a deletion here.
+
+    Only ever raises the bar: a row is held, never released.
+    """
+    at = {r.field_id: i for i, r in enumerate(rows)}
+    for field in schema.fields:
+        link = field.depends_on
+        if link is None or field.id not in at or link.field not in at:
+            continue
+        child = rows[at[field.id]]
+        if not _has_answer(child.value):
+            continue
+        parent = rows[at[link.field]]
+        if parent.status == "default":
+            # "No" was proposed because the notes are silent about this
+            # question. They are not: they answered its follow-up.
+            parent = parent.model_copy(
+                update={"value": None, "status": "missing", "needs_review": True, "recheck": None}
+            )
+            rows[at[link.field]] = parent
+        if parent.value is None or parent.value == "":
+            rows[at[field.id]] = child.model_copy(
+                update={"needs_review": True, "recheck": child.recheck or FOLLOW_UP_UNANSWERED_PARENT}
+            )
+        elif parent.value != link.equals:
+            rows[at[link.field]] = parent.model_copy(
+                update={"needs_review": True, "recheck": FOLLOW_UP_CONFLICT}
+            )
+            # Both held: a view that cannot grey the follow-up would otherwise
+            # write it under "No" as soon as the parent is confirmed.
+            rows[at[field.id]] = child.model_copy(
+                update={"needs_review": True, "recheck": child.recheck or FOLLOW_UP_CONFLICT_DETAIL}
+            )
+    return rows
+
+
+def _utf16_offset(text: str, index: int) -> int:
+    """A Python string index as a JavaScript one. They differ after any
+    character outside the Basic Multilingual Plane, which JavaScript counts
+    as two."""
+    return len(text[:index].encode("utf-16-le")) // 2
+
+
+def _find_quote(note: str, quote: str) -> list[tuple[int, int]]:
+    """Every place `quote` appears in `note`, as UTF-16 [start, end) spans.
+
+    Case and runs of whitespace are forgiven — a note pasted out of a clinic
+    system wraps and double-spaces freely, and the model normalises both when
+    it copies. Nothing else is: a quote with a word changed is not found, and
+    finding a near-miss would light up words the answer did not come from.
+    """
+    words = quote.split()
+    if not words:
+        return []
+    pattern = re.compile(r"\s+".join(re.escape(w) for w in words), re.IGNORECASE)
+    return [
+        (_utf16_offset(note, m.start()), _utf16_offset(note, m.end()))
+        for m in pattern.finditer(note)
+    ]
+
+
+def _checked_quotes(
+    quotes: list[str], note: str, redaction_map: dict[str, str]
+) -> tuple[list[str], list[tuple[int, int]]]:
+    """The quotes that are really in the doctor's note, and where.
+
+    Remerged first: the model quoted the redacted copy, so "[PATIENT] seen
+    02/08" has to become the doctor's own words before it can be found.
+    """
+    kept: list[str] = []
+    spans: list[tuple[int, int]] = []
+    for quote in quotes:
+        merged = _remerged_or_none(quote, redaction_map)
+        if not merged:
+            continue
+        found = _find_quote(note, merged)
+        if found and merged not in kept:
+            kept.append(merged)
+            spans.extend(found)
+    return kept, spans
+
+
 def _demographic_value(record: PatientRecord, attr: str) -> str | None:
     if attr == "dob":
         return f"{record.dob.day:02d}/{record.dob.month:02d}/{record.dob.year}"
@@ -706,7 +993,7 @@ def assemble_redacted(
                 step=field.step,
             )
         )
-    return rows
+    return _reconcile_follow_ups(schema, rows)
 
 
 def assemble_claim(
@@ -714,10 +1001,23 @@ def assemble_claim(
     record: PatientRecord,
     answers: dict[str, FieldAnswer],
     redaction_map: dict[str, str],
+    *,
+    dob_from_picker: bool = False,
+    defaults: bool = False,
 ) -> list[MappedField]:
     """Merge deterministic demographics with re-merged LLM answers into the
     row list the review UI renders. LLM values have tokens substituted back;
-    any unresolved token forces needs_review with the value blanked."""
+    any unresolved token forces needs_review with the value blanked.
+
+    `dob_from_picker`: the caller's date of birth came from a calendar control
+    (the website's `<input type="date">`), not out of prose, so it cannot be
+    the wrong way round and is not held for it.
+
+    `defaults`: propose each unmentioned yes/no question's declared default,
+    held for a click. Only the website asks; the extension's paths do not.
+    """
+    note = record.clinical_text or ""
+    llm_ids = {f.id for f in schema.llm_fields}
     rows: list[MappedField] = []
     for field in schema.fields:
         if field.source.startswith("demographics."):
@@ -736,6 +1036,10 @@ def assemble_claim(
             # carries no insurer, so that path is unchanged and still blank.
             if attr == "insurer" and not value:
                 value = schema.insurer
+            # The box's own shape, as for a model's date: a form printing
+            # DD/MM/YY gets two year digits. Lossless in this direction.
+            if field.type == "date" and isinstance(value, str):
+                value = _apply_date_format(field, value)
             # A demographic date is held too, and it is the one with the least
             # excuse for being trusted: it was not read by a model that could
             # be asked to reconsider, it was assigned by `parse_demographics`,
@@ -744,7 +1048,13 @@ def assemble_claim(
             # time. The doctor sees it in the details drawer, but seeing a
             # pre-filled box is not the same as checking it, and a wrong date
             # of birth is what an insurer rejects the whole claim on.
-            recheck = _date_recheck(field, value)
+            recheck = None if (attr == "dob" and dob_from_picker) else _date_recheck(field, value)
+            # A blank demographic is held, not settled. The website asks for
+            # name and date of birth only, so NRIC, phone, address and policy
+            # arrive empty; marked settled, the review screen would start the
+            # row confirmed and the PDF would print a box nobody looked at.
+            # Held rather than filled: demographics are never inferred.
+            blank = value is None or (isinstance(value, str) and not value.strip())
             rows.append(
                 MappedField(
                     field_id=field.id,
@@ -752,10 +1062,10 @@ def assemble_claim(
                     field_type=field.type,
                     label=field.display_label,
                     help=field.description,
-                    value=value,
-                    status="demographic",
+                    value=None if blank else value,
+                    status="missing" if blank else "demographic",
                     source=None,
-                    needs_review=recheck is not None,
+                    needs_review=blank or recheck is not None,
                     recheck=recheck,
                     options=field.options,
                     # Demographics carry a step too: on a wizard they are
@@ -780,7 +1090,7 @@ def assemble_claim(
         # Never lowers the bar: a row already held stays held. The unresolved
         # token branch above blanked the value, so that row gets no recheck
         # reason and keeps the one its status gives it.
-        recheck = _date_recheck(field, value)
+        recheck = _date_recheck(field, value) or _text_date_recheck(field, value)
 
         # The citation and its argument get the same treatment the value got.
         # Both were written against the REDACTED note, so a sentence naming the
@@ -791,6 +1101,12 @@ def assemble_claim(
         # check, rendered exactly like one they can. So it is dropped rather
         # than shown, which costs a highlight and never a wrong one.
         source = _remerged_or_none(answer.source, redaction_map)
+        # Each quote is then looked for in the note the doctor actually sent.
+        # An extracted answer with nothing to point at is held: "extracted"
+        # is the model's claim that the notes say it, and this is the check.
+        sources, spans = _checked_quotes(answer.sources, note, redaction_map) if note else ([], [])
+        if note and status == "extracted" and value is not None and not spans and recheck is None:
+            recheck = QUOTE_NOT_FOUND
         # Only an inference argues for itself. An extracted value is in the
         # sentence it quotes, so a sentence explaining it is the model
         # rationalising something it read straight off the page.
@@ -810,6 +1126,8 @@ def assemble_claim(
                 value=value,
                 status=status,
                 source=source,
+                sources=sources,
+                spans=spans,
                 reasoning=reasoning,
                 needs_review=needs_review or recheck is not None,
                 recheck=recheck,
@@ -817,4 +1135,20 @@ def assemble_claim(
                 step=field.step,
             )
         )
-    return rows
+        # Nothing in the notes, and the form says what silence usually means.
+        # Offered, never settled: the row is held exactly like a guess.
+        if (
+            defaults
+            and field.id in llm_ids
+            and field.default_if_unmentioned is not None
+            and status == "missing"
+        ):
+            rows[-1] = rows[-1].model_copy(
+                update={
+                    "value": field.default_if_unmentioned,
+                    "status": "default",
+                    "needs_review": True,
+                    "recheck": DEFAULT_RECHECK,
+                }
+            )
+    return _reconcile_follow_ups(schema, rows)

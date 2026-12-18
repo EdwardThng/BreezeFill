@@ -1,6 +1,12 @@
-import { useRef, useState } from "react";
-import { extractNote, formProof, uploadForm } from "./api";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { HelpButton } from "./Feedback";
+import { extractNote, uploadForm, type UploadPhase } from "./api";
+import { isPreview, PreviewBar } from "./DevPreview";
+import NotesPane, { type NoteDoc } from "./NotesPane";
+import { dobSpans, markSpans, nameSpans } from "./noteFind";
+import Logo from "./landing/Logo";
 import type { PatientInput, UploadedForm } from "./types";
+import "./claimflow.css";
 
 interface Props {
   onSubmit: (
@@ -11,467 +17,1034 @@ interface Props {
      * and the blank PDF itself. Both null for a form this repo describes.
      */
     form: { schema: unknown | null; blankForm: File | null },
+    /** The uploaded notes as files, so step 2 can show their own pages. */
+    docs?: NoteDoc[],
   ) => void;
+  /** The notes are being mapped. Shown as a final screen of timed steps. */
+  busy?: boolean;
+  /** Why the last mapping failed, shown on the last question. */
+  error?: string | null;
 }
 
-type Draft = Omit<PatientInput, "insurer">;
+/**
+ * The PDF claim flow, one question per screen: how the notes arrive, the
+ * notes, the patient's name and date of birth (each beside the notes, so they
+ * can be read off them), then the blank form.
+ *
+ * Laid out and animated after joinecy.com/apply/student (sizes, the exit-then-
+ * enter slide, Enter to advance, A/B keys on a choice), in the homepage's
+ * colours and type.
+ *
+ * Only name and date of birth are asked for. Both are the redaction dictionary
+ * — neither has a shape a pattern could catch — so both are required. NRIC,
+ * phone, address, policy and insurer are not asked; an NRIC in the notes is
+ * still redacted by shape. TODO.md has the plan to parse them out of the notes.
+ *
+ * Nothing here is persisted. The reference form saves answers to localStorage;
+ * this one must not, because the answers are a patient's notes.
+ */
 
-const EMPTY: Draft = {
-  full_name: "",
-  nric: "",
-  dob: "",
-  phone: "",
-  address: "",
-  policy_number: "",
-  clinical_text: "",
-};
+type Screen = "form" | "how" | "notes" | "name" | "dob";
+
+/** A document read into the notes, and the text it added — kept so that
+ *  removing it takes its text back out, and the file so its pages can be
+ *  shown beside the questions. Held in memory only. */
+type Attached = NoteDoc;
+
+/** Append a block to the notes, a blank line between, never replacing. */
+const appendBlock = (current: string, block: string) =>
+  current.trim() ? `${current.trim()}\n\n${block}` : block;
+
+// A date of birth has to be one a living patient could have. The date input
+// happily accepts a year typed with a digit missing (0197), and that would go
+// on the claim as written.
+const EARLIEST_DOB = "1900-01-01";
+
+function todayIso(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function dobProblem(dob: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dob)) return "That isn't a full date.";
+  if (dob < EARLIEST_DOB) return "Check the year: that's before 1900.";
+  if (dob > todayIso()) return "That date is in the future.";
+  return null;
+}
+// Notes first, so the name and date of birth can be read off them: those two
+// screens show the notes on the left. The blank form comes last.
+const SCREENS: Screen[] = ["how", "notes", "name", "dob", "form"];
+const BESIDE_NOTES: Screen[] = ["name", "dob"];
+
+type NotesMode = "paste" | "upload";
+
+/** Same values as the reference: exit 0.28s, then enter 0.5s. */
+const EXIT_MS = 280;
+const ENTER_MS = 500;
+/** A choice blinks, then moves on. */
+const PICK_ADVANCE_MS = 420;
+
+/** `ms`: how long it runs before the next. `min`: the least it shows once the
+ * answer is in, so a fast path is still readable. */
+type Step = { label: string; ms: number; min?: number };
 
 /**
- * The PDF claim flow: send in the blank form, then the notes, then who it is for.
- *
- * There is no form picker any more, and its absence is the design rather than a
- * simplification. A doctor holding a claim form does not know or care whether
- * this repository has a schema for it; asking them to find their insurer in a
- * list of six is asking a question the file itself answers. So the form is
- * uploaded, and the server works out what it is: a hand-authored schema when
- * the PDF is one it already describes, the bank when somebody has sent that
- * form in before, and a fresh read when nobody has.
+ * What the server does with a blank form, in its own order (main.py
+ * upload_form). The durations are estimates; the last step holds until the
+ * answer actually arrives.
  */
-export default function PatientForm({ onSubmit }: Props) {
+const CHECK_STEP: Step = { label: "Checking whether we've seen this form before", ms: 700 };
+// Measured 2026-12-09 against production: the known-form check takes ~0.35s
+// warm and ~7s on a cold start. The check step holds for exactly as long as
+// the request does; the floors only keep the tail readable, not padded.
+const KNOWN_STEPS: Step[] = [
+  { ...CHECK_STEP, min: 250 },
+  { label: "Found it — loading its saved questions", ms: 300, min: 300 },
+  { label: "Ready", ms: 0, min: 150 },
+];
+// Measured 2026-12-10 with scripts/time_workflows.py against a keyed local
+// backend: a NEW form took 82-142s (median 92s, 3-page fillable) and 90-114s
+// (median 112s, 2-page scan). The steps are spread over ~110s so the last one
+// is not left spinning for a minute.
+const NEW_FORM_MS = 110_000;
+const NEW_STEPS: Step[] = [
+  CHECK_STEP,
+  { label: "New form — reading every page", ms: 15_000 },
+  { label: "Finding the boxes to fill in", ms: 30_000 },
+  { label: "Working out what each box asks", ms: 30_000 },
+  { label: "Writing an instruction for each question", ms: 30_000 },
+  { label: "Checking everything lines up", ms: 0 },
+];
+
+// Measured the same day: filling took 17s for a 15-question form and 19-37s
+// for a 24-question one, with three documents' worth of notes. It grows with
+// the number of questions, so the wait is estimated from the form in hand.
+function mapEstimateMs(questions: number): number {
+  return 8_000 + 1_400 * Math.max(questions, 10);
+}
+
+function mapSteps(questions: number): Step[] {
+  const total = mapEstimateMs(questions);
+  return [
+    { label: "Removing the patient's name and identifiers from the notes", ms: total * 0.1 },
+    { label: "Reading the notes", ms: total * 0.2 },
+    { label: "Matching answers to the form's questions", ms: total * 0.35 },
+    { label: "Checking each answer against the notes", ms: total * 0.3 },
+    { label: "Preparing your review", ms: 0 },
+  ];
+}
+
+/** "Usually under a minute" / "Usually about 2 minutes". */
+export function estimateText(ms: number): string {
+  if (ms <= 60_000) return "Usually under a minute.";
+  return `Usually about ${Math.ceil(ms / 60_000)} minutes.`;
+}
+
+const prefersReducedMotion = () =>
+  typeof window !== "undefined" &&
+  typeof window.matchMedia === "function" &&
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+export default function PatientForm({ onSubmit, busy = false, error = null }: Props) {
+  const [index, setIndex] = useState(0);
+  const [phase, setPhase] = useState<"idle" | "exit" | "enter">("idle");
+  const [dir, setDir] = useState<1 | -1>(1);
+  const [flag, setFlag] = useState<string | null>(null);
+  const timers = useRef<number[]>([]);
+
+  // Question 1: the blank form.
   const [form, setForm] = useState<UploadedForm | null>(null);
-  // The file itself, kept because the fill needs the blank PDF back and this
-  // browser is the only thing that reliably still has it.
+  // Kept because the fill needs the blank PDF back and this browser is the
+  // only thing that reliably still has it.
   const [blankForm, setBlankForm] = useState<File | null>(null);
-  const [insurer, setInsurer] = useState("");
-  const [draft, setDraft] = useState<Draft>(EMPTY);
+  const [reading, setReading] = useState<{ phase: UploadPhase; done: boolean } | null>(null);
+  const pending = useRef<{ form: UploadedForm; file: File } | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
-  const set = (key: keyof Draft) =>
-    (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-      setDraft({ ...draft, [key]: e.target.value });
+  // Questions 2 and 3: the notes.
+  const [mode, setMode] = useState<NotesMode | null>(null);
+  const [blink, setBlink] = useState<NotesMode | null>(null);
+  const [text, setText] = useState("");
+  const [attached, setAttached] = useState<Attached[]>([]);
+  const [attaching, setAttaching] = useState<string | null>(null);
+  const [attachErrors, setAttachErrors] = useState<string[]>([]);
 
-  // Spell out what is still missing rather than just greying the button out —
-  // a disabled button with no explanation is the classic first-use dead end.
-  const missing: string[] = [];
-  if (!form) missing.push("the blank insurance form");
-  if (draft.clinical_text.trim() === "") missing.push("the consultation notes");
-  if (draft.full_name.trim() === "") missing.push("patient name");
-  if (draft.nric.trim() === "") missing.push("NRIC / FIN");
-  if (draft.dob === "") missing.push("date of birth");
-  const ready = missing.length === 0;
+  // Questions 4 and 5: who it is for.
+  const [name, setName] = useState("");
+  const [dob, setDob] = useState("");
 
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!ready || !form) return;
+  // TEMPORARY (DevPreview.tsx): jump to any screen without answering.
+  const [previewBusy, setPreviewBusy] = useState(false);
+  const preview = isPreview();
+  busy = busy || previewBusy;
+
+  const screen = SCREENS[index];
+  const last = index === SCREENS.length - 1;
+  const working = reading !== null || attaching !== null;
+
+  useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), []);
+  const later = (fn: () => void, ms: number) => {
+    timers.current.push(window.setTimeout(fn, ms));
+  };
+
+  const go = useCallback(
+    (target: number, direction: 1 | -1) => {
+      if (target < 0 || target >= SCREENS.length) return;
+      // A move during the enter animation starts cleanly: the old screen's
+      // pending timers must not land in the middle of the new exit.
+      timers.current.forEach((t) => window.clearTimeout(t));
+      timers.current = [];
+      setFlag(null);
+      setDir(direction);
+      if (prefersReducedMotion()) {
+        setIndex(target);
+        return;
+      }
+      setPhase("exit");
+      later(() => {
+        setIndex(target);
+        setPhase("enter");
+        later(() => setPhase("idle"), ENTER_MS);
+      }, EXIT_MS);
+    },
+    [],
+  );
+
+  const problem = (at: Screen = screen): string | null => {
+    switch (at) {
+      case "form":
+        return form ? null : "Upload the blank form first.";
+      case "how":
+        return mode ? null : "Choose one to continue.";
+      case "notes":
+        if (text.trim()) return null;
+        return mode === "upload" ? "Upload at least one document first." : "Paste the notes first.";
+      case "name":
+        return name.trim() ? null : "Please fill this in.";
+      case "dob":
+        return dob ? dobProblem(dob) : "Please fill this in.";
+    }
+  };
+
+  const submit = () => {
+    if (!form) return;
     onSubmit(
       form.form_id,
       {
-        ...draft,
-        insurer: insurer.trim(),
-        phone: draft.phone?.trim() || null,
-        address: draft.address?.trim() || null,
-        policy_number: draft.policy_number?.trim() || null,
+        full_name: name.trim(),
+        nric: null,
+        dob,
+        phone: null,
+        address: null,
+        policy_number: null,
+        insurer: "",
+        clinical_text: text,
       },
       // Only what the server lacks. A curated form carries no schema back and
       // its PDF is already in the deployment, so neither is sent.
       { schema: form.schema, blankForm: form.schema ? blankForm : null },
+      attached,
     );
   };
 
-  const addNotes = (text: string) =>
-    setDraft((current) => ({
-      ...current,
-      // Appended, never replaced. A doctor who pasted a consultation and then
-      // attached an operation record meant to send both, and losing the first
-      // is unrecoverable from this screen.
-      clinical_text: current.clinical_text.trim()
-        ? `${current.clinical_text.trim()}\n\n${text}`
-        : text,
-    }));
+  const next = () => {
+    if (phase === "exit" || busy || working) return;
+    const why = problem();
+    if (why) {
+      setFlag(why);
+      return;
+    }
+    if (last) submit();
+    else go(index + 1, 1);
+  };
+  const back = () => {
+    if (phase === "exit" || busy || working) return;
+    go(index - 1, -1);
+  };
 
-  return (
-    <form onSubmit={submit}>
-      <section className="card">
-        <h2>1. The blank insurance form</h2>
-        <FormUpload
-          form={form}
-          insurer={insurer}
-          onInsurer={setInsurer}
-          onUploaded={(read, file) => {
-            setForm(read);
-            setBlankForm(file);
-          }}
-          onCleared={() => {
-            setForm(null);
-            setBlankForm(null);
-          }}
-        />
-      </section>
+  // Enter moves on, as in the reference — except inside the notes box, where
+  // Enter is a new line, and on a button, which handles its own Enter.
+  const nextRef = useRef(next);
+  nextRef.current = next;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
+      const el = document.activeElement;
+      if (
+        el instanceof HTMLTextAreaElement ||
+        el instanceof HTMLAnchorElement ||
+        el instanceof HTMLSelectElement ||
+        (el instanceof HTMLButtonElement && el.dataset.pick === undefined) ||
+        (el instanceof HTMLInputElement && el.type === "file")
+      ) {
+        return;
+      }
+      e.preventDefault();
+      nextRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
-      <section className="card">
-        <h2>2. The consultation notes</h2>
-        <NotesSection
-          text={draft.clinical_text}
-          onText={(value) => setDraft((current) => ({ ...current, clinical_text: value }))}
-          onAppend={addNotes}
-        />
-      </section>
+  const pick = (choice: NotesMode) => {
+    if (phase === "exit") return;
+    setMode(choice);
+    setFlag(null);
+    setBlink(choice);
+    later(() => setBlink(null), 360);
+    later(() => go(SCREENS.indexOf("notes"), 1), PICK_ADVANCE_MS);
+  };
 
-      <section className="card">
-        <h2>3. Patient details</h2>
-        <p className="hint">
-          These are copied onto the form exactly as you type them. They are also
-          used to strip names and identifiers out of the notes — they are never
-          sent to the AI.
-        </p>
+  // A and B pick on the choice screen, as the reference's letter keys do.
+  const pickRef = useRef(pick);
+  pickRef.current = pick;
+  useEffect(() => {
+    if (screen !== "how") return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.key.length !== 1) return;
+      // Typing somewhere else (the Help box) is not picking.
+      const el = document.activeElement;
+      if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return;
+      if (document.querySelector("[role=dialog]")) return;
+      const key = e.key.toUpperCase();
+      if (key === "A") pickRef.current("paste");
+      if (key === "B") pickRef.current("upload");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [screen]);
 
-        <div className="grid2">
-          <label>
-            Patient name <Req />
-            <input
-              value={draft.full_name}
-              onChange={set("full_name")}
-              autoComplete="off"
-              placeholder="As it appears on the policy"
-            />
-          </label>
-          <label>
-            NRIC / FIN <Req />
-            <input
-              value={draft.nric}
-              onChange={set("nric")}
-              autoComplete="off"
-              placeholder="S1234567D"
-            />
-          </label>
-          <label>
-            Date of birth <Req />
-            <input type="date" value={draft.dob} onChange={set("dob")} />
-          </label>
-          <label>
-            Policy number <Opt />
-            <input
-              value={draft.policy_number ?? ""}
-              onChange={set("policy_number")}
-              autoComplete="off"
-            />
-          </label>
-          <label>
-            Phone <Opt />
-            <input value={draft.phone ?? ""} onChange={set("phone")} autoComplete="off" />
-          </label>
-          <label>
-            Address <Opt />
-            <input
-              value={draft.address ?? ""}
-              onChange={set("address")}
-              autoComplete="off"
-            />
-          </label>
-        </div>
-      </section>
+  // A doctor's first move with notes on the clipboard is Cmd+V, wherever the
+  // page is. On the first screen, or on the upload screen, there is no box to
+  // take it — so the page takes it, rather than ignoring it.
+  const screenRef = useRef(screen);
+  screenRef.current = screen;
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const at = screenRef.current;
+      const el = e.target;
+      if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return;
+      // Not while a dialog (Help) is open over the page: that paste is for it.
+      if (document.querySelector("[role=dialog]")) return;
+      if (at !== "how" && !(at === "notes" && modeRef.current === "upload")) return;
+      const pasted = e.clipboardData?.getData("text") ?? "";
+      if (!pasted.trim()) return;
+      e.preventDefault();
+      setText((current) => appendBlock(current, pasted));
+      setFlag(null);
+      if (at === "how") {
+        setMode("paste");
+        go(SCREENS.indexOf("notes"), 1);
+      }
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, [go]);
 
-      <div className="submit-bar">
-        <button type="submit" disabled={!ready}>
-          Read the notes and fill the form
-        </button>
-        {!ready && <p className="hint">Still needed: {missing.join(", ")}.</p>}
-      </div>
-    </form>
-  );
-}
-
-/**
- * Send in the blank form, and say what came back.
- *
- * The insurer name is asked for rather than guessed at. It goes onto the claim
- * as a demographic — copied deterministically, skipping both the model and the
- * review confirm — so it is not a thing to infer from a filename.
- */
-function FormUpload({
-  form,
-  insurer,
-  onInsurer,
-  onUploaded,
-  onCleared,
-}: {
-  form: UploadedForm | null;
-  insurer: string;
-  onInsurer: (value: string) => void;
-  onUploaded: (form: UploadedForm, file: File) => void;
-  onCleared: () => void;
-}) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
-
-  const send = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setBusy(true);
-    setError(null);
+  const sendForm = async (file: File) => {
+    setUploadError(null);
+    setFlag(null);
+    pending.current = null;
+    setReading({ phase: "checking", done: false });
     try {
-      onUploaded(await uploadForm(file, insurer), file);
+      const read = await uploadForm(file, "", (p) =>
+        setReading((r) => (r && !r.done ? { ...r, phase: p } : r)),
+      );
+      pending.current = { form: read, file };
+      // The server can answer "known" after a full upload too: finish short.
+      setReading((r) => ({ phase: read.known ? "known" : r?.phase ?? "checking", done: true }));
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
-      // Cleared so re-attaching the same file still fires a change event.
-      if (fileRef.current) fileRef.current.value = "";
+      setReading(null);
+      setUploadError(err instanceof Error ? err.message : String(err));
     }
   };
 
-  if (form) {
-    return (
-      <div className="chosen">
-        <p className="chosen-name">
-          {/* The tick is the completion signal. What replaced the "Reading
-              the form…" line is already proof it finished, but a doctor who
-              looked away during a seven-page scan comes back to a card and
-              has to work out whether it is a result or a status. */}
-          <span className="chosen-tick" aria-hidden="true">✓</span>
-          <strong>{form.display_name}</strong>
-          <span className="chosen-sub">
-            Read — {form.fields.length} questions found
-            {form.known ? " — this form was already known" : ""}
-          </span>
-        </p>
-        {form.fill_mode === "overlay" && <ProofCheck formId={form.form_id} />}
-        <button type="button" className="back" onClick={onCleared}>
-          ← Use a different form
-        </button>
-      </div>
+  const formRead = () => {
+    if (pending.current) {
+      setForm(pending.current.form);
+      setBlankForm(pending.current.file);
+    }
+    pending.current = null;
+    setReading(null);
+  };
+
+  const clearForm = () => {
+    setForm(null);
+    setBlankForm(null);
+  };
+
+  // Read inside the loop below, where state from the previous file has not
+  // rendered yet.
+  const attachedRef = useRef<Attached[]>([]);
+
+  const detach = (i: number) => {
+    const gone = attachedRef.current[i];
+    if (!gone) return;
+    attachedRef.current = attachedRef.current.filter((_, at) => at !== i);
+    setAttached(attachedRef.current);
+    // Its text comes out only if it is still there as it was read; an edited
+    // copy is the doctor's now, and is left for them.
+    setText((current) =>
+      current
+        .replace(gone.text, "")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim(),
     );
-  }
+  };
 
-  return (
-    <div className="upload">
-      <p className="hint">
-        Upload the <strong>empty</strong> form the insurer sent you — the one you
-        would otherwise print and fill in by hand. Do not upload a form you have
-        already filled in.
-      </p>
-      <label>
-        Blank form (PDF) <Req />
-        <input
-          ref={fileRef}
-          type="file"
-          accept="application/pdf,.pdf"
-          onChange={send}
-          disabled={busy}
-        />
-      </label>
-      <label>
-        Insurer <Opt />
-        <input
-          value={insurer}
-          onChange={(e) => onInsurer(e.target.value)}
-          autoComplete="off"
-          placeholder="e.g. Great Eastern"
-        />
-      </label>
-      {busy && (
-        <p className="hint" role="status">
-          Reading the form… the first time anyone sends in a particular form this
-          takes a few seconds per page.
-        </p>
-      )}
-      {error && <p className="error" role="alert">{error}</p>}
-    </div>
-  );
-}
+  const attach = async (files: File[]) => {
+    setAttachErrors([]);
+    setFlag(null);
+    for (const file of files) {
+      setAttaching(file.name);
+      try {
+        const got = await extractNote(file);
+        // The same document picked twice would put its text in twice, and the
+        // model would read every date in it twice over.
+        if (attachedRef.current.some((a) => a.name === file.name && a.text === got)) continue;
+        attachedRef.current = [...attachedRef.current, { name: file.name, text: got, file }];
+        // Appended, never replaced: a pasted note and an attached record are
+        // both meant to be sent, and losing the first is unrecoverable here.
+        setText((current) => appendBlock(current, got));
+        setAttached(attachedRef.current);
+      } catch (err) {
+        // Named, and the rest still run.
+        const why = err instanceof Error ? err.message : String(err);
+        setAttachErrors((current) => [...current, `${file.name}: ${why}`]);
+      }
+    }
+    setAttaching(null);
+  };
 
-/**
- * The notes, entered whichever way the doctor has them.
- *
- * The choice is asked outright instead of showing a paste box with a file input
- * tucked under it, because these are two different situations rather than a
- * main path and a fallback: a note copied out of a clinic system and a stack of
- * PDFs from a hospital are equally normal, and the second is most of what
- * arrives with a claim.
- *
- * Choosing is reversible. Nothing entered is discarded by changing the answer —
- * the text box is the same box either way — so going back costs nothing and
- * needs no warning.
- */
-function NotesSection({
-  text,
-  onText,
-  onAppend,
-}: {
-  text: string;
-  onText: (value: string) => void;
-  onAppend: (text: string) => void;
-}) {
-  const [mode, setMode] = useState<"paste" | "upload" | null>(null);
+  // Beside the name and DOB questions, the notes light up where what is being
+  // typed is written (or its label, before anything is typed).
+  const found = useMemo(() => {
+    if (screen === "name") return markSpans(text, nameSpans(text, name), "name");
+    if (screen === "dob") return markSpans(text, dobSpans(text, dob), "dob");
+    return undefined;
+  }, [screen, text, name, dob]);
 
-  if (mode === null) {
-    return (
+  // Memoised: Steps restarts its timers when handed a new array.
+  const questions = form?.fields.length ?? 20;
+  const fillSteps = useMemo(() => mapSteps(questions), [questions]);
+  const fillEstimate = mapEstimateMs(questions);
+
+  const progress = busy ? 1 : index / SCREENS.length;
+  const shownError = flag ?? uploadError ?? (last ? error : null);
+  const canAdvance = problem() === null;
+  const okLabel = last ? "Fill the form" : "OK";
+  // On the blank-form screen the upload button is the only thing to press
+  // until a form is read; an OK beside it is a second button that does nothing.
+  // The same on the upload screen until a document has been read.
+  const hideOk =
+    (screen === "form" && !form) || (screen === "notes" && mode === "upload" && !text.trim());
+
+  let body: JSX.Element;
+  if (busy) {
+    body = (
       <>
-        <p className="hint">How do you have the notes?</p>
-        <div className="choices">
-          <button type="button" className="pick" onClick={() => setMode("paste")}>
-            Type or paste them
-            <span className="pick-sub">Straight out of your clinic system</span>
-          </button>
-          <button type="button" className="pick" onClick={() => setMode("upload")}>
-            Upload documents
-            <span className="pick-sub">
-              Discharge summaries, referrals, operation records — as many as you have
-            </span>
-          </button>
+        <h1 className="tf-title">Filling in the form</h1>
+        <p className="tf-description">You'll check every answer before anything downloads.</p>
+        <div className="tf-field">
+          <Steps steps={fillSteps} finished={false} estimateMs={fillEstimate} />
+        </div>
+      </>
+    );
+  } else {
+    body = (
+      <>
+        <h1 className="tf-title">
+          <span className="tf-num" aria-hidden="true">{index + 1}</span>
+          {TITLES[screen](mode)}
+          {"⁠*"}
+        </h1>
+        <p className="tf-description">{DESCRIPTIONS[screen](mode)}</p>
+
+        <div className="tf-field">
+          {screen === "form" && (
+            <FormField
+              form={form}
+              reading={reading}
+              onFile={sendForm}
+              onRead={formRead}
+              onClear={clearForm}
+            />
+          )}
+
+          {screen === "how" && (
+            <div className="tf-choices" role="radiogroup" aria-label="How do you have the notes?">
+              {(
+                [
+                  ["paste", "A", "Paste them"],
+                  ["upload", "B", "Upload documents (PDF)"],
+                ] as const
+              ).map(([value, key, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={mode === value}
+                  data-pick=""
+                  className={
+                    "tf-choice" +
+                    (mode === value ? " is-on" : "") +
+                    (blink === value ? " is-blink" : "")
+                  }
+                  onClick={() => pick(value)}
+                >
+                  <span className="tf-key" aria-hidden="true">{key}</span>
+                  <span className="tf-choice-label">{label}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {screen === "notes" && (
+            <NotesField
+              mode={mode ?? "paste"}
+              text={text}
+              onText={(value) => {
+                setText(value);
+                setFlag(null);
+              }}
+              attached={attached}
+              onRemove={detach}
+              attaching={attaching}
+              errors={attachErrors}
+              onFiles={attach}
+              onSwitch={() => go(SCREENS.indexOf("how"), -1)}
+            />
+          )}
+
+          {screen === "name" && (
+            <input
+              className="tf-input"
+              aria-label="Patient name"
+              value={name}
+              autoFocus
+              autoComplete="off"
+              placeholder="Type the name here…"
+              onChange={(e) => {
+                setName(e.target.value);
+                setFlag(null);
+              }}
+            />
+          )}
+
+          {screen === "dob" && (
+            <input
+              className="tf-input"
+              type="date"
+              aria-label="Date of birth"
+              min={EARLIEST_DOB}
+              max={todayIso()}
+              value={dob}
+              autoFocus
+              onChange={(e) => {
+                setDob(e.target.value);
+                setFlag(null);
+              }}
+            />
+          )}
+        </div>
+
+        {/* A server's refusal sits above the button so it can be retried; a
+            missing answer replaces the button, as in the reference, and
+            clears as soon as the answer is given. */}
+        {shownError && !flag && (
+          <div className="tf-actions">
+            <ErrorPill message={shownError} />
+          </div>
+        )}
+        <div className="tf-actions">
+          {flag ? (
+            <ErrorPill message={flag} />
+          ) : hideOk ? null : (
+            (
+              <>
+                <button
+                  type="button"
+                  className="tf-button tf-inline-only"
+                  onClick={next}
+                  disabled={working}
+                >
+                  <span className="tf-button-text">{okLabel}</span>
+                </button>
+                {canAdvance && (
+                  <span className="tf-hint tf-inline-only">
+                    press <strong>Enter ↵</strong>
+                  </span>
+                )}
+              </>
+            )
+          )}
         </div>
       </>
     );
   }
 
   return (
-    <>
-      {mode === "upload" && <NoteFiles onExtracted={onAppend} />}
+    <div className="tf">
+      <HelpButton />
+      <div
+        className="tf-progress"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(progress * 100)}
+        style={{ gap: progress > 0 && progress < 1 ? 4 : 0 }}
+      >
+        <div className="tf-progress-fill" style={{ width: `${progress * 100}%` }} />
+        <div className="tf-progress-rest" />
+      </div>
 
-      <label className="sr-label">
-        {mode === "upload" ? "What was read from those documents" : "Clinical notes"}{" "}
-        <Req />
-        <textarea
-          rows={12}
-          value={text}
-          onChange={(e) => onText(e.target.value)}
-          placeholder={
-            mode === "upload"
-              ? "Text from the documents you attach appears here…"
-              : "Paste the patient's notes here — untidy is fine…"
-          }
-        />
-      </label>
-      <p className="hint">
-        {mode === "upload"
-          ? "Check this before continuing. A PDF's text does not always come out in the order it appears on the page, and this is what gets read."
-          : "Include the diagnosis, dates, treatment and any operation details, and the answers will be more complete."}
+      {/* Not a link: nothing here is saved, so a stray click would lose the
+          notes. The reference's logo is not a link either. */}
+      <header className="tf-header">
+        <Logo />
+        <span>BreezeFill</span>
+      </header>
+
+      {/* Mirrors the logo on the right, on the same line: how far along, and
+          how many questions there are. Same fraction as the bar above. */}
+      <p className="tf-done" aria-live="polite">
+        <span className="tf-done-count">
+          {busy ? "All answered" : `Question ${index + 1} of ${SCREENS.length}`}
+        </span>
+        <span className="tf-done-pct">{Math.round(progress * 100)}%</span>
       </p>
 
-      {/* Nothing typed is lost by changing the answer — same box either way. */}
-      <button type="button" className="back" onClick={() => setMode(null)}>
-        ← Enter the notes a different way
-      </button>
+      <main className="tf-stage">
+        <section
+          key={busy ? "busy" : screen}
+          className={
+            "tf-screen" +
+            (busy ? " is-enter" : phase === "exit" ? " is-exit" : phase === "enter" ? " is-enter" : "")
+          }
+          style={{ "--tf-dir": dir } as React.CSSProperties}
+        >
+          {!busy && BESIDE_NOTES.includes(screen) && text.trim() ? (
+            <div className="tf-split">
+              <aside className="tf-notes-panel" aria-label="The notes">
+                <p className="tf-notes-label">Notes</p>
+                <NotesPane
+                  notes={text}
+                  docs={attached}
+                  segments={found}
+                  active={screen}
+                  textClassName="tf-notes-text"
+                  markClassName="np-mark"
+                />
+              </aside>
+              <div className="tf-block tf-block-side">{body}</div>
+            </div>
+          ) : (
+            <div className="tf-block">{body}</div>
+          )}
+        </section>
+      </main>
+
+      {preview && (
+        <PreviewBar
+          top={112}
+          items={[
+            ...SCREENS.map((id, i) => ({
+              label: `${i + 1} ${id}`,
+              onClick: () => {
+                setPreviewBusy(false);
+                setReading(null);
+                if (id === "notes" && !mode) setMode("paste");
+                go(i, i >= index ? 1 : -1);
+              },
+            })),
+            {
+              label: `${SCREENS.indexOf("notes") + 1} notes (upload)`,
+              onClick: () => {
+                setPreviewBusy(false);
+                setMode("upload");
+                go(SCREENS.indexOf("notes"), 1);
+              },
+            },
+            ...(["known", "new"] as const).map((p) => ({
+              label: `reading: ${p}`,
+              onClick: () => {
+                setPreviewBusy(false);
+                setForm(null);
+                setIndex(SCREENS.indexOf("form"));
+                setReading({ phase: p, done: false });
+              },
+            })),
+            {
+              label: "form read",
+              onClick: () => {
+                setPreviewBusy(false);
+                setReading(null);
+                setIndex(SCREENS.indexOf("form"));
+                setForm({
+                  form_id: "preview_sample",
+                  display_name: "AIA GHS claim form",
+                  known: true,
+                  fill_mode: "overlay",
+                  schema: null,
+                  fields: Array.from({ length: 24 }, () => ({})),
+                } as unknown as UploadedForm);
+              },
+            },
+            { label: "filling", onClick: () => setPreviewBusy(true) },
+            ...(import.meta.env.DEV
+              ? [
+                  {
+                    label: "name: sample PDFs",
+                    onClick: async () => {
+                      const { sampleDocs } = await import("./preview/sampleDoc");
+                      const docs = await sampleDocs();
+                      setPreviewBusy(false);
+                      setMode("upload");
+                      attachedRef.current = docs;
+                      setAttached(docs);
+                      setText(docs.map((d) => d.text).join("\n\n"));
+                      go(SCREENS.indexOf("name"), 1);
+                    },
+                  },
+                ]
+              : []),
+          ]}
+        />
+      )}
+
+      {!busy && (
+        <nav className="tf-nav" aria-label="Question navigation">
+          <button
+            type="button"
+            className="tf-nav-button"
+            onClick={back}
+            disabled={index === 0 || working}
+            aria-label="Previous question"
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M3.5 10 8 5.5 12.5 10" fill="none" stroke="currentColor" strokeWidth="1.5" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            className="tf-nav-button"
+            onClick={next}
+            disabled={last || working || !canAdvance}
+            aria-label="Next question"
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M3.5 6 8 10.5 12.5 6" fill="none" stroke="currentColor" strokeWidth="1.5" />
+            </svg>
+          </button>
+        </nav>
+      )}
+
+      {!busy && (
+        <div className="tf-bar">
+          {index > 0 && (
+            <button type="button" className="tf-bar-back" onClick={back} aria-label="Previous question">
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M10 3.5 5.5 8l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
+              </svg>
+            </button>
+          )}
+          {!hideOk && (
+            <button type="button" className="tf-bar-next" onClick={next} disabled={working}>
+              {okLabel}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const TITLES: Record<Screen, (mode: NotesMode | null) => string> = {
+  form: () => "Upload the blank insurance form",
+  how: () => "How do you have the consultation notes?",
+  notes: (mode) => (mode === "upload" ? "Upload the notes" : "Paste the consultation notes"),
+  name: () => "What is the patient's name?",
+  dob: () => "And their date of birth?",
+};
+
+const DESCRIPTIONS: Record<Screen, (mode: NotesMode | null) => string> = {
+  form: () => "The empty PDF the insurer sent you, not one you've filled in.",
+  how: () => "Pick whichever is quicker.",
+  notes: (mode) =>
+    mode === "upload"
+      ? "You can upload more than one PDF: discharge summaries, referrals, operation records."
+      : "Untidy is fine; diagnosis, dates and treatment give the fullest answers.",
+  name: () => "As it appears in the notes. It's removed from them before the AI reads them.",
+  dob: () => "Also removed from the notes before the AI reads them.",
+};
+
+/**
+ * Timed steps for a wait the page cannot see into. Each step advances on its
+ * own estimate; the last one holds until `finished`, then the rest tick off
+ * quickly and `onDone` fires. Never shows the last step done before the
+ * answer has actually arrived.
+ */
+function Steps({
+  steps,
+  finished,
+  onDone,
+  estimateMs,
+}: {
+  steps: Step[];
+  finished: boolean;
+  onDone?: () => void;
+  /** How long this usually takes. Shown up front, and once it has passed the
+   *  page says it is still working rather than leaving a spinner to look stuck. */
+  estimateMs?: number;
+}) {
+  const [active, setActive] = useState(0);
+  const [overrun, setOverrun] = useState(false);
+  useEffect(() => {
+    if (!estimateMs || finished) return undefined;
+    const t = window.setTimeout(() => setOverrun(true), estimateMs);
+    return () => window.clearTimeout(t);
+  }, [estimateMs, finished]);
+  const doneRef = useRef(onDone);
+  doneRef.current = onDone;
+
+  useEffect(() => {
+    if (finished) {
+      if (active < steps.length) {
+        const t = window.setTimeout(
+          () => setActive((a) => a + 1),
+          Math.max(120, steps[active].min ?? 0),
+        );
+        return () => window.clearTimeout(t);
+      }
+      const t = window.setTimeout(() => doneRef.current?.(), 200);
+      return () => window.clearTimeout(t);
+    }
+    if (active < steps.length - 1) {
+      const t = window.setTimeout(() => setActive((a) => a + 1), steps[active].ms);
+      return () => window.clearTimeout(t);
+    }
+    return undefined;
+  }, [active, finished, steps]);
+
+  const list = (
+    <ol className="tf-steps" role="status" aria-live="polite">
+      {steps.map((step, i) => {
+        const state = i < active ? "is-done" : i === active ? "is-active" : "";
+        return (
+          <li key={step.label} className={`tf-step ${state}`}>
+            <span className="tf-step-mark" aria-hidden="true">
+              {i < active ? "✓" : ""}
+            </span>
+            {step.label}
+          </li>
+        );
+      })}
+    </ol>
+  );
+  if (!estimateMs) return list;
+  return (
+    <>
+      <p className="tf-estimate">
+        {overrun ? "Taking longer than usual — still working." : estimateText(estimateMs)}
+      </p>
+      {list}
     </>
   );
 }
 
-/**
- * Attach one or more documents.
- *
- * Several, because a claim rarely travels alone: a discharge summary, an
- * operation record and a referral letter are one consultation's worth of
- * evidence, and making the doctor choose between them would mean the mapper
- * answering from a fraction of what they have.
- *
- * The extracted text goes into the box above rather than onward invisibly. A
- * PDF's text layer is not always what the page looks like — columns interleave,
- * footers repeat — and what sits in that box is what redaction searches through.
- */
-function NoteFiles({ onExtracted }: { onExtracted: (text: string) => void }) {
-  const [done, setDone] = useState<string[]>([]);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [errors, setErrors] = useState<string[]>([]);
+function FormField({
+  form,
+  reading,
+  onFile,
+  onRead,
+  onClear,
+}: {
+  form: UploadedForm | null;
+  reading: { phase: UploadPhase; done: boolean } | null;
+  onFile: (file: File) => void;
+  onRead: () => void;
+  onClear: () => void;
+}) {
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const send = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = [...(e.target.files ?? [])];
-    if (!files.length) return;
-    setErrors([]);
-    for (const file of files) {
-      setBusy(file.name);
-      try {
-        onExtracted(await extractNote(file));
-        setDone((current) => [...current, file.name]);
-      } catch (err) {
-        // Named, and the rest still run. One unreadable scan in a stack of
-        // four must not cost the doctor the other three.
-        const why = err instanceof Error ? err.message : String(err);
-        setErrors((current) => [...current, `${file.name}: ${why}`]);
-      }
-    }
-    setBusy(null);
-    if (fileRef.current) fileRef.current.value = "";
-  };
+  if (reading) {
+    const steps =
+      reading.phase === "known" ? KNOWN_STEPS : reading.phase === "new" ? NEW_STEPS : [CHECK_STEP];
+    return (
+      <Steps
+        steps={steps}
+        finished={reading.done}
+        onDone={onRead}
+        estimateMs={reading.phase === "new" ? NEW_FORM_MS : undefined}
+      />
+    );
+  }
+
+  if (form) {
+    return (
+      <>
+        {/* The card itself picks a replacement, so a wrong form can be
+            swapped without a line of text saying so. */}
+        <label className="tf-picked" title="Choose a different form">
+          <span className="tf-picked-tick" aria-hidden="true">✓</span>
+          <span>
+            <span className="tf-picked-name">{form.display_name}</span>
+            <span className="tf-picked-sub">
+              {form.fields.length} questions found
+              {form.known ? " · already in our bank" : ""}
+            </span>
+          </span>
+          <input
+            className="tf-file"
+            type="file"
+            accept="application/pdf,.pdf"
+            aria-label="Change the blank form (PDF)"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) {
+                onClear();
+                onFile(file);
+              }
+            }}
+          />
+        </label>
+      </>
+    );
+  }
 
   return (
-    <div className="upload">
-      <label>
-        Documents (PDF) — you can pick several, or add more later
-        <input
-          ref={fileRef}
-          type="file"
-          accept="application/pdf,.pdf"
-          multiple
-          onChange={send}
-          disabled={busy !== null}
-        />
-      </label>
-      {busy && <p className="hint" role="status">Reading {busy}…</p>}
-      {done.length > 0 && (
-        <ul className="attached">
-          {done.map((name, i) => (
-            <li key={`${name}-${i}`}>{name}</li>
+    <label className="tf-button">
+      <span className="tf-button-text">Choose PDF</span>
+      <input
+        ref={fileRef}
+        className="tf-file"
+        type="file"
+        accept="application/pdf,.pdf"
+        aria-label="Blank form (PDF)"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          // Cleared so choosing the same file again still fires a change.
+          if (fileRef.current) fileRef.current.value = "";
+          if (file) onFile(file);
+        }}
+      />
+    </label>
+  );
+}
+
+function NotesField({
+  mode,
+  text,
+  onText,
+  attached,
+  onRemove,
+  attaching,
+  errors,
+  onFiles,
+  onSwitch,
+}: {
+  mode: NotesMode;
+  text: string;
+  onText: (value: string) => void;
+  attached: Attached[];
+  onRemove: (index: number) => void;
+  attaching: string | null;
+  errors: string[];
+  onFiles: (files: File[]) => void;
+  onSwitch: () => void;
+}) {
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  return (
+    <>
+      {mode === "upload" && (
+        <>
+          <label className="tf-button">
+            <span className="tf-button-text">
+              {attached.length ? "Add more PDFs" : "Choose PDFs"}
+            </span>
+            <input
+              ref={fileRef}
+              className="tf-file"
+              type="file"
+              accept="application/pdf,.pdf"
+              multiple
+              aria-label="Documents (PDF)"
+              disabled={attaching !== null}
+              onChange={(e) => {
+                const files = [...(e.target.files ?? [])];
+                if (fileRef.current) fileRef.current.value = "";
+                if (files.length) onFiles(files);
+              }}
+            />
+          </label>
+          {attaching && (
+            <p className="tf-description" role="status" data-phi>
+              Reading {attaching}…
+            </p>
+          )}
+          {attached.length > 0 && (
+            <ul className="tf-files" data-phi>
+              {attached.map((file, i) => (
+                <li key={`${file.name}-${i}`}>
+                  <span>{file.name}</span>
+                  <button
+                    type="button"
+                    className="tf-file-remove"
+                    aria-label={`Remove ${file.name}`}
+                    onClick={() => onRemove(i)}
+                  >
+                    Remove
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {errors.map((message) => (
+            <p className="tf-error" role="alert" key={message} data-phi>
+              {message}
+            </p>
           ))}
-        </ul>
+        </>
       )}
-      {errors.map((message) => (
-        <p className="error" role="alert" key={message}>
-          {message}
-        </p>
-      ))}
-    </div>
+
+      {(mode === "paste" || text) && (
+        <div className={mode === "upload" ? "tf-after" : undefined}>
+          {mode === "upload" && (
+            <p className="tf-description">Check this text — it's what gets read.</p>
+          )}
+          <textarea
+            className="tf-input"
+            aria-label={mode === "upload" ? "What was read from those documents" : "Clinical notes"}
+            value={text}
+            autoFocus={mode === "paste"}
+            placeholder="Paste the patient's notes here…"
+            onChange={(e) => onText(e.target.value)}
+          />
+        </div>
+      )}
+
+      <div className="tf-after">
+        <button type="button" className="tf-link" onClick={onSwitch}>
+          Enter the notes a different way
+        </button>
+      </div>
+    </>
   );
 }
 
-/**
- * The one check a doctor can actually make on a form read from a scan.
- *
- * There were no fillable boxes in that PDF, so where each answer goes was
- * worked out by a model looking at a picture of the page. Nothing downstream
- * can verify that: a box fifteen points too high produces a sensible answer
- * printed across the printed question above it, and the review screen shows it
- * exactly like a correct one. A doctor cannot audit a JSON schema — they can
- * look at their own form with the boxes drawn on it and see in one glance that
- * something is sitting on the wrong line.
- *
- * Opened in a tab rather than downloaded. It is a thing to glance at and close,
- * and putting it in Downloads beside the real filled forms is a way to print
- * and sign the wrong file later.
- */
-function ProofCheck({ formId }: { formId: string }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const show = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      const url = URL.createObjectURL(await formProof(formId));
-      window.open(url, "_blank", "noopener");
-      // Not revoked immediately: the new tab is still loading from it.
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
+function ErrorPill({ message }: { message: string }) {
   return (
-    <div className="proof">
-      <p className="hint">
-        That form is a scan, so BreezeFill worked out where each answer goes by
-        reading the page. <strong>Check the boxes before you rely on it</strong>
-        {" "}— every one is drawn on the form with its own name in it.
-      </p>
-      <button type="button" className="upload-open" onClick={show} disabled={busy}>
-        {busy ? "Preparing…" : "Show me where the answers will go"}
-      </button>
-      {error && <p className="error" role="alert">{error}</p>}
+    <div className="tf-error" role="alert">
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M8 2.2 14.6 13.5H1.4z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+        <path d="M8 6.5v3.2M8 11.2v.6" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+      </svg>
+      {message}
     </div>
   );
 }
-
-const Req = () => <span className="req">required</span>;
-const Opt = () => <span className="opt">optional</span>;
