@@ -531,6 +531,7 @@ export default function FormReview({
                 const c = colourOf(b);
                 const v = valueOf(b);
                 const active =
+                  editing === b.id ||
                   hover === b.id ||
                   (!!hovered && keyOf(hovered) === keyOf(b)) ||
                   (!!hoverSrc && srcKeyOf(b) === hoverSrc);
@@ -643,10 +644,17 @@ export default function FormReview({
               {boxes
                 .filter((b) => b.id === editing)
                 .map((b) => {
+                  // Beside the form, not over it: the box being filled (and
+                  // the printed question around it) stays in sight, and shows
+                  // the answer as it is typed — exactly where it will print.
                   const at = place(b);
+                  const cy = at.y + at.h / 2;
+                  const right = at.x + at.w;
                   return (
+                    <div key={b.id} className="fr-editcard" style={{ left: W + 24, top: Math.max(0, cy - 34), width: NOTE_W }}>
+                      <i aria-hidden="true" className="fr-line is-edit" style={{ left: right - (W + 24), top: cy - Math.max(0, cy - 34) - 1, width: W + 24 - right, height: 2 }} />
+                      <p className="fr-note-label">{b.label}</p>
                     <input
-                      key={b.id}
                       className="fr-edit"
                       aria-label={`Answer for ${b.label}`}
                       placeholder="Type, then Enter"
@@ -658,8 +666,8 @@ export default function FormReview({
                         if (e.key === "Escape") cancel(b);
                       }}
                       onBlur={() => commit(b)}
-                      style={{ left: at.x + 3, top: at.y + at.h - 27, width: Math.max(at.w - 6, 140) }}
                     />
+                    </div>
                   );
                 })}
 
