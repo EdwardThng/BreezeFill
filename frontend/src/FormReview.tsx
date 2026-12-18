@@ -104,6 +104,24 @@ export interface ReviewBox {
   group?: { id: string; note: string };
 }
 
+/**
+ * One character per printed square, or null if the answer does not fit —
+ * the same rule as overlay_fill's _comb_chars, so the page shows what the
+ * PDF will print. A date is DDMMYYYY (DDMMYY in six squares), padded so each
+ * digit sits under its Day/Month/Year heading.
+ */
+export function combChars(value: string, squares: number): string[] | null {
+  let text = value;
+  const date = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})$/.exec(value.trim());
+  if (date) {
+    const [, d, m, y] = date;
+    const pad = (n: string) => n.padStart(2, "0");
+    text = pad(d) + pad(m) + (squares === 6 && y.length === 4 ? y.slice(2) : y);
+  }
+  const chars = [...text.replace(/[^\p{L}\p{N}]/gu, "")];
+  return chars.length > 0 && chars.length <= squares ? chars : null;
+}
+
 type Colour = "green" | "yellow" | "red" | "grey" | "sign";
 
 const NOTE_W = 226;
@@ -540,12 +558,13 @@ export default function FormReview({
                   ...(b.tickAt && b.tickAt[v] ? [b.tickAt[v]] : []),
                   ...(b.toggle && v ? [[(b.rect[0] + b.rect[2]) / 2, (b.rect[1] + b.rect[3]) / 2] as [number, number]] : []),
                 ];
+                const inSquares = b.comb && v ? combChars(v, b.comb) : null;
                 const chars: [string, number, number][] =
                   b.chars ??
                   // Too many characters for the squares prints as plain text
                   // across the box (overlay_fill), so it shows that way too.
-                  (b.comb && v && [...v.replace(/[^\p{L}\p{N}]/gu, "")].length <= b.comb
-                    ? [...v.replace(/[^\p{L}\p{N}]/gu, "")].map((ch, i) => [
+                  (inSquares
+                    ? inSquares.map((ch, i) => [
                         ch,
                         b.rect[0] + ((b.rect[2] - b.rect[0]) * (i + 0.5)) / b.comb!,
                         (b.rect[1] + b.rect[3]) / 2,
