@@ -21,6 +21,7 @@ Design notes:
 from __future__ import annotations
 
 import io
+import re
 from pathlib import Path
 
 from pydantic import BaseModel, Field
@@ -135,8 +136,19 @@ def _comb_chars(text: str, cells: int) -> list[str] | None:
     still has more characters than squares is not squeezed or cut: it is
     printed as ordinary text across the box, so nothing is lost.
     """
+    date = DATE_RE.fullmatch(text.strip())
+    if date:
+        # A date's squares are DD MM YYYY (or DD MM YY in six): pad the day
+        # and month, or "1/4/1972" slides a square left of every heading.
+        day, month, year = date.groups()
+        if cells == 6 and len(year) == 4:
+            year = year[2:]
+        text = f"{int(day):02d}{int(month):02d}{year}"
     chars = [ch for ch in text if ch.isalnum()]
     return chars if 0 < len(chars) <= cells else None
+
+
+DATE_RE = re.compile(r"(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4}|\d{2})")
 
 
 def _draw_comb(c: canvas.Canvas, box: FieldBox, page_height: float, chars: list[str], cells: int) -> None:
