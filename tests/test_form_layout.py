@@ -189,3 +189,32 @@ def test_a_comb_answer_drops_the_punctuation_a_square_has_no_room_for():
     box = FieldBox(page=1, x=300, y=40, w=80, h=20)
     out = overlay_fill(_blank_pdf(), {"icd": box}, {"icd": "J03.9"}, combs={"icd": 4})
     assert [c for _, _, c in sorted(_words(out))] == ["J", "0", "3", "9"]
+
+
+@pytest.mark.parametrize(
+    "value, squares, expected",
+    [
+        # Day and month padded, so each lands under its own printed heading.
+        ("1/4/1972", 8, "01041972"),
+        ("11/04/1972", 8, "11041972"),
+        # Six squares are DD MM YY: the century has no square.
+        ("11/04/1972", 6, "110472"),
+        ("3-2-26", 6, "030226"),
+        ("3.2.2026", 8, "03022026"),
+    ],
+)
+def test_a_date_in_squares_is_digits_only_padded_to_the_squares(value, squares, expected):
+    box = FieldBox(page=1, x=300, y=40, w=20 * squares, h=20)
+    out = overlay_fill(_blank_pdf(), {"dob": box}, {"dob": value}, combs={"dob": squares})
+    chars = sorted(_words(out))
+    assert "".join(c for _, _, c in chars) == expected
+    for i, (x, _, _) in enumerate(chars):
+        assert 300 + 20 * i <= x < 300 + 20 * (i + 1)
+
+
+def test_a_date_that_does_not_fit_its_squares_is_still_written_whole():
+    # Positive case's neighbour: four squares cannot hold a date, and the
+    # answer is printed across the box rather than cut.
+    box = FieldBox(page=1, x=300, y=40, w=80, h=20)
+    out = overlay_fill(_blank_pdf(), {"dob": box}, {"dob": "11/04/1972"}, combs={"dob": 4})
+    assert "11/04/1972" in "".join(c for _, _, c in sorted(_words(out)))
