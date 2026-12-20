@@ -8,20 +8,190 @@ const API_BASE: string =
   (import.meta.env.VITE_API_URL as string | undefined) ??
   (import.meta.env.DEV ? "http://localhost:8000" : "");
 
+/** The free trial is used up (402 trial_exhausted). */
+export class TrialExhaustedError extends Error {}
+/** No credential, or one that no longer works (401). */
+export class SignInRequiredError extends Error {}
+
 async function ensureOk(res: Response): Promise<Response> {
   if (!res.ok) {
     let detail = `${res.status} ${res.statusText}`;
+    let code = "";
     try {
       const body = await res.json();
       if (body?.detail) {
-        detail = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail);
+        if (typeof body.detail === "string") {
+          detail = body.detail;
+        } else if (typeof body.detail?.message === "string") {
+          detail = body.detail.message;
+          code = String(body.detail.code || "");
+        } else {
+          detail = JSON.stringify(body.detail);
+        }
       }
     } catch {
       // non-JSON error body; keep the status line
     }
+    if (code === "trial_exhausted") throw new TrialExhaustedError(detail);
+    if (res.status === 401) throw new SignInRequiredError(detail);
     throw new Error(detail);
   }
   return res;
+}
+
+// ---------------------------------------------------------------------------
+// The signed-in doctor
+// ---------------------------------------------------------------------------
+//
+// The Supabase session lives in localStorage so a doctor stays signed in
+// between visits; it names a doctor, never a patient. The licence a paid
+// account is issued lives in memory only, like the one /get shows: it is a
+// credential, re-fetched from /account on each visit rather than written down.
+
+type StoredSession = { access_token: string; refresh_token: string; expires_at: number };
+type SessionBody = { access_token: string; refresh_token: string; expires_in: number };
+
+const SESSION_KEY = "breezefill.session";
+let licenceInMemory: string | null = null;
+
+export function getSession(): StoredSession | null {
+  try {
+    const raw = window.localStorage.getItem(SESSION_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    return parsed?.access_token && parsed?.refresh_token ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveSession(body: SessionBody): void {
+  const stored: StoredSession = {
+    access_token: body.access_token,
+    refresh_token: body.refresh_token,
+    expires_at: Date.now() + body.expires_in * 1000,
+  };
+  window.localStorage.setItem(SESSION_KEY, JSON.stringify(stored));
+}
+
+export function clearSession(): void {
+  window.localStorage.removeItem(SESSION_KEY);
+  licenceInMemory = null;
+}
+
+async function postJson(path: string, body: unknown, token?: string): Promise<Response> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return fetch(`${API_BASE}${path}`, { method: "POST", headers, body: JSON.stringify(body) });
+}
+
+/** A live access token, refreshed first if it is within a minute of expiry. */
+async function accessToken(force = false): Promise<string | null> {
+  const session = getSession();
+  if (!session) return null;
+  if (!force && session.expires_at - Date.now() > 60_000) return session.access_token;
+  const res = await postJson("/auth/refresh", { refresh_token: session.refresh_token });
+  if (!res.ok) {
+    clearSession();
+    return null;
+  }
+  const body = (await res.json()) as SessionBody;
+  saveSession(body);
+  return body.access_token;
+}
+
+/**
+ * fetch with the doctor's credential: the licence for a paid account, else the
+ * session token (a trial). One retry after a refresh, for a token that expired
+ * in flight.
+ */
+async function authedFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  const send = async (token: string | null) => {
+    const headers = new Headers(init.headers);
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    return fetch(`${API_BASE}${path}`, { ...init, headers });
+  };
+  const res = await send(licenceInMemory ?? (await accessToken()));
+  if (res.status !== 401 || licenceInMemory || !getSession()) return res;
+  return send(await accessToken(true));
+}
+
+export type Account = {
+  email: string;
+  username: string | null;
+  paid: boolean;
+  licence: string | null;
+  trial_used: number;
+  trial_limit: number;
+};
+
+/** Who is signed in, or null. Also arms the licence for a paid account. */
+export async function getAccount(): Promise<Account | null> {
+  if (!getSession()) return null;
+  const res = await authedFetch("/account");
+  if (res.status === 401) {
+    clearSession();
+    return null;
+  }
+  const account = (await (await ensureOk(res)).json()) as Account;
+  licenceInMemory = account.licence;
+  return account;
+}
+
+/** Step one of the trial: email a six-digit code. */
+export async function sendTrialCode(email: string): Promise<void> {
+  await ensureOk(await postJson("/trial/code", { email }));
+}
+
+/** Step two: the code, for a signed-in trial session. */
+export async function verifyTrialCode(email: string, code: string): Promise<void> {
+  const res = await ensureOk(await postJson("/auth/verify", { email, code }));
+  saveSession(await res.json());
+}
+
+export async function signIn(login: string, password: string): Promise<void> {
+  const res = await ensureOk(await postJson("/auth/login", { login, password }));
+  saveSession(await res.json());
+}
+
+export async function signOut(): Promise<void> {
+  const session = getSession();
+  clearSession();
+  if (session) await postJson("/auth/logout", {}, session.access_token).catch(() => undefined);
+}
+
+export async function requestPasswordReset(email: string): Promise<void> {
+  await ensureOk(await postJson("/auth/reset", { email }));
+}
+
+/** Set a new password with the token from the reset email's link. */
+export async function setNewPassword(recoveryToken: string, password: string): Promise<void> {
+  await ensureOk(await postJson("/auth/password", { password }, recoveryToken));
+}
+
+/** The email the doctor paid with, to prefill the account form. */
+export async function checkoutEmail(sessionId: string): Promise<string> {
+  const res = await ensureOk(
+    await fetch(`${API_BASE}/account/checkout-email?session_id=${encodeURIComponent(sessionId)}`),
+  );
+  return ((await res.json()).email as string) || "";
+}
+
+/** Create the paid account for a checkout, and sign straight in. */
+export async function createAccount(input: {
+  sessionId: string;
+  username: string;
+  email: string;
+  password: string;
+}): Promise<void> {
+  const res = await ensureOk(
+    await postJson("/account/create", {
+      session_id: input.sessionId,
+      username: input.username,
+      email: input.email,
+      password: input.password,
+    }),
+  );
+  saveSession(await res.json());
 }
 
 export async function getForms(): Promise<FormInfo[]> {
@@ -42,7 +212,7 @@ export async function mapClaim(
   schema?: unknown | null,
 ): Promise<ClaimResponse> {
   const res = await ensureOk(
-    await fetch(`${API_BASE}/map`, {
+    await authedFetch("/map", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       // The schema goes back with the claim for an uploaded form. The server
@@ -220,7 +390,7 @@ export async function uploadForm(
 
   onPhase?.("new");
   const res = await ensureOk(
-    await fetch(`${API_BASE}/forms/upload`, {
+    await authedFetch("/forms/upload", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
