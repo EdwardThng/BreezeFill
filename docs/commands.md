@@ -143,6 +143,13 @@ from many pushes. Neither was the cause. `.nvmrc` was deleted anyway and the
 commands above derive the node path instead, which is the better arrangement
 regardless.
 
+*HTTPS from local Python fails with `CERTIFICATE_VERIFY_FAILED`* (2026-12-20):
+python.org's macOS build ships without root certificates. Anything calling out
+over `urllib` (Supabase in `accounts.py`, Blob in `form_bank.py`) fails locally
+and works on Vercel. Run with
+`SSL_CERT_FILE=$(.venv/bin/python -c "import certifi; print(certifi.where())")`
+rather than changing code.
+
 Also absent: `timeout` (GNU coreutils, not a macOS builtin), and `python3` is
 3.14 where the old venv was 3.11 — every dependency is `>=`-pinned, so 3.14
 resolves clean and the whole suite passes on it.
