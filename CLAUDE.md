@@ -67,6 +67,15 @@ constrain what you may do. The history and the reasoning behind them live in
   storage as zero files. Do not widen what the bank holds, and do not add a
   second store on the strength of this one — the argument here is about blank
   forms specifically, not about persistence being fine now.
+
+  **A second exception, made deliberately: doctor accounts and the free trial**
+  (`backend/accounts.py`, Supabase in Singapore, added 2026-12-19, the owner's
+  call). It holds an auth user, a profile (username, Stripe subscription id) and
+  one row per trial form used (user, HMAC of the IP, time) — all about the
+  DOCTOR. No column may ever hold a note, a claim, a demographic or a filled
+  form, and `backend/sql/001_accounts.sql` keeps RLS on with no policies so only
+  the service key reaches it. The trial is `TRIAL_FORM_LIMIT = 3` per verified
+  email, a hard rule; do not raise it or count by IP alone.
 - **Field assignment is a scored assignment problem with an ambiguity margin.**
   Every field is scored against every control; a field whose best control beats
   its runner-up by less than `TIE_MARGIN` is refused as ambiguous rather than
@@ -131,8 +140,10 @@ backend/
                       rendering each page and asking the model where the boxes
                       are. The only path whose geometry rests on the model's
                       word — see /forms/{id}/proof
-  form_bank.py        The one thing that persists. Blank forms + derived
-                      schemas, keyed by the PDF's own hash
+  form_bank.py        Persists blank forms + derived schemas, keyed by the
+                      PDF's own hash
+  accounts.py         Persists doctor accounts and trial counts (Supabase).
+                      Never anything about a patient; schema in backend/sql/
   demographics.py     Paste -> demographic fields, patterns only, never a model.
                       Also owns the label alias table both directions share
   mapping.py          Structured-output call, FormSchema/FormField, assembly
