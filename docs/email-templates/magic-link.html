@@ -1,0 +1,68 @@
+<!--
+  Supabase → Authentication → Email Templates → "Magic Link".
+  Sent to a RETURNING user asking for a code (POST /auth/v1/otp). Suggested subject:
+    Your BreezeFill code: {{ .Token }}
+
+  The landing page's world, rebuilt for email clients: tables and inline styles
+  (Gmail and Outlook strip most <style>), a solid sky fallback under the
+  gradient for clients that drop background-image, navy text on sky (white on
+  sky fails contrast), and no remote fonts — a Google Fonts link would tell
+  Google every time a doctor opens this. The only remote request is the logo,
+  from breezefill.com itself.
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>Your BreezeFill code</title>
+</head>
+<body style="margin:0;padding:0;background:#f3f8fc;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#f3f8fc;">Your BreezeFill code is {{ .Token }}.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f3f8fc;">
+<tr><td align="center" style="padding:24px 12px;">
+
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+
+    <!-- The sky tile -->
+    <tr><td bgcolor="#3aa0dc" style="background-color:#3aa0dc;background-image:radial-gradient(120% 90% at 0% 0%,rgba(255,255,255,0.34),rgba(255,255,255,0) 55%),linear-gradient(140deg,#74c6f1 0%,#3aa0dc 46%,#2b92da 100%);border-radius:32px;padding:36px 32px 32px;">
+
+      <!-- Logo pill -->
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+      <tr><td bgcolor="#0a2238" style="background:#0a2238;border-radius:999px;padding:6px 16px 6px 6px;">
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+          <td style="padding:0 9px 0 0;line-height:0;"><img src="https://breezefill.com/website-logo-128.png" width="26" height="26" alt="" style="display:block;border:0;border-radius:7px;"></td>
+          <td style="font-family:'Bricolage Grotesque','Figtree',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:15px;font-weight:700;letter-spacing:-0.3px;color:#ffffff;">BreezeFill</td>
+        </tr></table>
+      </td></tr>
+      </table>
+
+      <!-- Headline -->
+      <h1 style="margin:40px 0 14px;font-family:'Bricolage Grotesque','Figtree',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:44px;line-height:46px;font-weight:800;letter-spacing:-1.7px;color:#0a2238;">Your sign-in code.</h1>
+      <p style="margin:0 0 28px;font-family:'Figtree',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:17px;line-height:26px;color:#0b2a47;">Type it into breezefill.com to pick up where you left off. Your free forms are <strong style="color:#0a2238;">counted against this email</strong>, so nothing is lost.</p>
+
+      <!-- The code, on a white card -->
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+      <tr><td bgcolor="#ffffff" align="center" style="background:#ffffff;border-radius:24px;padding:28px 20px 24px;box-shadow:0 24px 48px -24px rgba(10,34,56,0.5);">
+        <p style="margin:0 0 10px;font-family:'Figtree',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:13px;line-height:18px;font-weight:650;letter-spacing:0.6px;text-transform:uppercase;color:#3a5570;">Your code</p>
+        <p style="margin:0;font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,'Courier New',monospace;font-size:40px;line-height:48px;font-weight:700;letter-spacing:10px;color:#0a2238;">{{ .Token }}</p>
+        <p style="margin:14px 0 0;font-family:'Figtree',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#3a5570;">It works once and expires within the hour.</p>
+      </td></tr>
+      </table>
+
+    </td></tr>
+
+    <!-- Below the tile -->
+    <tr><td style="padding:22px 20px 0;font-family:'Figtree',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:14px;line-height:21px;color:#3a5570;">
+      <p style="margin:0 0 10px;">Did not ask for this? Ignore this email. Nothing happens without the code.</p>
+      <p style="margin:0;">Sent to {{ .Email }} by BreezeFill, which fills insurer claim forms from your consultation notes. It never submits, and keeps nothing about your patients. <a href="https://breezefill.com/privacy" style="color:#1a6fb8;font-weight:600;">Privacy</a></p>
+    </td></tr>
+
+  </table>
+
+</td></tr>
+</table>
+</body>
+</html>
