@@ -95,7 +95,7 @@ function Step({
 }
 
 /** The key, with a way to copy it that does not depend on selecting text. */
-function LicenceKey({ value }: { value: string }) {
+export function LicenceKey({ value }: { value: string }) {
   const [copied, setCopied] = useState(false);
   async function copy() {
     try {
@@ -191,6 +191,16 @@ export default function Subscribe() {
             {paid ? (
               <>
                 <p>Thank you — your subscription is active.</p>
+                {/* The next step after paying (2026-12-19): an account, which is
+                    where the key can be found again and where PDF forms are
+                    filled. The key stays below for the extension. */}
+                <a
+                  className="act act-navy"
+                  href={`/signup?session_id=${encodeURIComponent(session)}`}
+                >
+                  Create your account
+                  <Arrow />
+                </a>
                 <p>
                   <strong>This is your licence key.</strong> Keep it: it is the
                   only copy, and it is a credential — anyone holding it can map
