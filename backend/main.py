@@ -1868,7 +1868,8 @@ class SiteFiles(StaticFiles):
     # mount answered 404), and the landing page's sections under /product/
     # (they were /#how and so on). Keep SECTION in step with SECTIONS in
     # frontend/src/App.tsx.
-    SCREENS = frozenset({"get", "demo", "app"})
+    # Keep in step with SCREENS in frontend/src/App.tsx.
+    SCREENS = frozenset({"get", "demo", "app", "try", "signin", "signup", "account", "reset"})
     SECTION = re.compile(r"product/(how|privacy|pricing|faq)")
 
     async def get_response(self, path, scope):
