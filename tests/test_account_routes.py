@@ -267,12 +267,32 @@ class TestTrialGate:
 
 
 class TestUploadGate:
-    def test_a_trial_upload_is_counted_as_an_upload(self, gate):
+    def test_a_rejected_upload_costs_the_trial_nothing(self, gate):
+        # Counted only when the model is about to read the form: a file refused
+        # on arrival, or a form already in the bank, is not a form read.
         response = client.post("/forms/upload", json={"pdf_base64": "!!!not base64", "filename": "x.pdf"},
                                headers=bearer("at-trial"))
-        assert response.status_code == 400
+        assert response.status_code == 422
+        assert gate.claims == []
+
+    def test_a_trial_upload_that_reaches_the_model_is_counted(self, gate, monkeypatch):
+        import base64
+        pdf = (Path(__file__).resolve().parent.parent / "forms" / "dev_sample.pdf").read_bytes()
+        # Not byte-identical to the curated copy, so the bank cannot answer it.
+        pdf = pdf + b"\n% trial test"
+        monkeypatch.setattr(main, "_known_form", lambda key: None)
+
+        def boom(*args, **kwargs):
+            raise RuntimeError("model down")
+
+        monkeypatch.setattr(main, "derive_schema", boom)
+        monkeypatch.setattr(main, "derive_overlay_schema", boom)
+        response = client.post("/forms/upload",
+                               json={"pdf_base64": base64.b64encode(pdf).decode(), "filename": "x.pdf"},
+                               headers=bearer("at-trial"))
+        assert response.status_code in (502, 503)
         assert gate.claims[0][2] == "upload"
-        # A rejected upload was not a form read; it is given back.
+        # The read failed, so it is given back.
         assert gate.releases == [("u-trial", "upload")]
 
     def test_no_credential_cannot_upload(self, gate):
