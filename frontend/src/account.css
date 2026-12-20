@@ -1,0 +1,174 @@
+/*
+ * Accounts and the free trial (Account.tsx), in the /get page's world.
+ *
+ * Every rule is scoped under `.home.account` except `.trial-banner`, which sits
+ * above the claim app outside `.home` and so carries its colours as literals
+ * from DESIGN.md (navy #0a2238, sky-tint #e3f2fc, sky #3aa0dc). The tile, the
+ * pill back-link, the navy buttons, `.get-note` and `.get-error` all come from
+ * home.css; this file adds only the card and its form controls.
+ */
+
+.home.account .get-tile {
+  min-height: calc(100vh - 2 * var(--inset) - 64px);
+  align-items: center;
+}
+
+.home.account h1 {
+  max-width: 12ch;
+}
+
+.home .account-lede {
+  display: grid;
+  gap: 12px;
+  max-width: 44ch;
+  font-size: clamp(1.02rem, 1.25vw, 1.15rem);
+  line-height: 1.55;
+  color: var(--ink-on-sky);
+}
+
+.home .account-lede p {
+  margin: 0;
+  color: inherit;
+}
+
+.home .account-card {
+  justify-self: stretch;
+  max-width: 520px;
+  padding: clamp(24px, 3vw, 40px);
+  border-radius: 24px;
+  background: #fff;
+  color: var(--ink);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.6) inset,
+    0 24px 48px -24px rgba(10, 34, 56, 0.5);
+}
+
+.home .account-form {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+}
+
+.home .account-form h2 {
+  margin: 0;
+  font-size: clamp(1.5rem, 2.2vw, 1.9rem);
+}
+
+.home .account-form p {
+  margin: 0;
+  max-width: 54ch;
+  color: var(--ink-2);
+  line-height: 1.6;
+}
+
+.home .account-form strong {
+  color: var(--ink);
+}
+
+.home .account-field {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+}
+
+.home .account-label {
+  font-weight: 650;
+  font-size: 0.95rem;
+  color: var(--ink);
+}
+
+.home .account-field input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+  transition:
+    border-color 0.2s var(--ease-out),
+    box-shadow 0.2s var(--ease-out);
+}
+
+.home .account-field input:hover {
+  border-color: #b9d3e8;
+}
+
+.home .account-field input:focus {
+  outline: none;
+  border-color: var(--sky-lo);
+  box-shadow: 0 0 0 3px rgba(58, 160, 220, 0.25);
+}
+
+.home .account-field input[inputmode="numeric"] {
+  font-family: var(--mono);
+  font-size: 1.25rem;
+  letter-spacing: 0.3em;
+}
+
+.home .account-hint {
+  font-size: 0.88rem;
+  color: var(--ink-2);
+}
+
+.home .account-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link-blue);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+
+.home .account-link:hover {
+  text-decoration-thickness: 2px;
+}
+
+.home .account-count {
+  font-size: 1.1rem;
+}
+
+.home .account-count strong {
+  font-family: var(--display);
+  font-size: 1.6rem;
+  letter-spacing: -0.02em;
+}
+
+.home.account .licence-row {
+  width: 100%;
+}
+
+@media (max-width: 860px) {
+  .home.account .get-tile {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .home .account-card {
+    max-width: none;
+  }
+}
+
+/* Above the claim app, during a trial. Outside .home, so literal colours. */
+.trial-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 16px;
+  padding: 10px 16px;
+  background: #e3f2fc;
+  color: #0a2238;
+  font-size: 0.95rem;
+}
+
+.trial-banner a {
+  color: #0a2238;
+  font-weight: 650;
+  text-underline-offset: 0.25em;
+}
