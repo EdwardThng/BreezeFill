@@ -168,14 +168,51 @@ describe("routing", () => {
     go("/");
   });
 
-  test("the claim form is still reachable, just not advertised", () => {
-    // Deleting it would have taken the five PDF forms with it.
+  /** jsdom here has no localStorage; the session code only needs these three. */
+  function stubStorage() {
+    const data = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => data.get(k) ?? null,
+      setItem: (k: string, v: string) => void data.set(k, v),
+      removeItem: (k: string) => void data.delete(k),
+      clear: () => data.clear(),
+    });
+    return window.localStorage;
+  }
+
+  test("the claim form is still reachable, once signed in", async () => {
+    stubStorage();
+    // Deleting it would have taken the five PDF forms with it. Since
+    // 2026-12-19 it sits behind sign-in or the free trial.
+    window.localStorage.setItem(
+      "breezefill.session",
+      JSON.stringify({ access_token: "at", refresh_token: "rt", expires_at: Date.now() + 3_600_000 }),
+    );
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
     go("/app");
     render(<App />);
     expect(
-      screen.getByRole("heading", { level: 1, name: /how do you have the consultation notes/i }),
+      await screen.findByRole("heading", { level: 1, name: /how do you have the consultation notes/i }),
     ).toBeDefined();
+    fetchSpy.mockRestore();
+    vi.unstubAllGlobals();
     go("/");
+  });
+
+  test("signed out, the claim form offers the free trial or sign-in", () => {
+    stubStorage();
+    go("/app");
+    render(<App />);
+    expect(screen.getByRole("link", { name: /try three forms free/i }).getAttribute("href")).toBe("/try");
+    expect(screen.getByRole("link", { name: /sign in/i }).getAttribute("href")).toBe("/signin");
+    vi.unstubAllGlobals();
+    go("/");
+  });
+
+  test("the account screens have real paths", () => {
+    for (const name of ["try", "signin", "signup", "account", "reset"]) {
+      expect(routeOf(`/${name}`)).toBe(name);
+    }
   });
 });
 
