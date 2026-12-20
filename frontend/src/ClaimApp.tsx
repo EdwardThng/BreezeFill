@@ -1,5 +1,14 @@
-import { lazy, Suspense, useState } from "react";
-import { fillPdf, getLayout, mapClaim } from "./api";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { AccessGate, hasSession, TrialBanner, TrialOver } from "./Account";
+import {
+  type Account,
+  fillPdf,
+  getAccount,
+  getLayout,
+  mapClaim,
+  SignInRequiredError,
+  TrialExhaustedError,
+} from "./api";
 import { claimToReview, reviewToValues } from "./claimToReview";
 import { isPreview, PreviewBar } from "./DevPreview";
 import FormReview from "./FormReview";
@@ -34,7 +43,58 @@ const STEP_OF: Record<Stage["name"], number> = { input: 1, form: 2, review: 2, d
  * receive as PDFs, and this is the only way to use them. It lives at #/app and
  * is not advertised.
  */
+/**
+ * The door to the claim flow: signed in, or not in at all (2026-12-19).
+ *
+ * A visitor with no session is offered the free trial or sign-in. A trial
+ * account sees its count; the server is what enforces it (three forms, counted
+ * against the verified email), this only says so. Preview mode skips the door
+ * because it runs on sample data and calls nothing.
+ */
 export default function ClaimApp() {
+  const preview = isPreview();
+  const [signedIn, setSignedIn] = useState(() => preview || hasSession());
+  const [account, setAccount] = useState<Account | null>(null);
+  const [checked, setChecked] = useState(preview);
+
+  const refresh = useCallback(async () => {
+    try {
+      const found = await getAccount();
+      setAccount(found);
+      setSignedIn(Boolean(found));
+    } catch {
+      // Accounts unreachable: let the server's answer to the next request decide.
+    } finally {
+      setChecked(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!preview && hasSession()) void refresh();
+  }, [preview, refresh]);
+
+  if (!signedIn) return <AccessGate />;
+  if (!checked) return null;
+
+  const trial = account && !account.paid ? account : null;
+  return (
+    <ClaimFlow
+      trial={trial ? { used: trial.trial_used, limit: trial.trial_limit } : null}
+      onCounted={refresh}
+      onSignedOut={() => setSignedIn(false)}
+    />
+  );
+}
+
+function ClaimFlow({
+  trial,
+  onCounted,
+  onSignedOut,
+}: {
+  trial: { used: number; limit: number } | null;
+  onCounted: () => void;
+  onSignedOut: () => void;
+}) {
   /**
    * The uploaded form, held for as long as the claim is being worked on.
    *
@@ -84,7 +144,10 @@ export default function ClaimApp() {
           : { name: "review", claim },
       );
       window.scrollTo({ top: 0 });
+      if (trial) onCounted();
     } catch (e) {
+      if (e instanceof SignInRequiredError) onSignedOut();
+      if (e instanceof TrialExhaustedError) onCounted();
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
@@ -181,8 +244,12 @@ export default function ClaimApp() {
   }
 
   if (stage.name === "input") {
+    // Only here, at the start of a new form: a doctor reviewing their third
+    // form is not thrown out of it because the count reached three.
+    if (trial && trial.used >= trial.limit) return <TrialOver limit={trial.limit} />;
     return (
       <>
+        {trial ? <TrialBanner used={trial.used} limit={trial.limit} /> : null}
         <PatientForm onSubmit={handleCreate} busy={busy} error={error} />
         {previewBar}
       </>
