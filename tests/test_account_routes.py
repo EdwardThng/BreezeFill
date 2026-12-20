@@ -32,7 +32,12 @@ from licence import mint_licence, verify_licence  # noqa: E402
 SECRET = "test-signing-secret"
 client = TestClient(main.app)
 FORM = "dev_sample_v1"
-PATIENT = {"full_name": "Synthetic Patient", "dob": "01/01/1980", "notes": "Seen for cough."}
+PATIENT = {  # synthetic, as in test_api.py
+    "full_name": "Synthetic Patient",
+    "dob": "1980-01-01",
+    "insurer": "Sample Insurance",
+    "clinical_text": "Seen for cough. Dx: viral URTI.",
+}
 
 
 class FakeAccounts:
