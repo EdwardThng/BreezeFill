@@ -8,6 +8,7 @@ import "./styles.css";
 import "./landing.css";
 import "./home.css";
 import "./demo.css";
+import "./account.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
