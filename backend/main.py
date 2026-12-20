@@ -37,7 +37,7 @@ from collections import Counter
 from pathlib import Path
 
 import anthropic
-from fastapi import FastAPI, HTTPException, Response
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi import Header
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -45,6 +45,17 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from licence import LicenceError, mint_licence, verify_licence
+from accounts import (
+    TRIAL_FORM_LIMIT,
+    AccountExists,
+    AccountsUnavailable,
+    AuthError,
+    NullAccounts,
+    TrialExhausted,
+    build_accounts,
+    client_ip,
+    ip_hash,
+)
 
 from demographics import (
     ParsedDemographics,
@@ -167,6 +178,18 @@ def bank():
     if _BANK is None:
         _BANK = build_bank()
     return _BANK
+
+
+# Doctor accounts and the trial (Supabase). Built once, like the bank; tests
+# replace it outright. NullAccounts when unconfigured, which fails closed.
+_ACCOUNTS = None
+
+
+def accounts_store():
+    global _ACCOUNTS
+    if _ACCOUNTS is None:
+        _ACCOUNTS = build_accounts()
+    return _ACCOUNTS
 
 
 def _get_schema(form_id: str, carried: FormSchema | None = None) -> FormSchema:
@@ -464,6 +487,8 @@ def _review_rows(
 @app.post("/map", response_model=MapResponse)
 def map_claim(
     request: CreateClaimRequest,
+    http_request: Request,
+    response: Response,
     authorization: str | None = Header(default=None),
 ) -> MapResponse:
     """Stateless mapping, for the browser extension.
@@ -480,11 +505,17 @@ def map_claim(
     """
     # Gated with the other two model routes. A gate on one door is not a gate:
     # this one spends exactly the same money, and `curl` reaches it identically.
-    _require_licence(authorization)
+    # The website's gate also admits a trial session, which spends one of its
+    # three forms here — and gets it back if the mapping fails.
+    access = _website_access(authorization)
     schema = _get_schema(request.form_id, request.schema_)
-    return MapResponse(
-        form_id=schema.form_id, fields=_review_rows(schema, request.patient, website=True)
-    )
+    claimed = _claim_trial(access, "map", http_request, response)
+    try:
+        rows = _review_rows(schema, request.patient, website=True)
+    except BaseException:
+        _release_trial(claimed)
+        raise
+    return MapResponse(form_id=schema.form_id, fields=rows)
 
 
 # The structured-output grammar has a bounded total size, and a live page can
@@ -544,6 +575,119 @@ def _require_licence(authorization: str | None) -> None:
             status_code=402,
             detail="This copy of BreezeFill has no active subscription.",
         ) from None
+
+
+# ---------------------------------------------------------------------------
+# The website gate: a paid licence, a paid account, or a trial session
+# ---------------------------------------------------------------------------
+#
+# The website's model routes (/map, /forms/upload) take one of three bearers:
+#
+#   - a licence token, exactly as the extension sends it. Never counted.
+#   - a paid account's Supabase token. Never counted; Stripe is asked whether
+#     the subscription is live, because this path skips the licence's expiry.
+#   - a trial account's Supabase token. Each form mapped spends one of
+#     TRIAL_FORM_LIMIT, counted against the verified email in the database —
+#     which is what makes the count survive a closed tab or another day.
+#
+# OFF unless FORMFILL_REQUIRE_ACCOUNT is set, and then FAILS CLOSED: no bearer
+# is 401, Supabase unconfigured or down is 503. With it off, the routes keep the
+# licence gate they had (itself off unless FORMFILL_REQUIRE_LICENCE is set).
+# The extension never reaches this: it calls /map-redacted, whose gate is
+# unchanged.
+
+
+class _Access(BaseModel):
+    user_id: str | None = None  # set only for a trial session
+
+
+def _bearer(authorization: str | None) -> str:
+    if authorization and authorization.lower().startswith("bearer "):
+        return authorization[7:].strip()
+    return ""
+
+
+def _subscription_active(subscription_id: str) -> bool:
+    stripe_sdk = _stripe()
+    try:
+        subscription = stripe_sdk.Subscription.retrieve(subscription_id)
+    except Exception as exc:  # noqa: BLE001
+        logger.error("stripe subscription lookup failed: %s", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Could not check the subscription.") from None
+    return subscription.get("status") in {"active", "trialing"}
+
+
+def _website_access(authorization: str | None) -> _Access:
+    if not os.environ.get("FORMFILL_REQUIRE_ACCOUNT"):
+        _require_licence(authorization)
+        return _Access()
+
+    token = _bearer(authorization)
+    if not token:
+        raise HTTPException(status_code=401, detail="Sign in, or start a free trial.")
+
+    secret = os.environ.get("FORMFILL_LICENCE_SECRET", "")
+    if secret:
+        try:
+            verify_licence(token, secret)
+            return _Access()
+        except LicenceError:
+            pass  # not a licence; try it as a session
+
+    store = accounts_store()
+    try:
+        user = store.user_for_token(token)
+        profile = store.profile(user.id)
+    except AuthError:
+        raise HTTPException(status_code=401, detail="Sign in, or start a free trial.") from None
+    except AccountsUnavailable:
+        raise HTTPException(status_code=503, detail="Accounts are unavailable just now.") from None
+
+    if profile is not None and profile.subscription_id:
+        if _subscription_active(profile.subscription_id):
+            return _Access()
+        raise HTTPException(status_code=402, detail={
+            "code": "subscription_inactive",
+            "message": "Your subscription is not active.",
+        })
+    return _Access(user_id=user.id)
+
+
+def _claim_trial(access: _Access, kind: str, http_request: Request, response: Response):
+    """Spend one trial use, or refuse with 402. None when nothing was spent."""
+    if access.user_id is None:
+        return None
+    store = accounts_store()
+    try:
+        digest = ip_hash(
+            client_ip(http_request.headers, http_request.client.host if http_request.client else ""),
+            os.environ.get("FORMFILL_IP_SECRET") or os.environ.get("FORMFILL_LICENCE_SECRET", ""),
+        )
+        used = store.claim_trial(access.user_id, digest, kind)
+    except TrialExhausted as exc:
+        message = (
+            f"You have used your {TRIAL_FORM_LIMIT} free forms."
+            if exc.reason == "user"
+            else "This network has used up its free trials."
+        )
+        raise HTTPException(status_code=402, detail={
+            "code": "trial_exhausted", "reason": exc.reason, "message": message,
+        }) from None
+    except AccountsUnavailable:
+        raise HTTPException(status_code=503, detail="Accounts are unavailable just now.") from None
+    if kind == "map":
+        response.headers["X-Trial-Used"] = str(used)
+        response.headers["X-Trial-Limit"] = str(TRIAL_FORM_LIMIT)
+    return (access.user_id, kind)
+
+
+def _release_trial(claimed) -> None:
+    if claimed is None:
+        return
+    try:
+        accounts_store().release_trial(*claimed)
+    except Exception as exc:  # noqa: BLE001 - best effort; the error the doctor sees is the original
+        logger.error("trial release failed: %s", type(exc).__name__)
 
 
 def _slug(label: str, taken: set[str]) -> str:
@@ -1038,6 +1182,8 @@ def _uploaded_field(field: FormField) -> UploadedField:
 @app.post("/forms/upload", response_model=UploadFormResponse)
 def upload_form(
     request: UploadFormRequest,
+    http_request: Request,
+    response: Response,
     authorization: str | None = Header(default=None),
 ) -> UploadFormResponse:
     """A blank insurer form in, a mappable schema out.
@@ -1047,7 +1193,7 @@ def upload_form(
     `form_bank`'s header for why that is not a hole in the statelessness rule,
     and `intake_guard` for the check that keeps it from becoming one.
     """
-    _require_licence(authorization)
+    access = _website_access(authorization)
 
     import base64
     import binascii
@@ -1106,6 +1252,9 @@ def upload_form(
     # geometry. Its rendered pages when it does not, which is the only
     # thing left to try on a scan and is why `/proof` exists.
     derive = derive_schema if probe.fillable else derive_overlay_schema
+    # A trial spends an upload only here, when the model is about to read the
+    # form: a refused file or a banked form above cost it nothing.
+    claimed = _claim_trial(access, "upload", http_request, response)
     try:
         schema = derive(
             data,
@@ -1115,8 +1264,10 @@ def upload_form(
             pdf_path=f"bank://{key}.pdf",
         )
     except IntakeError as exc:
+        _release_trial(claimed)
         raise HTTPException(status_code=422, detail=str(exc)) from None
     except Exception as exc:
+        _release_trial(claimed)
         # Type only. A message or traceback from this path can quote the
         # form's own text, and the same rule applies to it as to a note.
         logger.error("form derivation failed: %s", type(exc).__name__)
@@ -1402,6 +1553,206 @@ def claim_licence(request: ClaimRequest) -> ClaimResponse:
     except LicenceError as exc:
         logger.error("licence mint failed: %s", type(exc).__name__)
         raise HTTPException(status_code=503, detail="Subscriptions are not configured.") from exc
+
+
+# ---------------------------------------------------------------------------
+# Accounts: trial codes, sessions, and the account made after checkout
+# ---------------------------------------------------------------------------
+#
+# Supabase does the authentication; these routes only carry it, so the browser
+# needs no Supabase key and talks to one API. Passwords and tokens pass through
+# and are never logged — errors are reported by class name only.
+
+
+class EmailRequest(BaseModel):
+    email: str
+
+
+class VerifyRequest(BaseModel):
+    email: str
+    code: str
+
+
+class LoginRequest(BaseModel):
+    login: str  # username or email
+    password: str
+
+
+class RefreshRequest(BaseModel):
+    refresh_token: str
+
+
+class PasswordRequest(BaseModel):
+    password: str
+
+
+class SessionResponse(BaseModel):
+    access_token: str
+    refresh_token: str
+    expires_in: int
+
+
+class AccountResponse(BaseModel):
+    email: str
+    username: str | None
+    paid: bool
+    licence: str | None
+    trial_used: int
+    trial_limit: int
+
+
+class CreateAccountRequest(BaseModel):
+    session_id: str
+    username: str
+    email: str
+    password: str
+
+
+def _accounts_call(fn, *args):
+    """Run an account operation, mapping its errors onto HTTP statuses."""
+    try:
+        return fn(*args)
+    except AuthError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from None
+    except AccountExists as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    except AccountsUnavailable as exc:
+        logger.error("accounts call failed: %s", exc)
+        raise HTTPException(status_code=503, detail="Accounts are unavailable just now.") from None
+
+
+def _session_response(session) -> SessionResponse:
+    return SessionResponse(
+        access_token=session.access_token,
+        refresh_token=session.refresh_token,
+        expires_in=session.expires_in,
+    )
+
+
+@app.post("/trial/code", status_code=204)
+def trial_code(request: EmailRequest) -> Response:
+    """Email a six-digit code. Creates the auth user on first use."""
+    try:
+        _accounts_call(accounts_store().send_code, request.email)
+    except HTTPException as exc:
+        if exc.status_code == 401:
+            # Bad input, not bad credentials.
+            raise HTTPException(status_code=400, detail=exc.detail) from None
+        raise
+    return Response(status_code=204)
+
+
+@app.post("/auth/verify", response_model=SessionResponse)
+def auth_verify(request: VerifyRequest) -> SessionResponse:
+    return _session_response(_accounts_call(accounts_store().verify_code, request.email, request.code))
+
+
+@app.post("/auth/login", response_model=SessionResponse)
+def auth_login(request: LoginRequest) -> SessionResponse:
+    return _session_response(_accounts_call(accounts_store().sign_in, request.login, request.password))
+
+
+@app.post("/auth/refresh", response_model=SessionResponse)
+def auth_refresh(request: RefreshRequest) -> SessionResponse:
+    return _session_response(_accounts_call(accounts_store().refresh, request.refresh_token))
+
+
+@app.post("/auth/logout", status_code=204)
+def auth_logout(authorization: str | None = Header(default=None)) -> Response:
+    try:
+        accounts_store().sign_out(_bearer(authorization))
+    except Exception as exc:  # noqa: BLE001 - signing out locally is what matters
+        logger.error("sign out failed: %s", type(exc).__name__)
+    return Response(status_code=204)
+
+
+@app.post("/auth/reset", status_code=204)
+def auth_reset(request: EmailRequest) -> Response:
+    """Always 204: whether an address has an account is not for strangers."""
+    try:
+        accounts_store().send_reset(request.email, f"{SITE_ORIGIN}/reset")
+    except Exception as exc:  # noqa: BLE001
+        logger.error("password reset failed: %s", type(exc).__name__)
+    return Response(status_code=204)
+
+
+@app.post("/auth/password", status_code=204)
+def auth_password(request: PasswordRequest, authorization: str | None = Header(default=None)) -> Response:
+    token = _bearer(authorization)
+    if not token:
+        raise HTTPException(status_code=401, detail="That reset link has expired. Ask for a new one.")
+    _accounts_call(accounts_store().set_password, token, request.password)
+    return Response(status_code=204)
+
+
+@app.get("/account", response_model=AccountResponse)
+def get_account(authorization: str | None = Header(default=None)) -> AccountResponse:
+    """Who is signed in, whether they have paid, and how much trial is left.
+
+    A paid account gets its licence key here, freshly minted, after Stripe has
+    confirmed the subscription is live. The website then sends that key to the
+    model routes exactly as the extension does.
+    """
+    token = _bearer(authorization)
+    store = accounts_store()
+    user = _accounts_call(store.user_for_token, token)
+    profile = _accounts_call(store.profile, user.id)
+
+    licence = None
+    if profile is not None and profile.subscription_id and _subscription_active(profile.subscription_id):
+        secret = os.environ.get("FORMFILL_LICENCE_SECRET", "")
+        if not secret:
+            raise HTTPException(status_code=503, detail="Subscriptions are not configured.")
+        licence = mint_licence(profile.subscription_id, secret)
+
+    return AccountResponse(
+        email=user.email,
+        username=profile.username if profile else None,
+        paid=licence is not None,
+        licence=licence,
+        trial_used=_accounts_call(store.trial_used, user.id),
+        trial_limit=TRIAL_FORM_LIMIT,
+    )
+
+
+def _paid_checkout(session_id: str):
+    stripe_sdk = _stripe()
+    try:
+        session = stripe_sdk.checkout.Session.retrieve(session_id)
+    except Exception as exc:  # noqa: BLE001
+        logger.error("stripe session lookup failed: %s", type(exc).__name__)
+        raise HTTPException(status_code=404, detail="That checkout was not found.") from None
+    if session.get("payment_status") not in {"paid", "no_payment_required"}:
+        raise HTTPException(status_code=402, detail="That checkout has not been paid.")
+    return session
+
+
+@app.get("/account/checkout-email")
+def checkout_email(session_id: str) -> dict:
+    """The email the doctor paid with, to prefill the account form."""
+    session = _paid_checkout(session_id)
+    details = session.get("customer_details") or {}
+    return {"email": (details.get("email") if hasattr(details, "get") else None) or ""}
+
+
+@app.post("/account/create", response_model=SessionResponse)
+def create_account(request: CreateAccountRequest) -> SessionResponse:
+    """A paid checkout, in; an account and a signed-in session, out.
+
+    The checkout is re-checked with Stripe: a session id exists from the moment
+    checkout OPENS, so holding one proves nothing until Stripe says it was paid.
+    One subscription makes one account; a second attempt is 409.
+    """
+    session = _paid_checkout(request.session_id)
+    subscription = session.get("subscription")
+    if not isinstance(subscription, str):
+        subscription = getattr(subscription, "id", None) or (subscription or {}).get("id")
+    if not subscription:
+        raise HTTPException(status_code=402, detail="That checkout has no subscription.")
+
+    store = accounts_store()
+    _accounts_call(store.create_account, request.email, request.password, request.username, subscription)
+    return _session_response(_accounts_call(store.sign_in, request.email, request.password))
 
 
 @app.get("/health")
