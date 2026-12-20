@@ -107,6 +107,23 @@ as $$
                 order by created_at desc limit 1);
 $$;
 
+-- The auth user behind an email, or null. A doctor who tried BreezeFill and
+-- then pays with the same address already has an auth user (the trial made
+-- one); creating the paid account must adopt it rather than fail on "email
+-- exists". auth.users is not exposed through PostgREST, hence a function.
+create or replace function public.user_id_for_email(p_email text)
+returns uuid
+language sql
+stable
+security definer
+set search_path = public, auth
+as $$
+  select id from auth.users where lower(email) = lower(p_email) limit 1;
+$$;
+
+revoke execute on function public.user_id_for_email(text) from public, anon, authenticated;
+grant execute on function public.user_id_for_email(text) to service_role;
+
 revoke execute on function public.claim_trial_use(uuid, text, text, int, int, int) from public, anon, authenticated;
 revoke execute on function public.release_trial_use(uuid, text) from public, anon, authenticated;
 grant execute on function public.claim_trial_use(uuid, text, text, int, int, int) to service_role;
