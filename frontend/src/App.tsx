@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { AccountPage, ResetPage, SignInPage, SignUpPage, TryPage } from "./Account";
 import ClaimApp from "./ClaimApp";
 import Demo from "./Demo";
 import Landing from "./Landing";
@@ -23,9 +24,20 @@ import Subscribe from "./Subscribe";
  * /#/get?session_id=… — so they are rewritten to the real path on arrival
  * (see legacyUrl).
  */
-export type Route = "landing" | "demo" | "app" | "get" | "notfound";
+export type Route =
+  | "landing"
+  | "demo"
+  | "app"
+  | "get"
+  | "try"
+  | "signin"
+  | "signup"
+  | "account"
+  | "reset"
+  | "notfound";
 
-const SCREENS = ["demo", "app", "get"] as const;
+/** Keep in step with SiteFiles.SCREENS in backend/main.py. */
+const SCREENS = ["demo", "app", "get", "try", "signin", "signup", "account", "reset"] as const;
 /** Keep in step with SiteFiles.SECTION in backend/main.py. */
 export const SECTIONS = ["how", "privacy", "pricing", "faq"] as const;
 
@@ -156,6 +168,11 @@ export default function App() {
   if (route === "app") return <ClaimApp />;
   if (route === "demo") return <Demo />;
   if (route === "get") return <Subscribe />;
+  if (route === "try") return <TryPage />;
+  if (route === "signin") return <SignInPage />;
+  if (route === "signup") return <SignUpPage />;
+  if (route === "account") return <AccountPage />;
+  if (route === "reset") return <ResetPage />;
   if (route === "notfound") return <NotFound />;
   return <Landing />;
 }
