@@ -498,8 +498,8 @@ or to a disk. A note exists in server memory for the duration of the one request
 that carried it, and is gone when the response is sent. There is nothing to
 export and nothing to delete, because nothing about a patient was stored.</p>
 
-<p>Two things <strong>are</strong> kept. Neither is about a patient, and both are
-listed here rather than described as nothing:</p>
+<p>Some things <strong>are</strong> kept. None of them is about a patient, and all
+are listed here rather than described as nothing:</p>
 
 <ul>
   <li><strong>Your licence key</strong>, saved by the extension on your own
@@ -513,7 +513,21 @@ listed here rather than described as nothing:</p>
   hands to anybody who asks for one. A form that arrives with answers already
   filled in is somebody's completed claim, and it is refused outright rather
   than kept.</li>
+  <li><strong>Your account</strong>, if you subscribe: your email address, a
+  username, your password (stored only as a one-way hash by our authentication
+  provider, never readable by us) and the Stripe reference of your
+  subscription. It is held by Supabase in Singapore.</li>
+  <li><strong>Your free trial count</strong>, if you try BreezeFill: the email
+  address you verified, and one line for each trial form you fill, recording
+  when, and a scrambled (keyed hash) form of the network address it came from
+  — never the address itself. That is how three free forms stay three when you
+  come back another day.</li>
 </ul>
+
+<p>None of these holds a consultation note, a patient's name or details, or a
+filled form. Signing in on the website keeps you signed in on that browser;
+the sign-in token it stores names you, never a patient. To delete your account
+or trial record, email us and it is removed.</p>
 
 <p>Error logs record the <em>type</em> of a failure and nothing else — never the
 text that caused it, because that text is the clinical note.</p>
@@ -522,7 +536,12 @@ text that caused it, because that text is the clinical note.</p>
 and closing the panel discards it. No part of a consultation note, and no
 patient detail, is ever written to your disk or to ours.</p>
 
-<!-- WHEN ACCOUNTS SHIP, a third bullet and a section of its own belong here:
+<!-- ACCOUNTS SHIPPED 2026-12-19 (the two bullets above): email, username,
+     password hash, subscription reference, and the trial count. The doctor
+     PROFILE described below is still NOT built; add it when it is.
+
+     Original note, kept for the profile half:
+     WHEN ACCOUNTS SHIP, a third bullet and a section of its own belong here:
      the doctor's own professional details (name, MCR number, clinic name,
      address, telephone), entered once and copied onto every form, plus the
      Stripe subscription reference.
