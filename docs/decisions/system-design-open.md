@@ -1,5 +1,33 @@
 # IMPORTANT — open system design: the cache, the database, and auth
 
+**Status update 2026-12-19 — accounts and a free trial are being built (branch
+`accounts-trial`). The owner's calls, made that day:**
+
+- **Supabase**, Singapore region (`sin1`), provisioned through the Vercel
+  Marketplace. One Postgres database plus Supabase Auth (email + password,
+  verification, password reset). The backend talks to it over plain HTTP with
+  `urllib`, so no new Python dependency.
+- **One account per person.** Username, email and password, created on the
+  website straight after a paid Stripe checkout. One subscription per account,
+  which answers "step 0" below: one doctor per subscription.
+- **A free trial on the public site, three forms per doctor, a hard rule.** A
+  doctor proves an email with a six-digit code; the count lives against that
+  verified email, so it survives closing the tab and coming back another day. An
+  IP cap (six per IP per 30 days, the IP stored only as an HMAC) stops one
+  person cycling through throwaway addresses. IP alone was rejected: a clinic
+  shares one IP, and one doctor on three networks gets three allowances.
+- **What is stored is about doctors, never patients**: an auth user, a profile
+  (username, Stripe subscription id) and one row per trial form used (user,
+  hashed IP, time). The patient promise is untouched.
+- **The licence gate is unchanged.** A paid account fetches its licence key from
+  `/account`; the website sends that key exactly as the extension does. Only
+  trial sessions use the Supabase token as a bearer.
+
+The doctor PROFILE (name, MCR, clinic) and the practitioner mapping layer below
+are still not built; this change is the account and trial only.
+
+---
+
 **Status: discussed 2026-08-18 and 19. NOTHING BUILT, NOTHING COMMITTED.** Read
 this before creating any store, table or account system.
 
