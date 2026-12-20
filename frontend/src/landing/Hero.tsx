@@ -31,10 +31,17 @@ export default function Hero() {
             each one with the line from your note that supports it, and writes
             in only what you confirm. It never submits.
           </p>
-          <a className="act act-white" href={GET_ROUTE}>
-            Get BreezeFill
-            <Arrow />
-          </a>
+          <div className="cta-row">
+            <a className="act act-white" href={GET_ROUTE}>
+              Get BreezeFill
+              <Arrow />
+            </a>
+            {/* The free trial (2026-12-19): three forms on this site, counted
+                against a verified email. The one trial entry on the page. */}
+            <a className="act act-navy" href="/try">
+              Try 3 forms free
+            </a>
+          </div>
         </div>
       </div>
       <HeroShot />
