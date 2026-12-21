@@ -83,6 +83,24 @@ class FakeAccounts:
     def trial_used(self, user_id):
         return self.uses.get((user_id, "map"), 0)
 
+    def claim_anon_trial(self, ip_digest, kind):
+        self._check()
+        limit = TRIAL_FORM_LIMIT if kind == "map" else 6
+        used = self.uses.get(("anon:" + ip_digest, kind), 0)
+        if used >= limit:
+            raise TrialExhausted("ip", used)
+        self.uses[("anon:" + ip_digest, kind)] = used + 1
+        self.claims.append(("anon", ip_digest, kind))
+        return used + 1
+
+    def release_anon_trial(self, ip_digest, kind):
+        self.uses[("anon:" + ip_digest, kind)] -= 1
+        self.releases.append(("anon", kind))
+
+    def anon_trial_used(self, ip_digest):
+        self._check()
+        return self.uses.get(("anon:" + ip_digest, "map"), 0)
+
     def send_code(self, email):
         self._check()
         if "@" not in email:
@@ -190,9 +208,25 @@ def map_form(token=None):
 
 
 class TestTrialGate:
-    def test_no_credential_is_told_to_sign_in_or_try(self, gate, stub_rows):
-        response = map_form()
-        assert response.status_code == 401
+    def test_no_credential_is_the_anonymous_trial(self, gate, stub_rows):
+        # 2026-12-21: no sign-up to try. Three forms per network, then 402.
+        for n in range(1, TRIAL_FORM_LIMIT + 1):
+            response = map_form()
+            assert response.status_code == 200
+            assert response.headers["X-Trial-Used"] == str(n)
+        refused = map_form()
+        assert refused.status_code == 402
+        assert refused.json()["detail"]["code"] == "trial_exhausted"
+        assert len(stub_rows) == TRIAL_FORM_LIMIT
+        assert gate.claims[0][0] == "anon"
+
+    def test_anonymous_status_counts_this_network(self, gate, stub_rows):
+        assert client.get("/trial/status").json() == {"used": 0, "limit": TRIAL_FORM_LIMIT}
+        map_form()
+        assert client.get("/trial/status").json() == {"used": 1, "limit": TRIAL_FORM_LIMIT}
+
+    def test_a_bad_token_is_still_refused_not_treated_as_anonymous(self, gate, stub_rows):
+        assert map_form("not-a-token").status_code == 401
         assert stub_rows == []
 
     def test_a_trial_doctor_gets_three_forms(self, gate, stub_rows):
@@ -300,9 +334,64 @@ class TestUploadGate:
         # The read failed, so it is given back.
         assert gate.releases == [("u-trial", "upload")]
 
-    def test_no_credential_cannot_upload(self, gate):
+    def test_no_credential_bad_upload_spends_nothing(self, gate):
         response = client.post("/forms/upload", json={"pdf_base64": "", "filename": "x.pdf"})
-        assert response.status_code == 401
+        assert response.status_code in (400, 422)
+        assert gate.claims == []
+
+
+# ---------------------------------------------------------------------------
+# The /try page's panel: /map-redacted counted only when it says it is a trial
+# ---------------------------------------------------------------------------
+
+
+LIVE = {"fields": [{"label": "Diagnosis", "type": "text"}], "redacted_text": "Dx: URTI."}
+
+
+@pytest.fixture
+def stub_live(monkeypatch):
+    calls = []
+
+    def fake_map_fields(schema, text):
+        calls.append(text)
+        return {}
+
+    monkeypatch.setattr(main, "map_fields", fake_map_fields)
+    monkeypatch.setattr(main, "assemble_redacted", lambda schema, answers: [])
+    monkeypatch.setenv("FORMFILL_DISABLE_SWEEP", "1")
+    return calls
+
+
+class TestTrialPanel:
+    def test_the_installed_extension_is_never_counted(self, store, stub_live):
+        for _ in range(TRIAL_FORM_LIMIT + 2):
+            assert client.post("/map-redacted", json=LIVE).status_code == 200
+        assert store.claims == []
+
+    def test_the_trial_panel_gets_three_forms_then_402(self, store, stub_live):
+        headers = {"X-BreezeFill-Trial": "1"}
+        for n in range(1, TRIAL_FORM_LIMIT + 1):
+            response = client.post("/map-redacted", json=LIVE, headers=headers)
+            assert response.status_code == 200
+            assert response.headers["X-Trial-Used"] == str(n)
+        refused = client.post("/map-redacted", json=LIVE, headers=headers)
+        assert refused.status_code == 402
+        assert refused.json()["detail"]["code"] == "trial_exhausted"
+        assert len(stub_live) == TRIAL_FORM_LIMIT
+
+    def test_a_failed_trial_mapping_is_given_back(self, store, stub_live, monkeypatch):
+        def boom(schema, text):
+            raise RuntimeError("model down")
+
+        monkeypatch.setattr(main, "map_fields", boom)
+        response = client.post("/map-redacted", json=LIVE, headers={"X-BreezeFill-Trial": "1"})
+        assert response.status_code in (502, 503)
+        assert client.get("/trial/status").json()["used"] == 0
+
+    def test_the_trial_and_the_website_share_one_count(self, gate, stub_live, stub_rows):
+        client.post("/map-redacted", json=LIVE, headers={"X-BreezeFill-Trial": "1"})
+        map_form()
+        assert client.get("/trial/status").json()["used"] == 2
 
 
 # ---------------------------------------------------------------------------
