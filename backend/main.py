@@ -599,6 +599,9 @@ def _require_licence(authorization: str | None) -> None:
 
 class _Access(BaseModel):
     user_id: str | None = None  # set only for a trial session
+    # No credential at all: the anonymous trial (2026-12-21), counted per
+    # network by a keyed hash of the IP. No sign-up, no download.
+    anonymous: bool = False
 
 
 def _bearer(authorization: str | None) -> str:
@@ -624,7 +627,7 @@ def _website_access(authorization: str | None) -> _Access:
 
     token = _bearer(authorization)
     if not token:
-        raise HTTPException(status_code=401, detail="Sign in, or start a free trial.")
+        return _Access(anonymous=True)
 
     secret = os.environ.get("FORMFILL_LICENCE_SECRET", "")
     if secret:
@@ -655,19 +658,19 @@ def _website_access(authorization: str | None) -> _Access:
 
 def _claim_trial(access: _Access, kind: str, http_request: Request, response: Response):
     """Spend one trial use, or refuse with 402. None when nothing was spent."""
-    if access.user_id is None:
+    if access.user_id is None and not access.anonymous:
         return None
     store = accounts_store()
     try:
-        digest = ip_hash(
-            client_ip(http_request.headers, http_request.client.host if http_request.client else ""),
-            os.environ.get("FORMFILL_IP_SECRET") or os.environ.get("FORMFILL_LICENCE_SECRET", ""),
-        )
-        used = store.claim_trial(access.user_id, digest, kind)
+        digest = _ip_digest(http_request)
+        if access.anonymous:
+            used = store.claim_anon_trial(digest, kind)
+        else:
+            used = store.claim_trial(access.user_id, digest, kind)
     except TrialExhausted as exc:
         message = (
             f"You have used your {TRIAL_FORM_LIMIT} free forms."
-            if exc.reason == "user"
+            if exc.reason == "user" or access.anonymous
             else "This network has used up its free trials."
         )
         raise HTTPException(status_code=402, detail={
@@ -678,14 +681,27 @@ def _claim_trial(access: _Access, kind: str, http_request: Request, response: Re
     if kind == "map":
         response.headers["X-Trial-Used"] = str(used)
         response.headers["X-Trial-Limit"] = str(TRIAL_FORM_LIMIT)
-    return (access.user_id, kind)
+    if access.anonymous:
+        return ("anon", digest, kind)
+    return ("user", access.user_id, kind)
+
+
+def _ip_digest(http_request: Request) -> str:
+    return ip_hash(
+        client_ip(http_request.headers, http_request.client.host if http_request.client else ""),
+        os.environ.get("FORMFILL_IP_SECRET") or os.environ.get("FORMFILL_LICENCE_SECRET", ""),
+    )
 
 
 def _release_trial(claimed) -> None:
     if claimed is None:
         return
+    who, key, kind = claimed
     try:
-        accounts_store().release_trial(*claimed)
+        if who == "anon":
+            accounts_store().release_anon_trial(key, kind)
+        else:
+            accounts_store().release_trial(key, kind)
     except Exception as exc:  # noqa: BLE001 - best effort; the error the doctor sees is the original
         logger.error("trial release failed: %s", type(exc).__name__)
 
@@ -812,7 +828,10 @@ def _live_schema(fields: list[LiveField]) -> FormSchema:
 @app.post("/map-redacted", response_model=MapResponse)
 def map_redacted(
     request: MapRedactedRequest,
+    http_request: Request,
+    response: Response,
     authorization: str | None = Header(default=None),
+    x_breezefill_trial: str | None = Header(default=None),
 ) -> MapResponse:
     """Map a note this server was never given the identifiers for.
 
@@ -835,7 +854,15 @@ def map_redacted(
     # Before anything else, and before any model call: this is the route that
     # spends money, so it is the route the gate is on. Inert unless
     # FORMFILL_REQUIRE_LICENCE is set.
-    _require_licence(authorization)
+    #
+    # The one exception: the free trial on breezefill.com/try runs this same
+    # panel in a web page and says so with X-BreezeFill-Trial. That request is
+    # counted against the network's TRIAL_FORM_LIMIT instead of being asked
+    # for a licence. The installed extension never sends the header, so it is
+    # neither counted nor limited by this.
+    trial = bool(x_breezefill_trial) and not _bearer(authorization)
+    if not trial:
+        _require_licence(authorization)
 
     schema = _live_schema(request.fields)
     if not schema.fields:
@@ -846,21 +873,35 @@ def map_redacted(
             detail=f"too many fields to map in one call ({len(schema.fields)} > {MAX_LIVE_FIELDS})",
         )
 
+    # A trial form is claimed once the request is known to be mappable and
+    # before the first model call (the sweep) it pays for; every failure
+    # below gives it back.
+    claimed = (
+        _claim_trial(_Access(anonymous=True), "map", http_request, response) if trial else None
+    )
+
     # Backstop, then the sweep. The map is deliberately discarded: an entry in
     # it is an identifier the browser missed, and handing those back would put
     # them on the wire a second time to no purpose.
     backstop: dict[str, str] = {}
-    text = _pass2_patterns(request.redacted_text, backstop)
-    if not os.environ.get("FORMFILL_DISABLE_SWEEP"):
-        text = _pass3_llm_sweep(text, backstop, llm_sweep)
+    try:
+        text = _pass2_patterns(request.redacted_text, backstop)
+        if not os.environ.get("FORMFILL_DISABLE_SWEEP"):
+            text = _pass3_llm_sweep(text, backstop, llm_sweep)
+    except BaseException:
+        _release_trial(claimed)
+        raise
 
     try:
         answers = map_fields(schema, text)
     except MappingError as exc:
+        _release_trial(claimed)
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     except (anthropic.APIError, anthropic.APIConnectionError) as exc:
+        _release_trial(claimed)
         raise HTTPException(status_code=502, detail="LLM call failed") from exc
     except Exception as exc:
+        _release_trial(claimed)
         # Same reasoning as _review_rows: the type only, never the message,
         # and always an HTTPException so the response keeps its CORS headers.
         logger.error("mapping failed: %s", type(exc).__name__)
@@ -1627,6 +1668,21 @@ def _session_response(session) -> SessionResponse:
         refresh_token=session.refresh_token,
         expires_in=session.expires_in,
     )
+
+
+class TrialStatus(BaseModel):
+    used: int
+    limit: int
+
+
+@app.get("/trial/status", response_model=TrialStatus)
+def trial_status(http_request: Request) -> TrialStatus:
+    """How many of the anonymous free forms this network has used."""
+    try:
+        used = accounts_store().anon_trial_used(_ip_digest(http_request))
+    except AccountsUnavailable:
+        raise HTTPException(status_code=503, detail="The free trial is unavailable just now.") from None
+    return TrialStatus(used=min(used, TRIAL_FORM_LIMIT), limit=TRIAL_FORM_LIMIT)
 
 
 @app.post("/trial/code", status_code=204)
