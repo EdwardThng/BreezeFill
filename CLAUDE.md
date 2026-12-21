@@ -81,7 +81,10 @@ constrain what you may do. The history and the reasoning behind them live in
   website option leads to installing the extension. On `/map-redacted` only
   requests sending `X-BreezeFill-Trial` are counted — the panel sends it when
   it holds no licence key, so installs older than that are never limited.
-  An account exists only after paying.
+  An account exists only after paying — with ONE exception: the owner's own
+  account has `profiles.unlimited` (`003_unlimited.sql`, 2026-12-21) for
+  demos, never counted and needing no subscription. Set by hand only; no route
+  writes it, and it must never be granted to anyone else without the owner.
 - **Field assignment is a scored assignment problem with an ambiguity margin.**
   Every field is scored against every control; a field whose best control beats
   its runner-up by less than `TIE_MARGIN` is refused as ambiguous rather than
