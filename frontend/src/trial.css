@@ -1,7 +1,6 @@
 /*
  * The free trial at /try (Trial.tsx): a work surface, not a marketing page.
- * A sky ground like the landing's, a navy bar, and two "windows": the sample
- * portal and the real panel. Scoped under .trial; colours from DESIGN.md.
+ * A sky ground like the landing's, a navy bar, and the real panel. Scoped under .trial; colours from DESIGN.md.
  */
 
 .trial {
@@ -81,34 +80,29 @@
   background: var(--sky-hi);
 }
 
-.trial-hint {
-  margin: 2px 8px;
-  font-family: var(--text);
-  max-width: 80ch;
-  color: #0b2a47;
-  font-size: 0.98rem;
-  line-height: 1.5;
-}
-
-.trial-work {
+.trial-stage {
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 400px;
-  gap: 10px;
-  min-height: 640px;
+  place-items: center;
+  padding: 8px 0 16px;
 }
 
-.trial-window,
 .trial-side {
   display: flex;
   flex-direction: column;
+  width: min(420px, 100%);
+  height: min(780px, calc(100vh - 120px));
+  min-height: 560px;
   overflow: hidden;
   border-radius: 18px;
   background: #fff;
   box-shadow: 0 24px 48px -24px rgba(10, 34, 56, 0.5);
 }
 
-.trial-chrome,
+.trial-side[hidden] {
+  display: none;
+}
+
 .trial-side-head {
   display: flex;
   align-items: center;
@@ -118,26 +112,6 @@
   background: #f4f7fa;
   font-size: 0.85rem;
   color: var(--ink-2);
-}
-
-.trial-dots {
-  display: inline-flex;
-  gap: 6px;
-}
-
-.trial-dots i {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: #cfd8e1;
-}
-
-.trial-url {
-  flex: 1;
-  padding: 4px 12px;
-  border-radius: 999px;
-  background: #fff;
-  border: 1px solid #e3ebf2;
 }
 
 .trial-side-head span:nth-of-type(1) {
@@ -210,19 +184,69 @@
   font-weight: 600;
 }
 
-@media (max-width: 900px) {
-  .trial-work {
-    grid-template-columns: 1fr;
-  }
+.trial-install {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+  width: min(560px, 100%);
+  padding: clamp(24px, 4vw, 40px);
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: 0 24px 48px -24px rgba(10, 34, 56, 0.5);
+}
 
-  .trial-window {
-    min-height: 70vh;
-  }
+.trial-install h1 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(2rem, 4vw, 2.6rem);
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+}
 
-  .trial-side {
-    min-height: 85vh;
-  }
+.trial-install-lede {
+  margin: 0;
+  color: var(--ink-2);
+  line-height: 1.55;
+}
 
+.trial-install-go {
+  padding: 12px 22px;
+  border-radius: 999px;
+  background: var(--navy);
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.trial-install-steps {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 1.3em;
+  color: var(--navy);
+  line-height: 1.5;
+}
+
+.trial-install-steps code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--sky-tint);
+  font-size: 0.9em;
+}
+
+.trial-install-back {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #1a6fb8;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
   .trial-count {
     display: none;
   }
