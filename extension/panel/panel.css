@@ -1526,6 +1526,10 @@ button.choice:hover {
   cursor: pointer;
 }
 
+.licence-link {
+  margin: 14px 0 0;
+}
+
 /* :not(:disabled) to outrank the generic button hover, whose grey fill put
    accent text at 4.12:1. --accent-hover on the surface is 5.77:1. */
 .back:hover:not(:disabled) {
