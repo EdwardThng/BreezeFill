@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { getTrialStatus } from "./api";
+import { hasSession } from "./Account";
+import { getAccount, getTrialStatus } from "./api";
 import { DOWNLOAD_URL } from "./landing/config";
 import Logo from "./landing/Logo";
 import "./trial.css";
@@ -24,6 +25,8 @@ import "./trial.css";
  */
 
 type TrialBus = {
+  /** A paid or master account's key: the panel's mappings carry it and are not counted. */
+  licence?: string | null;
   install: () => void;
   openUrl: (url: string | undefined) => void;
   counted: (used: number) => void;
@@ -41,6 +44,8 @@ export default function TrialPage() {
   const [over, setOver] = useState(false);
   const [installing, setInstalling] = useState(false);
   const [ready, setReady] = useState(false);
+  // Signed in with a subscription or master access: no count, never stopped.
+  const [unlimited, setUnlimited] = useState<string | null>(null);
 
   useEffect(() => {
     window.__breezefillTrial = {
@@ -58,17 +63,33 @@ export default function TrialPage() {
       // Only the count: "trial over" waits for the server to refuse a form.
       counted: (used) => setStatus((s) => ({ used, limit: s?.limit ?? 3 })),
       exhausted() {
+        if (window.__breezefillTrial?.licence) return;
         setStatus((s) => (s ? { ...s, used: s.limit } : s));
         setOver(true);
       },
     };
     setReady(true);
-    getTrialStatus()
-      .then((s) => {
+    (async () => {
+      if (hasSession()) {
+        try {
+          const account = await getAccount();
+          if (account?.paid && account.licence) {
+            window.__breezefillTrial!.licence = account.licence;
+            setUnlimited(account.username || account.email);
+            return;
+          }
+        } catch {
+          /* fall through to the trial */
+        }
+      }
+      try {
+        const s = await getTrialStatus();
         setStatus(s);
         if (s.used >= s.limit) setOver(true);
-      })
-      .catch(() => {});
+      } catch {
+        /* the server's answer to the next form decides */
+      }
+    })();
     return () => {
       delete window.__breezefillTrial;
     };
@@ -85,7 +106,11 @@ export default function TrialPage() {
           <span>BreezeFill</span>
         </a>
         <p className="trial-count" role="status">
-          {left === null ? (
+          {unlimited ? (
+            <>
+              <strong>Unlimited</strong> · signed in as {unlimited}
+            </>
+          ) : left === null ? (
             "Free trial"
           ) : (
             <>
@@ -145,7 +170,7 @@ export default function TrialPage() {
         </section>
       </main>
 
-      {over ? (
+      {over && !unlimited ? (
         <div className="trial-over" role="dialog" aria-modal="true" aria-labelledby="trial-over-title">
           <div className="trial-over-card">
             <h2 id="trial-over-title">That was your free trial.</h2>
