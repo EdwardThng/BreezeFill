@@ -50,3 +50,36 @@ test("arriving with no forms left shows the end of the trial", async () => {
   render(<TrialPage />);
   expect((await screen.findByRole("dialog")).textContent).toMatch(/subscribe/i);
 });
+
+test("signed in with master access, the trial is unlimited and never ends", async () => {
+  const data = new Map<string, string>([
+    [
+      "breezefill.session",
+      JSON.stringify({ access_token: "at", refresh_token: "rt", expires_at: Date.now() + 3_600_000 }),
+    ],
+  ]);
+  vi.stubGlobal("localStorage", {
+    getItem: (k: string) => data.get(k) ?? null,
+    setItem: (k: string, v: string) => void data.set(k, v),
+    removeItem: (k: string) => void data.delete(k),
+    clear: () => data.clear(),
+  });
+  vi.spyOn(globalThis, "fetch").mockImplementation((input) =>
+    Promise.resolve(
+      new Response(
+        JSON.stringify(
+          String(input).endsWith("/account")
+            ? { email: "owner@example.com", username: "owner", paid: true, licence: "key", trial_used: 0, trial_limit: 3 }
+            : { used: 3, limit: 3 },
+        ),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    ),
+  );
+  render(<TrialPage />);
+  expect(await screen.findByText(/unlimited/i)).toBeDefined();
+  expect(window.__breezefillTrial!.licence).toBe("key");
+  act(() => window.__breezefillTrial!.exhausted());
+  expect(screen.queryByRole("dialog")).toBeNull();
+  vi.unstubAllGlobals();
+});
