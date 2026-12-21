@@ -236,6 +236,13 @@
   font-size: 0.9em;
 }
 
+/* Outranks styles.css's global `button:hover:not(:disabled)` dark-blue fill. */
+.trial .trial-install-back:hover:not(:disabled) {
+  background: none;
+  color: var(--navy);
+  text-decoration-thickness: 2px;
+}
+
 .trial-install-back {
   padding: 0;
   border: 0;
