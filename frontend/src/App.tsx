@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { AccountPage, ResetPage, SignInPage, SignUpPage, TryPage } from "./Account";
+import { AccountPage, ResetPage, SignInPage, SignUpPage } from "./Account";
+import TrialPage from "./Trial";
 import ClaimApp from "./ClaimApp";
 import Demo from "./Demo";
 import Landing from "./Landing";
@@ -168,7 +169,7 @@ export default function App() {
   if (route === "app") return <ClaimApp />;
   if (route === "demo") return <Demo />;
   if (route === "get") return <Subscribe />;
-  if (route === "try") return <TryPage />;
+  if (route === "try") return <TrialPage />;
   if (route === "signin") return <SignInPage />;
   if (route === "signup") return <SignUpPage />;
   if (route === "account") return <AccountPage />;
