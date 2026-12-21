@@ -55,8 +55,10 @@
   border-radius: 7px;
 }
 
+/* Explicit colours: styles.css (the claim UI's, global) colours every <p>. */
 .trial-count {
   margin: 0;
+  color: var(--on-navy);
   font-size: 0.95rem;
 }
 
@@ -81,6 +83,7 @@
 
 .trial-hint {
   margin: 2px 8px;
+  font-family: var(--text);
   max-width: 80ch;
   color: #0b2a47;
   font-size: 0.98rem;
