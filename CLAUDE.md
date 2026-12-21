@@ -77,9 +77,11 @@ constrain what you may do. The history and the reasoning behind them live in
   the service key reaches it. The trial is `TRIAL_FORM_LIMIT = 3` per NETWORK
   (keyed HMAC of the IP), with no sign-up and no download — the owner's call on
   2026-12-21, replacing "per verified email". It is a hard rule; do not raise
-  it. `/try` runs the real panel beside a practice portal; only requests that
-  send `X-BreezeFill-Trial` are counted on `/map-redacted`, so the installed
-  extension is never limited by it. An account exists only after paying.
+  it. `/try` runs the real panel, alone: its PDF option goes to `/app`, its
+  website option leads to installing the extension. On `/map-redacted` only
+  requests sending `X-BreezeFill-Trial` are counted — the panel sends it when
+  it holds no licence key, so installs older than that are never limited.
+  An account exists only after paying.
 - **Field assignment is a scored assignment problem with an ambiguity margin.**
   Every field is scored against every control; a field whose best control beats
   its runner-up by less than `TIE_MARGIN` is refused as ambiguous rather than
