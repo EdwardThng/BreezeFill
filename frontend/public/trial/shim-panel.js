@@ -28,7 +28,14 @@
     if (url.indexOf(PRODUCTION_API) === 0) url = location.origin + url.slice(PRODUCTION_API.length);
     var headers = new Headers(init.headers || (typeof input === "string" ? undefined : input.headers));
     var path = new URL(url, location.href).pathname;
-    if (path === "/map-redacted") headers.set("X-BreezeFill-Trial", "1");
+    if (path === "/map-redacted") {
+      headers.set("X-BreezeFill-Trial", "1");
+      // Signed in on the site with a subscription or master access: the
+      // host hands over that key, and a real key is never counted.
+      if (bus && bus.licence && !headers.has("Authorization")) {
+        headers.set("Authorization", "Bearer " + bus.licence);
+      }
+    }
     return realFetch(url, Object.assign({}, init, { headers: headers })).then(function (res) {
       if (bus) {
         var used = res.headers.get("X-Trial-Used");
