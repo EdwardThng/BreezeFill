@@ -2604,6 +2604,9 @@ function chooseRoute(kind) {
 }
 
 $("route-portal").addEventListener("click", () => chooseRoute("portal"));
+// The one way to the key box before a refusal brings it out: a subscriber (or
+// the owner's master key) should not spend free-trial forms first.
+$("have-licence").addEventListener("click", revealLicence);
 $("route-pdf").addEventListener("click", () => chooseRoute("pdf"));
 
 /**
