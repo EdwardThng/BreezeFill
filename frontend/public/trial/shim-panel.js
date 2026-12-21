@@ -4,12 +4,12 @@
  * breezefill.com/try instead of Chrome's side panel.
  *
  * It replaces only the chrome.* calls the panel makes; every line of the
- * panel itself — parsing, redaction in this tab, review, fill — is the code a
- * doctor installs. The host page (Trial.tsx) owns the bus that connects this
- * frame to the sample portal beside it.
+ * panel itself is the code a doctor installs. The host page (Trial.tsx) owns
+ * the bus.
  *
- *   tabs.query / scripting.executeScript / tabs.sendMessage
- *       -> the sample portal frame, via the host's bus
+ *   "On the insurer's website" -> the host shows how to add BreezeFill to
+ *                      Chrome: that route needs the insurer's own page, which
+ *                      only the installed extension can reach
  *   tabs.create      -> the host page navigates (the panel's PDF route)
  *   storage.local    -> memory only; nothing about the trial reaches disk
  *   fetch            -> api.breezefill.com becomes this site, and the
@@ -93,10 +93,10 @@
     },
     tabs: {
       query: function () {
-        return Promise.resolve([{ id: 1, active: true }]);
+        return Promise.resolve([]);
       },
-      sendMessage: function (_tabId, message) {
-        return bus ? bus.toPage(message) : Promise.reject(new Error("no portal"));
+      sendMessage: function () {
+        return Promise.reject(new Error("no insurer page in the trial"));
       },
       create: function (opts) {
         if (bus) bus.openUrl(opts && opts.url);
@@ -104,14 +104,25 @@
       },
     },
     scripting: {
-      executeScript: function (opts) {
-        if (!bus) return Promise.reject(new Error("no portal"));
-        return bus.inject((opts && opts.files) || []).then(function () {
-          return [{ result: undefined }];
-        });
+      executeScript: function () {
+        return Promise.reject(new Error("no insurer page in the trial"));
       },
     },
   };
+
+  // Ahead of the panel's own handler (capture, on the document): the website
+  // route continues in Chrome, not here.
+  document.addEventListener(
+    "click",
+    function (event) {
+      var target = event.target;
+      if (!bus || !target || !target.closest || !target.closest("#route-portal")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      bus.install();
+    },
+    true
+  );
 
   try {
     Object.defineProperty(window, "chrome", { value: chromeShim, configurable: true, writable: true });
