@@ -15,13 +15,24 @@ function status(used: number) {
 
 afterEach(() => vi.restoreAllMocks());
 
-test("the real panel sits beside the practice portal, with the forms left", async () => {
+test("the real panel, alone, with the forms left", async () => {
   status(1);
   render(<TrialPage />);
   expect((await screen.findByText(/2/, { selector: ".trial-count strong" })).textContent).toBe("2");
   expect(screen.getByTitle("BreezeFill panel").getAttribute("src")).toBe("/ext/panel/panel.html");
-  expect(screen.getByTitle("Sample claim portal").getAttribute("src")).toBe("/trial/portal.html");
+  expect(screen.queryByTitle("Sample claim portal")).toBeNull();
   expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("the insurer-website option leads to adding BreezeFill to Chrome", async () => {
+  status(0);
+  render(<TrialPage />);
+  await screen.findByText(/3/, { selector: ".trial-count strong" });
+  act(() => window.__breezefillTrial!.install());
+  expect(screen.getByRole("heading", { name: /add breezefill to chrome/i })).toBeDefined();
+  expect(screen.getByRole("link", { name: /download breezefill/i }).getAttribute("href")).toBe(
+    "/download/breezefill-extension.zip",
+  );
 });
 
 test("the third form counts but does not end the trial mid-fill; a refusal does", async () => {
