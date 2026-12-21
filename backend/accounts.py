@@ -90,6 +90,9 @@ class Session:
 class Profile:
     username: str
     subscription_id: str | None
+    # Master access: never counted, no subscription needed. The owner's
+    # account only (003_unlimited.sql); set by hand, never by a route.
+    unlimited: bool = False
 
 
 Transport = Callable[[str, str, dict, bytes | None], tuple[int, bytes]]
@@ -299,14 +302,18 @@ class SupabaseAccounts:
 
     def profile(self, user_id: str) -> Profile | None:
         query = urllib.parse.urlencode(
-            {"select": "user_id,username,subscription_id", "user_id": f"eq.{user_id}"}
+            {"select": "user_id,username,subscription_id,unlimited", "user_id": f"eq.{user_id}"}
         )
         status, data = self._call("GET", f"/rest/v1/profiles?{query}")
         if status != 200 or not isinstance(data, list):
             raise AccountsUnavailable(f"profile {status}")
         if not data:
             return None
-        return Profile(username=data[0]["username"], subscription_id=data[0].get("subscription_id"))
+        return Profile(
+            username=data[0]["username"],
+            subscription_id=data[0].get("subscription_id"),
+            unlimited=data[0].get("unlimited") is True,
+        )
 
     def _email_for_username(self, username: str) -> str | None:
         query = urllib.parse.urlencode(
