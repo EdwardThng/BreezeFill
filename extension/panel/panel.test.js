@@ -95,11 +95,12 @@ const LIVE_FIELDS = [
   { label: "Date of admission", type: "date", options: [], description: null },
 ];
 
-function respond(body, ok = true, status = 200) {
+function respond(body, ok = true, status = 200, headers = {}) {
   return Promise.resolve({
     ok,
     status,
     json: () => Promise.resolve(body),
+    headers: { get: (name) => headers[String(name).toLowerCase()] ?? null },
   });
 }
 
@@ -3585,6 +3586,60 @@ describe("the licence key", () => {
     expect($("licence-box").hidden).toBe(false);
     expect($("licence-box").open).toBe(true);
     expect($("map-status").textContent).toMatch(/licence key/i);
+  });
+
+  test("with no licence, a mapping is a free-trial form; with one, it is not", async () => {
+    // 2026-12-21: three free forms per network, counted by the server only
+    // when the panel says it is on the trial — so installs that predate this
+    // are never limited, and a licensed one never spends trial forms.
+    const sentHeaders = async () => {
+      const panel = loadPanel();
+      await settleLoad();
+      $("paste").value = "Patient: Chua Beng Huat\n\nWard class B1.";
+      $("full-name").value = "Chua Beng Huat";
+      $("nric").value = "S7211043C";
+      $("dob").value = "1972-11-04";
+      await panel.onMap();
+      const call = globalThis.fetch.mock.calls.filter((c) => String(c[0]).endsWith("/map-redacted")).pop();
+      return call[1].headers;
+    };
+
+    const trial = await sentHeaders();
+    expect(trial["X-BreezeFill-Trial"]).toBe("1");
+    expect(trial.Authorization).toBeUndefined();
+
+    storageBacking.licence = "tok_paid";
+    globalThis.fetch.mockClear();
+    const licensed = await sentHeaders();
+    expect(licensed["X-BreezeFill-Trial"]).toBeUndefined();
+    expect(licensed.Authorization).toBe("Bearer tok_paid");
+  });
+
+  test("the free forms left are shown after a trial mapping", async () => {
+    routes["/map-redacted"] = () =>
+      respond({ form_id: "__live__", fields: [] }, true, 200, { "x-trial-used": "1", "x-trial-limit": "3" });
+    const panel = loadPanel();
+    await settleLoad();
+    $("paste").value = "Patient: Chua Beng Huat\n\nWard class B1.";
+    $("full-name").value = "Chua Beng Huat";
+    $("nric").value = "S7211043C";
+    $("dob").value = "1972-11-04";
+    await panel.onMap();
+    expect($("map-status").textContent).toMatch(/2 of 3 free forms left/i);
+  });
+
+  test("a used-up trial says so and points to subscribing", async () => {
+    routes["/map-redacted"] = () => respond({}, false, 402);
+    const panel = loadPanel();
+    await settleLoad();
+    $("paste").value = "Patient: Chua Beng Huat\n\nWard class B1.";
+    $("full-name").value = "Chua Beng Huat";
+    $("nric").value = "S7211043C";
+    $("dob").value = "1972-11-04";
+    await panel.onMap();
+    expect($("map-status").textContent).toMatch(/3 free forms/i);
+    expect($("map-status").textContent).toMatch(/breezefill\.com\/get/i);
+    expect($("licence-box").hidden).toBe(false);
   });
 
   test("it never claims the subscription is valid", async () => {
