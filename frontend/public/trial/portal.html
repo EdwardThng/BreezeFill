@@ -62,6 +62,8 @@
         font: inherit;
       }
       textarea { min-height: 64px; resize: vertical; }
+      fieldset.inline { margin: 0 0 12px; padding: 0; border: 0; background: none; }
+      fieldset.inline > legend { float: left; width: 240px; padding: 7px 0 0; font-weight: 400; font-size: 14px; }
       .choices { display: flex; gap: 18px; padding-top: 7px; }
       .choices label { display: inline-flex; gap: 6px; align-items: center; }
       .actions { display: flex; align-items: center; gap: 14px; margin-top: 8px; }
@@ -135,13 +137,13 @@
             <label for="c-dx">Diagnosis</label>
             <input type="text" id="c-dx" name="diagnosis" />
           </div>
-          <div class="row">
-            <span class="q" id="q-accident">Is this condition the result of an accident?</span>
-            <div class="choices" role="radiogroup" aria-labelledby="q-accident">
+          <fieldset class="row inline">
+            <legend class="q">Is this condition the result of an accident?</legend>
+            <div class="choices">
               <label><input type="radio" name="accident" value="Yes" /> Yes</label>
               <label><input type="radio" name="accident" value="No" /> No</label>
             </div>
-          </div>
+          </fieldset>
           <div class="row">
             <label for="c-tx">Treatment and medication given</label>
             <textarea id="c-tx" name="treatment"></textarea>
