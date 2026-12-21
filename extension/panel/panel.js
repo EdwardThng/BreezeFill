@@ -1127,9 +1127,15 @@ async function onMap() {
       // `_require_licence` reads. It is sent even when the gate is off, so
       // switching FORMFILL_REQUIRE_LICENCE on does not need every panel in the
       // field to update first.
+      //
+      // With no licence the mapping is one of the free trial's three forms
+      // (2026-12-21), and the header is what tells the server to count it.
+      // Installs from before this never send it and so are never limited.
       headers: {
         "Content-Type": "application/json",
-        ...(state.licence ? { Authorization: `Bearer ${state.licence}` } : {}),
+        ...(state.licence
+          ? { Authorization: `Bearer ${state.licence}` }
+          : { "X-BreezeFill-Trial": "1" }),
       },
       body: JSON.stringify(request),
     });
@@ -1145,7 +1151,9 @@ async function onMap() {
           // Plain sentences, not diagnoses. The old 503 told a GP to set
           // ANTHROPIC_API_KEY in a terminal and restart it — a developer's
           // note on a doctor's screen. The code carries that detail instead.
-          402: "This copy of BreezeFill needs a licence key. Paste the one from breezefill.com into the Subscription box below.",
+          402: state.licence
+            ? "This copy of BreezeFill needs a licence key. Paste the one from breezefill.com into the Subscription box below."
+            : "You have used your 3 free forms. Subscribe at breezefill.com/get, then paste your licence key into the Subscription box below.",
           502: reportable("BreezeFill could not reach the service that reads notes.", "BF-502"),
           503: reportable("BreezeFill's server is not set up to answer yet.", "BF-503"),
           404: reportable("BreezeFill's server does not know this form.", "BF-404"),
@@ -1167,6 +1175,12 @@ async function onMap() {
       );
     }
     const body = await response.json();
+    // The trial's count, when this was a trial form. Headers only, never the body.
+    const trialUsed = Number(response.headers?.get?.("X-Trial-Used"));
+    const trialLimit = Number(response.headers?.get?.("X-Trial-Limit")) || 3;
+    const trialLeft = Number.isFinite(trialUsed) && trialUsed > 0
+      ? `Free trial: ${Math.max(0, trialLimit - trialUsed)} of ${trialLimit} free forms left.`
+      : "";
     // The last step that touches a patient's details, and it happens here.
     // The server answered in tokens because it was never given anything else;
     // the map that turns them back is in this tab and goes no further.
@@ -1201,10 +1215,13 @@ async function onMap() {
     setStatus(
       status,
       answered
-        ? ""
-        : state.rows.length
-          ? "Nothing in your note answers the questions on this page. They are yours to fill in."
-          : "The model returned no answers for this page.",
+        ? trialLeft
+        : [
+            state.rows.length
+              ? "Nothing in your note answers the questions on this page. They are yours to fill in."
+              : "The model returned no answers for this page.",
+            trialLeft,
+          ].filter(Boolean).join(" "),
       answered ? null : "error"
     );
   } catch (error) {
