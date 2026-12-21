@@ -190,6 +190,37 @@ class SupabaseAccounts:
     def release_trial(self, user_id: str, kind: str) -> None:
         self._call("POST", "/rest/v1/rpc/release_trial_use", {"p_user": user_id, "p_kind": kind})
 
+    # -- the anonymous trial: no account, counted per network ---------------
+
+    def claim_anon_trial(self, ip_digest: str, kind: str) -> int:
+        """Record one anonymous use for this network, or raise TrialExhausted."""
+        if kind not in _KIND_LIMITS:
+            raise ValueError(f"unknown trial kind {kind!r}")
+        status, data = self._call("POST", "/rest/v1/rpc/claim_anon_trial_use", {
+            "p_ip_hash": ip_digest,
+            "p_kind": kind,
+            "p_limit": _KIND_LIMITS[kind],
+        })
+        if status != 200 or not isinstance(data, list) or not data:
+            raise AccountsUnavailable(f"anon claim {status}")
+        row = data[0]
+        if not row.get("ok"):
+            raise TrialExhausted("ip", int(row.get("used") or 0))
+        return int(row["used"])
+
+    def release_anon_trial(self, ip_digest: str, kind: str) -> None:
+        self._call("POST", "/rest/v1/rpc/release_anon_trial_use",
+                   {"p_ip_hash": ip_digest, "p_kind": kind})
+
+    def anon_trial_used(self, ip_digest: str) -> int:
+        query = urllib.parse.urlencode({
+            "select": "id", "user_id": "is.null", "ip_hash": f"eq.{ip_digest}", "kind": "eq.map",
+        })
+        status, data = self._call("GET", f"/rest/v1/trial_uses?{query}")
+        if status != 200 or not isinstance(data, list):
+            raise AccountsUnavailable(f"anon trial count {status}")
+        return len(data)
+
     def trial_used(self, user_id: str) -> int:
         query = urllib.parse.urlencode(
             {"select": "id", "user_id": f"eq.{user_id}", "kind": "eq.map"}
