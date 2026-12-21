@@ -199,12 +199,20 @@ describe("routing", () => {
     go("/");
   });
 
-  test("signed out, the claim form offers the free trial or sign-in", () => {
+  test("signed out, the claim form opens on the free trial with no sign-up", async () => {
     stubStorage();
+    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      Promise.resolve(
+        new Response(JSON.stringify({ used: 1, limit: 3 }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      ),
+    );
     go("/app");
     render(<App />);
-    expect(screen.getByRole("link", { name: /try three forms free/i }).getAttribute("href")).toBe("/try");
-    expect(screen.getByRole("link", { name: /sign in/i }).getAttribute("href")).toBe("/signin");
+    expect((await screen.findByRole("status")).textContent).toMatch(/2 of 3 forms left/);
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
     go("/");
   });
