@@ -3642,6 +3642,18 @@ describe("the licence key", () => {
     expect($("licence-box").hidden).toBe(false);
   });
 
+  test("a subscriber can paste their key before ever being refused", async () => {
+    // With the free trial (2026-12-21) a doctor holding a key would otherwise
+    // spend three trial forms before the box came out. One quiet link on the
+    // first step; the box itself stays hidden until asked for.
+    loadPanel();
+    await settleLoad();
+    expect($("licence-box").hidden).toBe(true);
+    $("have-licence").click();
+    expect($("licence-box").hidden).toBe(false);
+    expect($("licence-box").open).toBe(true);
+  });
+
   test("it never claims the subscription is valid", async () => {
     // The panel cannot know that — only the server can, and only when it maps.
     // A green "subscription active" that turns out to be a lapsed subscription
