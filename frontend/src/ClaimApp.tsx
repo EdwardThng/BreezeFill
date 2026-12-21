@@ -1,10 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
-import { AccessGate, hasSession, TrialBanner, TrialOver } from "./Account";
+import { hasSession, TrialBanner, TrialOver } from "./Account";
 import {
   type Account,
   fillPdf,
   getAccount,
   getLayout,
+  getTrialStatus,
   mapClaim,
   SignInRequiredError,
   TrialExhaustedError,
@@ -44,44 +45,52 @@ const STEP_OF: Record<Stage["name"], number> = { input: 1, form: 2, review: 2, d
  * is not advertised.
  */
 /**
- * The door to the claim flow: signed in, or not in at all (2026-12-19).
+ * The door to the claim flow (2026-12-21): a subscriber signed in, or anyone
+ * at all on the free trial — no sign-up. A visitor with no session sees how
+ * many of the network's free forms are left; the server is what enforces it.
  *
- * A visitor with no session is offered the free trial or sign-in. A trial
- * account sees its count; the server is what enforces it (three forms, counted
- * against the verified email), this only says so. Preview mode skips the door
- * because it runs on sample data and calls nothing.
+ * An older email-verified trial account still sees its own count. Preview
+ * mode skips all of it because it runs on sample data and calls nothing.
  */
 export default function ClaimApp() {
   const preview = isPreview();
-  const [signedIn, setSignedIn] = useState(() => preview || hasSession());
+  const [signedIn, setSignedIn] = useState(() => !preview && hasSession());
   const [account, setAccount] = useState<Account | null>(null);
+  const [anonymous, setAnonymous] = useState<{ used: number; limit: number } | null>(null);
   const [checked, setChecked] = useState(preview);
 
   const refresh = useCallback(async () => {
     try {
-      const found = await getAccount();
+      const found = hasSession() ? await getAccount() : null;
       setAccount(found);
       setSignedIn(Boolean(found));
+      setAnonymous(found ? null : await getTrialStatus());
     } catch {
-      // Accounts unreachable: let the server's answer to the next request decide.
+      // Unreachable: let the server's answer to the next request decide.
     } finally {
       setChecked(true);
     }
   }, []);
 
   useEffect(() => {
-    if (!preview && hasSession()) void refresh();
+    if (!preview) void refresh();
   }, [preview, refresh]);
 
-  if (!signedIn) return <AccessGate />;
   if (!checked) return null;
 
-  const trial = account && !account.paid ? account : null;
+  const trial = signedIn
+    ? account && !account.paid
+      ? { used: account.trial_used, limit: account.trial_limit }
+      : null
+    : anonymous;
   return (
     <ClaimFlow
-      trial={trial ? { used: trial.trial_used, limit: trial.trial_limit } : null}
+      trial={preview ? null : trial}
       onCounted={refresh}
-      onSignedOut={() => setSignedIn(false)}
+      onSignedOut={() => {
+        setSignedIn(false);
+        void refresh();
+      }}
     />
   );
 }
