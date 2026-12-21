@@ -646,6 +646,9 @@ def _website_access(authorization: str | None) -> _Access:
     except AccountsUnavailable:
         raise HTTPException(status_code=503, detail="Accounts are unavailable just now.") from None
 
+    # Master access (the owner's account only): never counted, no Stripe.
+    if profile is not None and profile.unlimited:
+        return _Access()
     if profile is not None and profile.subscription_id:
         if _subscription_active(profile.subscription_id):
             return _Access()
@@ -860,7 +863,9 @@ def map_redacted(
     # counted against the network's TRIAL_FORM_LIMIT instead of being asked
     # for a licence. The installed extension never sends the header, so it is
     # neither counted nor limited by this.
-    trial = bool(x_breezefill_trial) and not _bearer(authorization)
+    # A real licence (a subscriber, or the owner's master key) is never
+    # counted; anything else on a trial request is.
+    trial = bool(x_breezefill_trial) and not _is_licence(_bearer(authorization))
     if not trial:
         _require_licence(authorization)
 
@@ -1741,6 +1746,24 @@ def auth_password(request: PasswordRequest, authorization: str | None = Header(d
     return Response(status_code=204)
 
 
+def _licence_secret() -> str:
+    secret = os.environ.get("FORMFILL_LICENCE_SECRET", "")
+    if not secret:
+        raise HTTPException(status_code=503, detail="Subscriptions are not configured.")
+    return secret
+
+
+def _is_licence(token: str) -> bool:
+    secret = os.environ.get("FORMFILL_LICENCE_SECRET", "")
+    if not token or not secret:
+        return False
+    try:
+        verify_licence(token, secret)
+        return True
+    except LicenceError:
+        return False
+
+
 @app.get("/account", response_model=AccountResponse)
 def get_account(authorization: str | None = Header(default=None)) -> AccountResponse:
     """Who is signed in, whether they have paid, and how much trial is left.
@@ -1755,11 +1778,12 @@ def get_account(authorization: str | None = Header(default=None)) -> AccountResp
     profile = _accounts_call(store.profile, user.id)
 
     licence = None
-    if profile is not None and profile.subscription_id and _subscription_active(profile.subscription_id):
-        secret = os.environ.get("FORMFILL_LICENCE_SECRET", "")
-        if not secret:
-            raise HTTPException(status_code=503, detail="Subscriptions are not configured.")
-        licence = mint_licence(profile.subscription_id, secret)
+    if profile is not None and profile.unlimited:
+        # Master access: a key for the extension, so the owner's demos are
+        # never counted there either. A year, so it is pasted once.
+        licence = mint_licence(f"owner-{user.id}", _licence_secret(), lifetime_days=365)
+    elif profile is not None and profile.subscription_id and _subscription_active(profile.subscription_id):
+        licence = mint_licence(profile.subscription_id, _licence_secret())
 
     return AccountResponse(
         email=user.email,
