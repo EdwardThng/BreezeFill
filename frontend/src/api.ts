@@ -124,6 +124,15 @@ export type Account = {
   trial_limit: number;
 };
 
+/**
+ * The anonymous free trial: how many of the free forms this network has used.
+ * No account and no sign-up — the server counts by a keyed hash of the IP.
+ */
+export async function getTrialStatus(): Promise<{ used: number; limit: number }> {
+  const res = await ensureOk(await fetch(`${API_BASE}/trial/status`));
+  return res.json();
+}
+
 /** Who is signed in, or null. Also arms the licence for a paid account. */
 export async function getAccount(): Promise<Account | null> {
   if (!getSession()) return null;
