@@ -1,5 +1,16 @@
 # IMPORTANT — open system design: the cache, the database, and auth
 
+**Status update 2026-12-21 — the trial changed: no sign-up, no download.** The
+owner's call: one button on the landing page lets anyone try the whole product
+— the real extension panel (run in the page at `/try`, beside a practice
+portal) and the PDF route (`/app`) — with three forms, then subscribe, and an
+account only after paying. With no email to count against, the count is per
+network (HMAC of the IP, `backend/sql/002_anonymous_trial.sql`), no time
+window. The tradeoffs the 12-19 entry below rejected are now accepted: a clinic
+on one network shares three forms, and a doctor on another network gets three
+more. The email-verified trial code (`/trial/code`, `/auth/verify`) still
+exists but nothing on the site leads to it.
+
 **Status update 2026-12-19 — accounts and a free trial are being built (branch
 `accounts-trial`). The owner's calls, made that day:**
 
