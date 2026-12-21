@@ -43,8 +43,10 @@ PATIENT = {  # synthetic, as in test_api.py
 class FakeAccounts:
     def __init__(self):
         self.users = {"at-trial": User("u-trial", "trial@example.com"),
-                      "at-paid": User("u-paid", "paid@example.com")}
-        self.profiles = {"u-paid": Profile("drtan", "sub_paid")}
+                      "at-paid": User("u-paid", "paid@example.com"),
+                      "at-owner": User("u-owner", "owner@example.com")}
+        self.profiles = {"u-paid": Profile("drtan", "sub_paid"),
+                         "u-owner": Profile("owner", None, unlimited=True)}
         self.uses = {}  # (user, kind) -> count
         self.claims = []
         self.releases = []
@@ -504,3 +506,40 @@ class TestCreate:
                                           "customer_details": {"email": "lim@example.com"}}
         response = client.get("/account/checkout-email", params={"session_id": "cs_test_new"})
         assert response.json() == {"email": "lim@example.com"}
+
+
+# ---------------------------------------------------------------------------
+# Master access: the owner's account, never counted, no subscription
+# ---------------------------------------------------------------------------
+
+
+class TestMasterAccess:
+    def test_the_owner_maps_without_limit_or_stripe(self, gate, stub_rows):
+        for _ in range(TRIAL_FORM_LIMIT + 3):
+            response = map_form("at-owner")
+            assert response.status_code == 200
+            assert "X-Trial-Used" not in response.headers
+        assert gate.claims == []
+
+    def test_the_owner_account_is_paid_and_carries_a_licence(self, store):
+        body = client.get("/account", headers=bearer("at-owner")).json()
+        assert body["paid"] is True
+        assert verify_licence(body["licence"], SECRET)
+
+    def test_a_trial_account_is_still_counted(self, gate, stub_rows):
+        for _ in range(TRIAL_FORM_LIMIT):
+            assert map_form("at-trial").status_code == 200
+        assert map_form("at-trial").status_code == 402
+
+    def test_the_owners_licence_skips_the_trial_panel_count(self, store, stub_live):
+        key = client.get("/account", headers=bearer("at-owner")).json()["licence"]
+        headers = {"X-BreezeFill-Trial": "1", "Authorization": f"Bearer {key}"}
+        for _ in range(TRIAL_FORM_LIMIT + 2):
+            assert client.post("/map-redacted", json=LIVE, headers=headers).status_code == 200
+        assert store.claims == []
+
+    def test_a_made_up_bearer_does_not_skip_the_trial_count(self, store, stub_live):
+        headers = {"X-BreezeFill-Trial": "1", "Authorization": "Bearer not-a-licence"}
+        for _ in range(TRIAL_FORM_LIMIT):
+            assert client.post("/map-redacted", json=LIVE, headers=headers).status_code == 200
+        assert client.post("/map-redacted", json=LIVE, headers=headers).status_code == 402
