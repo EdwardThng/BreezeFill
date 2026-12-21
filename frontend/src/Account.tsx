@@ -22,7 +22,7 @@ import { LicenceKey, sessionOf } from "./Subscribe";
  * copy on the left, a white card on the right.
  *
  * Five screens, all small:
- *   /try      email -> six-digit code -> the claim app, three free forms
+ *   /try      email -> emailed code -> the claim app, three free forms
  *   /signin   username or email + password, and a forgotten-password form
  *   /signup   straight after a paid checkout: username, email, password
  *   /account  who is signed in, the licence key or the trial count
@@ -154,14 +154,16 @@ export function TryPage() {
         <form className="account-form" onSubmit={verify}>
           <h2>Check your email</h2>
           <p className="get-note">
-            We sent a six-digit code to <strong>{email}</strong>.
+            We sent a code to <strong>{email}</strong>.
           </p>
           <Field
             label="Code"
             inputMode="numeric"
             autoComplete="one-time-code"
-            pattern="[0-9]{6}"
-            maxLength={6}
+            /* Supabase's email code length is a dashboard setting (6 to 10,
+               default 8); accept any of them rather than trust it was set. */
+            pattern="[0-9]{6,10}"
+            maxLength={10}
             required
             value={code}
             onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
