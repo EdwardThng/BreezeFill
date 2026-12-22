@@ -24,15 +24,14 @@ test("the real panel, alone, with the forms left", async () => {
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-test("the insurer-website option leads to adding BreezeFill to Chrome", async () => {
+test("on the free trial, the insurer-website option is for subscribers only", async () => {
   status(0);
   render(<TrialPage />);
   await screen.findByText(/3/, { selector: ".trial-count strong" });
   act(() => window.__breezefillTrial!.install());
-  expect(screen.getByRole("heading", { name: /add breezefill to chrome/i })).toBeDefined();
-  expect(screen.getByRole("link", { name: /download breezefill/i }).getAttribute("href")).toBe(
-    "/download/breezefill-extension.zip",
-  );
+  expect(screen.getByRole("heading", { name: /available after you subscribe/i })).toBeDefined();
+  expect(screen.getAllByRole("link", { name: /^subscribe$/i }).length).toBe(2);
+  expect(screen.queryByRole("link", { name: /download breezefill/i })).toBeNull();
 });
 
 test("the third form counts but does not end the trial mid-fill; a refusal does", async () => {
