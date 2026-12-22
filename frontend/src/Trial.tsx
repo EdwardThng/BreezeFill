@@ -16,10 +16,9 @@ import "./trial.css";
  * form?
  *
  *   - "It's a PDF" goes to the website's PDF flow (/app), on the same trial.
- *   - "On the insurer's website" cannot continue in a web page — the panel's
- *     whole job there is the insurer's own page — so it leads to adding
- *     BreezeFill to Chrome. The installed panel counts the same three free
- *     forms until a licence key is pasted.
+ *   - "On the insurer's website" is not part of the free trial (owner,
+ *     2026-12-21): it says so and points to subscribing. A signed-in
+ *     subscriber (or the owner) sees how to add BreezeFill to Chrome instead.
  *
  * Subscribe after three forms; an account comes only after paying.
  */
@@ -124,12 +123,29 @@ export default function TrialPage() {
       </header>
 
       <main className="trial-stage">
-        {installing ? (
+        {installing && !unlimited ? (
+          // The free trial covers the PDF route only (owner, 2026-12-21): the
+          // insurer-website route is for subscribers.
+          <section className="trial-install" aria-labelledby="install-title">
+            <h1 id="install-title">Available after you subscribe.</h1>
+            <p className="trial-install-lede">
+              Filling forms on an insurer's website is not part of the free trial.
+              Subscribe to BreezeFill to use it.
+            </p>
+            <a className="trial-install-go" href="/get">
+              Subscribe
+            </a>
+            <button type="button" className="trial-install-back" onClick={() => setInstalling(false)}>
+              Back to the panel
+            </button>
+          </section>
+        ) : installing ? (
           <section className="trial-install" aria-labelledby="install-title">
             <h1 id="install-title">Add BreezeFill to Chrome.</h1>
             <p className="trial-install-lede">
               On an insurer's website, BreezeFill works inside Chrome, beside the
-              claim form. Your {limit} free forms count there too.
+              claim form. Paste your licence key from your account page into
+              the panel, under <strong>Have a licence key?</strong>
             </p>
             <a className="trial-install-go" href={DOWNLOAD_URL}>
               Download BreezeFill
