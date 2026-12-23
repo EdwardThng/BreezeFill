@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { AccountPage, ResetPage, SignInPage, SignUpPage } from "./Account";
+import { AccountPage, ResetPage, SignInPage } from "./Account";
+import { DetailsPage, SignUpPage } from "./Onboarding";
 import TrialPage from "./Trial";
 import ClaimApp from "./ClaimApp";
 import Demo from "./Demo";
@@ -34,11 +35,12 @@ export type Route =
   | "signin"
   | "signup"
   | "account"
+  | "details"
   | "reset"
   | "notfound";
 
 /** Keep in step with SiteFiles.SCREENS in backend/main.py. */
-const SCREENS = ["demo", "app", "get", "try", "signin", "signup", "account", "reset"] as const;
+const SCREENS = ["demo", "app", "get", "try", "signin", "signup", "account", "details", "reset"] as const;
 /** Keep in step with SiteFiles.SECTION in backend/main.py. */
 export const SECTIONS = ["how", "privacy", "pricing", "faq"] as const;
 
@@ -173,6 +175,7 @@ export default function App() {
   if (route === "signin") return <SignInPage />;
   if (route === "signup") return <SignUpPage />;
   if (route === "account") return <AccountPage />;
+  if (route === "details") return <DetailsPage />;
   if (route === "reset") return <ResetPage />;
   if (route === "notfound") return <NotFound />;
   return <Landing />;
