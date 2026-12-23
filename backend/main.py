@@ -114,47 +114,10 @@ app.add_middleware(
 # ---------------------------------------------------------------------------
 
 
-def _load_schemas() -> dict[str, FormSchema]:
-    schemas: dict[str, FormSchema] = {}
-    for path in sorted(SCHEMAS_DIR.glob("*.json")):
-        schema = load_form_schema(path)
-        schemas[schema.form_id] = schema
-    return schemas
+# PDF interpretations are content-addressed in the form bank.
+_web_schema = load_form_schema(SCHEMAS_DIR / "wizard_test.json")
+FORM_SCHEMAS = {_web_schema.form_id: _web_schema}
 
-
-FORM_SCHEMAS = _load_schemas()
-
-
-def _curated_by_pdf() -> dict[str, str]:
-    """sha of a hand-authored form's PDF -> its form_id.
-
-    The website's upload flow has no form picker any more: the doctor sends the
-    blank form itself and the server works out what it is. Without this, a
-    doctor uploading the AIA GHS claim would get 98 boxes derived from scratch
-    where a hand-written schema already describes the 24 that matter, with the
-    descriptions someone wrote by hand ("the date the patient FIRST consulted
-    this doctor for this condition, not the latest visit").
-
-    So the curated schemas are checked first, by the PDF's own bytes. A doctor
-    who happens to hold the same file the repo does gets the better schema and
-    never learns there was a choice.
-    """
-    found: dict[str, str] = {}
-    for schema in FORM_SCHEMAS.values():
-        if not schema.pdf_path:
-            continue
-        path = REPO_ROOT / schema.pdf_path
-        try:
-            found[key_for(path.read_bytes())] = schema.form_id
-        except OSError:
-            # A schema pointing at a PDF that is not in this checkout is a
-            # packaging problem, not a request-time one. Skipped rather than
-            # fatal: every other form still works.
-            logger.warning("curated form PDF missing for %s", schema.form_id)
-    return found
-
-
-CURATED_BY_PDF = _curated_by_pdf()
 
 # The bank of schemas derived from uploaded forms. Built once and held, because
 # the Blob backend lists itself on first use and re-listing per request would
@@ -992,16 +955,6 @@ class UploadFormResponse(BaseModel):
 
 
 def _known_form(key) -> FormSchema | None:
-    """A form this server can already describe, by content hash, or None.
-
-    Two sources, curated first. The hand-authored schemas describe the same
-    PDFs better than anything derived from one — 24 named boxes on the AIA GHS
-    claim against the 98 raw AcroForm fields it actually carries — so a doctor
-    holding the file the repo holds gets the good one.
-    """
-    curated = CURATED_BY_PDF.get(key)
-    if curated is not None:
-        return FORM_SCHEMAS[curated]
     return bank().get_schema(key)
 
 

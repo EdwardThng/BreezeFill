@@ -78,6 +78,12 @@ field blank is always the safe choice; filling one is a claim you are making \
 on the doctor's behalf. Prefer fewer, correct answers over complete coverage.
 
 Rules:
+- For a conditional field, return "missing" unless the notes establish both
+  the printed condition and the requested answer. Silence about an event does
+  not establish that it did not happen. Cite the words establishing applicability
+  in sources as well as the treatment itself. For example, physiotherapy can
+  follow surgery. "Physiotherapy was provided" alone leaves a question asking
+  for treatment *if no surgery was done* missing.
 - Never invent clinical facts. Answer only from what the notes actually say.
 - When in doubt, return "missing". Ambiguity, a plausible-but-unstated \
 detail, or a value you would have to reason towards are all "missing".
@@ -241,6 +247,7 @@ class FormField(BaseModel):
 
 
 class FormSchema(BaseModel):
+    widget_inventory: list[dict] = []
     form_id: str
     # Empty for fill_mode="web": there is no PDF to write into.
     pdf_path: str = ""
@@ -490,6 +497,7 @@ def _build_user_prompt(schema: FormSchema, redacted_text: str) -> str:
         line: dict[str, Any] = {
             "id": f.id,
             "type": f.type,
+            "label": f.display_label,
             "description": f.description or "",
         }
         # Only when the field has them: an empty "options": [] reads as "this

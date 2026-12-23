@@ -121,7 +121,9 @@ class StubClient:
         self.messages = self
 
     def create(self, **kwargs):
-        prompt = kwargs["messages"][0]["content"]
+        parts = kwargs["messages"][0]["content"]
+        assert parts[0]["type"] == "image"
+        prompt = parts[1]["text"]
         self.prompts.append(prompt)
         boxes = self.answer_for(prompt)
 
