@@ -44,15 +44,13 @@ async function ensureOk(res: Response): Promise<Response> {
 // ---------------------------------------------------------------------------
 //
 // The Supabase session lives in localStorage so a doctor stays signed in
-// between visits; it names a doctor, never a patient. The licence a paid
-// account is issued lives in memory only, like the one /get shows: it is a
-// credential, re-fetched from /account on each visit rather than written down.
+// between visits; it names a doctor, never a patient. It is the one credential
+// every route takes.
 
 type StoredSession = { access_token: string; refresh_token: string; expires_at: number };
 type SessionBody = { access_token: string; refresh_token: string; expires_in: number };
 
 const SESSION_KEY = "breezefill.session";
-let licenceInMemory: string | null = null;
 
 export function getSession(): StoredSession | null {
   try {
@@ -75,7 +73,6 @@ function saveSession(body: SessionBody): void {
 
 export function clearSession(): void {
   window.localStorage.removeItem(SESSION_KEY);
-  licenceInMemory = null;
 }
 
 async function postJson(path: string, body: unknown, token?: string): Promise<Response> {
@@ -85,7 +82,7 @@ async function postJson(path: string, body: unknown, token?: string): Promise<Re
 }
 
 /** A live access token, refreshed first if it is within a minute of expiry. */
-async function accessToken(force = false): Promise<string | null> {
+export async function accessToken(force = false): Promise<string | null> {
   const session = getSession();
   if (!session) return null;
   if (!force && session.expires_at - Date.now() > 60_000) return session.access_token;
@@ -100,27 +97,8 @@ async function accessToken(force = false): Promise<string | null> {
 }
 
 /**
- * fetch with the doctor's credential: the licence for a paid account, else the
- * session token (a trial). One retry after a refresh, for a token that expired
- * in flight.
- */
-async function authedFetch(path: string, init: RequestInit = {}): Promise<Response> {
-  const send = async (token: string | null) => {
-    const headers = new Headers(init.headers);
-    if (token) headers.set("Authorization", `Bearer ${token}`);
-    return fetch(`${API_BASE}${path}`, { ...init, headers });
-  };
-  const res = await send(licenceInMemory ?? (await accessToken()));
-  if (res.status !== 401 || licenceInMemory || !getSession()) return res;
-  return send(await accessToken(true));
-}
-
-/**
- * fetch with the session, never the licence: for the routes about the doctor.
- *
- * They ask "which doctor is this?", and a licence cannot answer that — sent
- * here it is a 401, which reads as "signed out". getAccount used to go through
- * authedFetch and signed a paid doctor out on its second call of a visit.
+ * fetch with the doctor's session, if there is one. One retry after a refresh,
+ * for a token that expired in flight.
  */
 async function sessionFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const send = async (token: string | null) => {
@@ -164,7 +142,6 @@ export type Account = {
   email: string;
   username: string | null;
   paid: boolean;
-  licence: string | null;
   trial_used: number;
   trial_limit: number;
 };
@@ -178,7 +155,7 @@ export async function getTrialStatus(): Promise<{ used: number; limit: number }>
   return res.json();
 }
 
-/** Who is signed in, or null. Also arms the licence for a paid account. */
+/** Who is signed in, or null. */
 export async function getAccount(): Promise<Account | null> {
   if (!getSession()) return null;
   const res = await sessionFetch("/account");
@@ -186,9 +163,7 @@ export async function getAccount(): Promise<Account | null> {
     clearSession();
     return null;
   }
-  const account = (await (await ensureOk(res)).json()) as Account;
-  licenceInMemory = account.licence;
-  return account;
+  return (await ensureOk(res)).json();
 }
 
 /** Step one of the trial: email a six-digit code. */
@@ -266,7 +241,7 @@ export async function mapClaim(
   schema?: unknown | null,
 ): Promise<ClaimResponse> {
   const res = await ensureOk(
-    await authedFetch("/map", {
+    await sessionFetch("/map", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       // The schema goes back with the claim for an uploaded form. The server
@@ -346,23 +321,6 @@ export async function fillPdf(
 export async function openCheckout(): Promise<string> {
   const res = await ensureOk(await fetch(`${API_BASE}/checkout`, { method: "POST" }));
   return (await res.json()).url as string;
-}
-
-/**
- * A paid checkout session, in; the clinic's licence key, out.
- *
- * The server asks Stripe whether the session was really paid before it signs
- * anything, so this is safe to call with whatever came back in the URL.
- */
-export async function claimLicence(sessionId: string): Promise<string> {
-  const res = await ensureOk(
-    await fetch(`${API_BASE}/licence/claim`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ session_id: sessionId }),
-    }),
-  );
-  return (await res.json()).licence as string;
 }
 
 /**
@@ -447,7 +405,7 @@ export async function uploadForm(
 
   onPhase?.("new");
   const res = await ensureOk(
-    await authedFetch("/forms/upload", {
+    await sessionFetch("/forms/upload", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
