@@ -105,6 +105,8 @@ export interface UploadedForm {
    * filled, which is what the proof sheet is for.
    */
   fill_mode: "acroform" | "overlay";
+  /** Who issued the form, when it says; names the filled PDF. */
+  insurer?: string | null;
   /**
    * The whole schema, for this browser to hold and hand back.
    *
