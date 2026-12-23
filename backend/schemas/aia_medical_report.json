@@ -742,6 +742,7 @@
     },
     {
       "id": "attending_doctor_name",
+      "practitioner": ["full_name"],
       "label": "Your name (attending doctor)",
       "type": "text",
       "source": "llm",
@@ -750,11 +751,21 @@
     },
     {
       "id": "attending_doctor_mcr",
+      "practitioner": ["mcr_number"],
       "label": "Your MCR number",
       "type": "text",
       "source": "llm",
       "description": "The attending doctor's Medical Council Registration (MCR) number, only if stated in the notes",
       "box": { "page": 7, "x": 118, "y": 549, "w": 165, "h": 12 }
+    },
+    {
+      "id": "attending_doctor_signature",
+      "label": "Your signature",
+      "type": "text",
+      "source": "manual",
+      "signature": true,
+      "practitioner": ["signature"],
+      "box": { "page": 7, "x": 118, "y": 563, "w": 165, "h": 38 }
     }
   ]
 }
