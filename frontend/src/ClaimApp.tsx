@@ -2,8 +2,10 @@ import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { hasSession, TrialBanner, TrialOver } from "./Account";
 import {
   type Account,
+  type DoctorDetails,
   fillPdf,
   getAccount,
+  getDetails,
   getLayout,
   getTrialStatus,
   mapClaim,
@@ -57,6 +59,8 @@ export default function ClaimApp() {
   const preview = isPreview();
   const [signedIn, setSignedIn] = useState(() => !preview && hasSession());
   const [account, setAccount] = useState<Account | null>(null);
+  // The doctor's own name, clinic and signature, for the boxes that ask.
+  const [details, setDetails] = useState<DoctorDetails | null>(null);
   const [anonymous, setAnonymous] = useState<{ used: number; limit: number } | null>(null);
   const [checked, setChecked] = useState(preview);
 
@@ -65,6 +69,9 @@ export default function ClaimApp() {
       const found = hasSession() ? await getAccount() : null;
       setAccount(found);
       setSignedIn(Boolean(found));
+      // Without them the form is still filled; those boxes are just left as
+      // the notes had them.
+      setDetails(found ? await getDetails().catch(() => null) : null);
       setAnonymous(found ? null : await getTrialStatus());
     } catch {
       // Unreachable: let the server's answer to the next request decide.
@@ -87,6 +94,7 @@ export default function ClaimApp() {
   return (
     <ClaimFlow
       trial={preview ? null : trial}
+      details={details}
       onCounted={refresh}
       onSignedOut={() => {
         setSignedIn(false);
@@ -98,10 +106,12 @@ export default function ClaimApp() {
 
 function ClaimFlow({
   trial,
+  details,
   onCounted,
   onSignedOut,
 }: {
   trial: { used: number; limit: number } | null;
+  details: DoctorDetails | null;
   onCounted: () => void;
   onSignedOut: () => void;
 }) {
@@ -171,6 +181,7 @@ function ClaimFlow({
   const handleApprove = async (
     claim: ClaimResponse,
     values: Record<string, string | boolean | null>,
+    signed: string[] = [],
   ) => {
     setBusy(true);
     setError(null);
@@ -180,6 +191,7 @@ function ClaimFlow({
         values,
         carried.schema,
         carried.blankForm,
+        details?.signature ? { signed, signature: details.signature } : null,
       );
       const fileName = downloadName(carried.insurer, carried.patientName ?? "");
       const url = URL.createObjectURL(blob);
@@ -240,7 +252,7 @@ function ClaimFlow({
   }
 
   if (stage.name === "form") {
-    const { pages, boxes } = claimToReview(stage.claim, stage.layout);
+    const { pages, boxes } = claimToReview(stage.claim, stage.layout, details);
     return (
       <>
         <FormReview
@@ -250,7 +262,10 @@ function ClaimFlow({
           docs={stage.docs}
           busy={busy}
           error={error}
-          onDownload={(answers) => handleApprove(stage.claim, reviewToValues(stage.claim, answers))}
+          signature={details?.signature}
+          onDownload={(answers, signed) =>
+            handleApprove(stage.claim, reviewToValues(stage.claim, answers), signed)
+          }
         />
         {previewBar}
       </>
