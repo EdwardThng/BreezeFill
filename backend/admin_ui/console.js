@@ -147,12 +147,12 @@ function inventory(mapping) {
         : answer.include
           ? "eligible"
           : "excluded";
-    const [x, y, width, height] = w.rect || [];
+    const box = geometry.inventory[w.id];
     return {
       name: answer?.label || w.name || w.id,
       state,
       detail: { widget: w, fields: related },
-      boxes: [{ page: w.page, x, y, w: width, h: height }],
+      boxes: box ? [box] : [],
       page: w.page,
     };
   });
@@ -290,7 +290,8 @@ el("logout").onclick = () =>
     await request("/admin/logout", { method: "POST" });
     location.replace("/admin");
   });
-run(() => show("Dashboard"));
-setInterval(() => {
-  if (!active && !document.hidden) run(refresh);
-}, 10000);
+async function poll() {
+  if (!active && !document.hidden) await run(refresh);
+  setTimeout(poll, 10000);
+}
+run(() => show("Dashboard")).finally(() => setTimeout(poll, 10000));

@@ -1075,8 +1075,6 @@ def upload_form(
 
     refusal = refusal_for(probe, can_render=can_render)
     if refusal:
-        if not probe.fillable and probe.pages and not probe.encrypted:
-            _request_blank(key)
         raise HTTPException(status_code=422, detail=refusal)
 
     try:
@@ -1101,12 +1099,8 @@ def upload_form(
             pdf_path=f"bank://{key}.pdf",
         )
     except IntakeError as exc:
-        if not probe.fillable:
-            _request_blank(key)
         raise HTTPException(status_code=422, detail=str(exc)) from None
     except Exception as exc:
-        if not probe.fillable:
-            _request_blank(key)
         # Type only. A message or traceback from this path can quote the
         # form's own text, and the same rule applies to it as to a note.
         logger.error("form derivation failed: %s", type(exc).__name__)

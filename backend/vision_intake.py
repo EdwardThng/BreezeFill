@@ -45,6 +45,7 @@ the form with every box drawn on it before a single value is filled.
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import os
 from typing import Any
@@ -53,6 +54,15 @@ from mapping import FormField, FormSchema
 from overlay_fill import FieldBox
 
 VISION_MODEL = os.environ.get("FORMFILL_VISION_MODEL", "claude-opus-5")
+
+# Full-file SHA-256 of the five published insurer originals in forms/scans_unsupported.
+PUBLISHED_BLANK_SCANS = frozenset({
+    "951dae28bbd12b77712b1ec7b99255713e2ee3650d2d9fbc2a45e56318d9b56f",
+    "b0823eb638f571e3e437c6996602343252daf12689ac52472e9adb2ba7879468",
+    "40b14e5c9a62e8814b91296479ca352af1b302f0dce5a333f298e6a79a880be4",
+    "a1af215742f808b267b21136928f40f6efd06627199e42679dad31817a41ac61",
+    "9136a968ef1538bb375a7ef930794ae051c72314b3b55f8aca8eb5d7e8685f89",
+})
 
 # Anthropic resizes an image so its long edge is at most 1568px, so rendering
 # larger is tokens spent on pixels that get thrown away.
@@ -784,27 +794,11 @@ def derive_overlay_schema(
         insurer=insurer,
     )
 
-    if all(page.confirmed_blank for page in pages):
-        schema._confirmed_blank = _all_content_visible(data, len(pages))
+    # A rendered image cannot clear metadata, cropped content, unused objects
+    # or trailing bytes. Only byte-identical copies of our published blank
+    # scans can be retained automatically. Other scans take the admin path.
+    schema._confirmed_blank = (
+        all(page.confirmed_blank for page in pages)
+        and hashlib.sha256(data).hexdigest() in PUBLISHED_BLANK_SCANS
+    )
     return schema
-
-
-def _all_content_visible(data: bytes, inspected_pages: int) -> bool:
-    """Whole-page visual clearance cannot establish what is in hidden PDF content."""
-    import pymupdf
-
-    try:
-        with pymupdf.open(stream=data, filetype="pdf") as doc:
-            if (doc.page_count != inspected_pages or doc.version_count != 1
-                    or doc.embfile_count() or doc.get_ocgs()):
-                return False
-            for page in doc:
-                if page.first_annot or any(
-                    span["type"] == 3 or span.get("opacity") == 0
-                    for span in page.get_texttrace()
-                ):
-                    return False
-        return True
-    except Exception:
-        # A retention check must never invalidate the doctor's derived mapping.
-        return False

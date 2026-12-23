@@ -9,7 +9,9 @@ import secrets
 import time
 from typing import Literal
 
-import pymupdf
+import io
+from pypdf import PdfReader
+from starlette.concurrency import run_in_threadpool
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from pydantic import BaseModel, SecretStr
@@ -76,7 +78,16 @@ def catalog(store):
         record = json.loads(optional(key + ".arrival", "{}"))
         target = (optional(key + ".replacement", key.encode())).decode()
         ready = {target + ".json", target + ".pdf"} <= names
-        schema = json.loads(store.read(target + ".json")) if ready else {}
+        schema = {}
+        if ready and target in HISTORICAL_FORMS:
+            schema = {"fill_mode": "acroform"}
+        elif ready and target + ".summary" in names:
+            schema = json.loads(store.read(target + ".summary"))
+        elif ready:
+            # Upgrade pre-summary records once, using the winning immutable mapping.
+            schema = store.write_summary(
+                target, json.loads(store.read(target + ".json"))
+            )
         if ready:
             status = (optional(target + ".review", b"Needs review")).decode()
         else:
@@ -112,6 +123,64 @@ def catalog(store):
         key=lambda r: r["arrived"] or 0,
         reverse=True,
     )
+
+
+def rasterizer():
+    try:
+        import pymupdf
+    except ImportError:
+        raise HTTPException(503, "PDF preview is unavailable.") from None
+    return pymupdf
+
+
+def preview_geometry(pdf, inventory):
+    """Convert native and intake rectangles to the cropped, rotated preview."""
+    fitz = rasterizer()
+    reader = PdfReader(io.BytesIO(pdf))
+    native = widget_boxes(pdf)
+    with fitz.open(stream=pdf, filetype="pdf") as doc:
+        pages = [[p.rect.width, p.rect.height] for p in doc]
+
+    def transform(number, rect, *, inventory_coords):
+        if not rect or len(rect) != 4 or not 1 <= number <= len(pages):
+            return None
+        page = reader.pages[number - 1]
+        media, crop = page.mediabox, page.cropbox
+        x, y, w, h = rect
+        # Inventory uses raw PDF x and mediabox.height - PDF y. The native
+        # layout helper instead measures both axes from the media top-left.
+        left = x if inventory_coords else x + float(media.left)
+        top = float(media.height if inventory_coords else media.top) - y
+        crop_rect = fitz.Rect(0, 0, float(crop.width), float(crop.height))
+        x, y = left - float(crop.left), float(crop.top) - top
+        box = fitz.Rect(x, y, x + w, y + h) & crop_rect
+        if box.is_empty:
+            return None
+        rotation = fitz.Matrix(page.rotation)
+        frame = crop_rect * rotation
+        box = box * rotation
+        width, height = pages[number - 1]
+        sx, sy = width / frame.width, height / frame.height
+        return dict(
+            page=number,
+            x=(box.x0 - frame.x0) * sx,
+            y=(box.y0 - frame.y0) * sy,
+            w=box.width * sx,
+            h=box.height * sy,
+        )
+
+    widgets = {}
+    for name, boxes in native.items():
+        widgets[name] = []
+        for b in boxes:
+            box = transform(b.page, [b.x, b.y, b.w, b.h], inventory_coords=False)
+            if box:
+                widgets[name].append(box)
+    stored = {
+        w["id"]: transform(w["page"], w.get("rect"), inventory_coords=True)
+        for w in inventory
+    }
+    return dict(pages=pages, widgets=widgets, inventory=stored)
 
 
 def install_admin(app, bank, frontend):
@@ -242,13 +311,12 @@ def install_admin(app, bank, frontend):
 
     @private.get("/forms/{key}/geometry")
     def geometry(key: str):
-        pdf = read(key, "pdf")
-        with pymupdf.open(stream=pdf, filetype="pdf") as doc:
-            pages = [[p.rect.width, p.rect.height] for p in doc]
-        return dict(pages=pages, widgets=widget_boxes(pdf))
+        mapping = json.loads(read(key, "json"))
+        return preview_geometry(read(key, "pdf"), mapping.get("widget_inventory", []))
 
     @private.get("/forms/{key}/pages/{number}")
     def page(key: str, number: int):
+        pymupdf = rasterizer()
         with pymupdf.open(stream=read(key, "pdf"), filetype="pdf") as doc:
             if not 1 <= number <= len(doc):
                 raise HTTPException(404)
@@ -266,15 +334,17 @@ def install_admin(app, bank, frontend):
 
     @private.post("/forms/{key}/blank", dependencies=[Depends(same_origin)])
     async def blank(key: str, request: Request):
-        record = json.loads(read(key, "arrival"))
-        if (
-            not record.get("blank_needed")
-            or request.headers.get("x-confirmed-blank") != "yes"
-        ):
+        if request.headers.get("x-confirmed-blank") != "yes":
             raise HTTPException(409, "A confirmed blank copy is required.")
         data = await request.body()
         if len(data) > 20 * 1024 * 1024:
             raise HTTPException(413)
+        return await run_in_threadpool(save_blank, key, data)
+
+    def save_blank(key, data):
+        record = json.loads(read(key, "arrival"))
+        if not record.get("blank_needed"):
+            raise HTTPException(409, "A confirmed blank copy is required.")
         target = key_for(data)
         try:
             probe = probe_pdf(data)

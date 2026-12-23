@@ -202,13 +202,19 @@ class Bank:
 
     def save(self, key, schema, pdf):
         self.write(f"{key}.pdf", pdf)
-        self.write(f"{key}.json", schema.model_dump_json(indent=2).encode())
+        if self.write(f"{key}.json", schema.model_dump_json(indent=2).encode()):
+            self.write_summary(key, schema.model_dump(include={"display_name", "insurer", "fill_mode"}))
+
+    def write_summary(self, key, mapping):
+        summary = {field: mapping.get(field) for field in ("display_name", "insurer", "fill_mode")}
+        self.write(f"{key}.summary", json.dumps(summary).encode())
+        return summary
 
     def put(self, key, schema, pdf_bytes):
         try:
             self.arrive(key)
             record = json.loads(self.read(f"{key}.arrival"))
-            if record["blank_needed"]:
+            if record["blank_needed"] and not schema._confirmed_blank:
                 return
             self.save(key, schema, pdf_bytes)
         except Exception:

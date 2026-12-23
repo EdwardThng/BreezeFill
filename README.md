@@ -100,5 +100,8 @@ changes by redeploying.
 The dashboard polls for arrivals every ten seconds. Historical PDF/mapping pairs
 appear under Forms. A storage-incomplete notification can be retried by submitting
 the original form again. For a blank-copy request, upload an administrator-confirmed
-blank PDF from the notification. The doctor can continue using the mapping carried
-in their upload response while a storage or review issue is outstanding.
+blank PDF from the notification. Automatic scan retention requires a byte-for-byte
+match to a published blank original and a positive page check. Other scans need
+administrator confirmation because rendered pages cannot reveal every byte in a PDF.
+The doctor can continue using the mapping carried in their upload response while
+a storage or review issue is outstanding.
