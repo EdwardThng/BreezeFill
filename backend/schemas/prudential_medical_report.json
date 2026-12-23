@@ -29,6 +29,7 @@
     },
     {
       "id": "specialist_name",
+      "practitioner": ["full_name"],
       "label": "Name of specialist",
       "type": "text",
       "source": "llm",
@@ -37,6 +38,7 @@
     },
     {
       "id": "mcr_no",
+      "practitioner": ["mcr_number"],
       "label": "MCR number",
       "type": "text",
       "source": "llm",
@@ -53,6 +55,7 @@
     },
     {
       "id": "medical_institution",
+      "practitioner": ["clinic_name"],
       "label": "Medical institution",
       "type": "text",
       "source": "llm",
@@ -234,6 +237,15 @@
       "source": "llm",
       "description": "Any further information that would assist assessment of the claim, only if the notes support it",
       "box": { "page": 6, "x": 273, "y": 649, "w": 285, "h": 24 }
+    },
+    {
+      "id": "specialist_signature",
+      "label": "Signature of medical specialist",
+      "type": "text",
+      "source": "manual",
+      "signature": true,
+      "practitioner": ["signature"],
+      "box": { "page": 5, "x": 74, "y": 622, "w": 240, "h": 46 }
     }
   ]
 }
