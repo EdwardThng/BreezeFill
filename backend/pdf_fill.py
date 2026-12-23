@@ -120,7 +120,18 @@ def fill_pdf(pdf: str | Path | bytes, values: dict[str, str | bool | None]) -> b
             raise PdfFillError(f"unresolved redaction token in field {name!r}")
         field = pdf_fields[name]
         is_checkbox = field.get("/FT") == "/Btn"
-        if is_checkbox:
+        on_states = [str(s) for s in (field.get("/_States_") or []) if str(s) != "/Off"]
+        if is_checkbox and len(on_states) > 1:
+            # A radio group: one field, several buttons, each its own state.
+            # Only a named state says which one; True names none, and treating
+            # it as the first is how "Yes" was written as "No" (2026-12-23).
+            state = value if isinstance(value, str) else None
+            if state is not None and not state.startswith("/"):
+                state = "/" + state
+            if state not in on_states:
+                raise PdfFillError(f"field {name!r} is a radio group; expected one of its options")
+            updates[name] = state
+        elif is_checkbox:
             if not isinstance(value, bool):
                 raise PdfFillError(f"field {name!r} is a checkbox; expected a boolean")
             updates[name] = _checkbox_on_state(field, name) if value else "/Off"
