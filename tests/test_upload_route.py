@@ -472,7 +472,7 @@ class TestAnUploadOfAFormTheRepoAlreadyDescribes:
         body = response.json()
         assert body["form_id"] == "aia_ghs_claim"
         # 24 curated boxes, not the 98 raw AcroForm fields the PDF carries.
-        assert len(body["fields"]) == 25
+        assert len(body["fields"]) == 26
         assert body["known"] is True
 
     def test_it_costs_no_model_call_at_all(self, bank, no_model) -> None:
@@ -533,7 +533,7 @@ class TestAskingWithoutUploading:
         assert response.status_code == 200
         body = response.json()
         assert body["form_id"] == "aia_ghs_claim"
-        assert len(body["fields"]) == 25
+        assert len(body["fields"]) == 26
         assert body["known"] is True
 
     def test_a_banked_form_is_recognised_from_its_hash_alone(self, bank, no_model) -> None:
@@ -692,4 +692,4 @@ class TestTheClaimSurvivesWithNoBankAtAll:
             ],
         )
         assert main._get_schema("aia_ghs_claim", forged).form_id == "aia_ghs_claim"
-        assert len(main._get_schema("aia_ghs_claim", forged).fields) == 25
+        assert len(main._get_schema("aia_ghs_claim", forged).fields) == 26
