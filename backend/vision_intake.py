@@ -24,18 +24,8 @@ redaction guards, the unresolved-token check, the font-shrink-to-fit, the
 clip-rather-than-spill rule — is the machinery the hand-calibrated forms
 already run on.
 
-WHAT MAY BE SENT, AND WHY AN IMAGE IS ALLOWED AT ALL
----------------------------------------------------
-
-The page image is a BLANK insurer form: a published document with no patient
-in it. That is the same exception `form_intake` documents, and it rests on the
-same check — `probe_pdf().already_filled`, which refuses a PDF whose fields
-carry values. A scan has no fields to inspect, so for this path that check
-proves less than it does for a fillable one, and the honest statement of the
-residual risk is in `derive_overlay_schema`.
-
-Nothing about a patient is in scope here. The consultation note is not part of
-this call and never reaches it.
+Page images can contain handwriting. The vision response describes printed
+fields and flags occupancy without transcribing handwritten entries.
 
 THE RISK THIS MODULE HAS AND THE ACROFORM PATH DOES NOT
 -------------------------------------------------------
@@ -153,9 +143,14 @@ def render_pages(data: bytes, max_pages: int = MAX_VISION_PAGES) -> list[Rendere
     return pages
 
 
-VISION_SYSTEM_PROMPT = """\
-You are looking at one page of a BLANK medical insurance claim form, scanned \
-from paper. It has no patient in it and nothing you are shown is confidential.
+OCCUPANCY_PROMPT = """You are looking at a scanned medical insurance claim form. Include occupied
+answer spaces. For each field return already_filled=true for clear handwriting
+(even illegible), a signature, tick or cross. For grouped choices a mark in
+any option counts. Printed labels, outlines, specks and ambiguous faint marks
+count as blank. Decide independently for each field. Never transcribe entries
+in any output property. Include signed signature lines."""
+
+VISION_SYSTEM_PROMPT = OCCUPANCY_PROMPT + """
 
 Find every place on this page where a doctor or their patient writes an \
 answer: ruled lines after a question, empty boxes, tick boxes, table cells \
@@ -184,7 +179,7 @@ them the form.
 
 Also leave out:
 - anything the INSURER fills, and anything marked "for office use"
-- signature lines and the date beside a signature — those are signed by hand \
+- unsigned signature lines and the date beside a signature — those are signed by hand \
 and a tool must not fill them
 - the printed questions themselves, headings, and instructions
 
@@ -210,6 +205,7 @@ def _vision_output_schema() -> dict[str, Any]:
                 "items": {
                     "type": "object",
                     "properties": {
+                        "already_filled": {"type": "boolean"},
                         "label": {"type": "string"},
                         "description": {"type": "string"},
                         "type": {"type": "string", "enum": ["text", "date", "checkbox"]},
@@ -219,7 +215,7 @@ def _vision_output_schema() -> dict[str, Any]:
                         "w": {"type": "number"},
                         "h": {"type": "number"},
                     },
-                    "required": ["label", "description", "type", "options", "x", "y", "w", "h"],
+                    "required": ["already_filled", "label", "description", "type", "options", "x", "y", "w", "h"],
                     "additionalProperties": False,
                 },
             }
@@ -337,11 +333,9 @@ def _finite(value: float) -> bool:
 # printed line around it — and that box has to clear `crosses_print` as well
 # as `_to_box`.
 
-LABEL_SYSTEM_PROMPT = """\
-You are looking at one page of a BLANK medical insurance claim form, scanned \
-from paper. It has no patient in it and nothing you are shown is confidential.
+LABEL_SYSTEM_PROMPT = OCCUPANCY_PROMPT + """
 
-Every empty answer space on this page that could be measured has been outlined \
+Use the original image to judge marks. In the second image every answer space that could be measured has been outlined \
 in colour with a NUMBER inside it, and the same numbers are listed under the \
 image. Your job is to say what each question on the page is and which \
 numbered boxes its answer goes in. You do not need to say where any numbered \
@@ -360,7 +354,8 @@ answers in the form's own wording, in the order printed. Empty otherwise.
 - boxes: the numbers its answer goes in. With options, one number per option, \
 in the same order (the tick box beside "Yes", then the one beside "No"). \
 Without options, exactly one number: a row of character squares is ONE \
-number. Empty only when no number fits (see x, y, w, h).
+number. If handwriting hides a box or a marked option lacks a number, return
+an empty boxes array and locate the occupied field with x, y, w, h.
 - x, y, w, h: ONLY when the question's answer space has no number — usually a \
 blank area with no printed line around it, or one printed cell holding two \
 answers. The writing space as fractions of the page between 0 and 1, top-left \
@@ -372,7 +367,7 @@ one. Otherwise both are empty strings.
 
 Rules:
 - A number belongs to at most one question. Never give the same number twice.
-- Leave out anything the INSURER fills or marked "for office use", signature \
+- Leave out anything the INSURER fills or marked "for office use", unsigned signature \
 lines, the date beside a signature, and doctor's stamp boxes. Their numbered \
 boxes simply go unused, which is expected: not every number is an answer.
 - If you cannot tell which number a question's answer goes in, leave the \
@@ -397,6 +392,7 @@ def _label_output_schema() -> dict[str, Any]:
                 "items": {
                     "type": "object",
                     "properties": {
+                        "already_filled": {"type": "boolean"},
                         "label": {"type": "string"},
                         "description": {"type": "string"},
                         "type": {"type": "string", "enum": ["text", "date", "checkbox"]},
@@ -410,7 +406,7 @@ def _label_output_schema() -> dict[str, Any]:
                         "depends_on_answer": {"type": "string"},
                     },
                     "required": [
-                        "label", "description", "type", "options", "boxes",
+                        "already_filled", "label", "description", "type", "options", "boxes",
                         "x", "y", "w", "h", "depends_on_label", "depends_on_answer",
                     ],
                     "additionalProperties": False,
@@ -489,6 +485,8 @@ def label_page(
             {
                 "role": "user",
                 "content": [
+                    {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                                  "data": base64.b64encode(page.jpeg).decode("ascii")}},
                     {
                         "type": "image",
                         "source": {
@@ -577,7 +575,8 @@ def placed_from_labels(
             kind = "text"
         extras: dict[str, Any] = {"options": [], "option_boxes": {}, "comb": None, "multiline": False}
 
-        if options:
+        occupied = raw.get("already_filled") is True
+        if options and (numbers or not occupied):
             # One tick box per printed answer, in order, or nothing.
             if len(numbers) != len(options) or len(set(o.lower() for o in options)) != len(options):
                 continue
@@ -605,9 +604,9 @@ def placed_from_labels(
             # A box nobody measured: the model's word, so it must clear both
             # the shape check and the print check.
             box = _to_box(raw, page)
-            if box is None or crosses_print(dark, box):
+            if box is None or (not occupied and crosses_print(dark, box)):
                 continue
-            extras["type"] = "date" if kind == "date" else "text"
+            extras["type"] = kind if occupied else ("date" if kind == "date" else "text")
             extras["multiline"] = box.h > SINGLE_LINE_MAX_PT
             out.append((raw, box, extras))
         # More than one number with no options: a question cannot be written
@@ -749,6 +748,7 @@ def derive_overlay_schema(
         fields.append(
             FormField(
                 id=_slug(label, taken),
+                already_filled=raw.get("already_filled") is True,
                 box=box,
                 type=kind,
                 source=source,

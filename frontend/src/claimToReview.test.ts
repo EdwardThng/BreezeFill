@@ -184,3 +184,10 @@ describe("reviewToValues", () => {
     });
   });
 });
+
+test("a partly completed scan keeps its page image and exposes only eligible overlays", () => {
+  const original = layout([field("signature"), field("speck"), field("blank")]);
+  const result = claimToReview({ ...claim([]), already_filled: {signature: "Signature"} }, original);
+  expect(result.pages[0].src).toBe(original.pages[0].image);
+  expect(result.boxes.map(b => b.id)).toEqual(["speck", "blank"]);
+});

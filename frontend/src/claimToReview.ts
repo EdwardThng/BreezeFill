@@ -19,6 +19,7 @@ export function claimToReview(claim: ClaimResponse, layout: FormLayout): { pages
   const boxes: ReviewBox[] = [];
 
   for (const lf of layout.fields) {
+    if (Object.prototype.hasOwnProperty.call(claim.already_filled ?? {}, lf.id)) continue;
     const row = rows.get(lf.id);
     const value = valueText(row);
     const doctor = lf.filled_by === "doctor";

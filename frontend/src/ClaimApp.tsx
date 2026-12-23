@@ -154,6 +154,7 @@ export default function ClaimApp() {
     return (
       <>
         <FormReview
+          occupied={stage.claim.already_filled}
           pages={pages}
           boxes={boxes}
           notes={stage.notes}

@@ -77,7 +77,7 @@ async function toFormScreen(user: User) {
   await user.click(ok());
   expect((await screen.findByLabelText(/date of birth/i) as HTMLInputElement).value).toBe("1978-03-14");
   await user.click(ok());
-  await title(/blank insurance form/i);
+  await title(/upload the insurance form/i);
 }
 
 async function sendForm(user: User, over = {}, file = pdf()) {
@@ -337,7 +337,7 @@ describe("an uploaded document's own pages", () => {
     await user.click(ok());
     expect((await screen.findByLabelText(/date of birth/i) as HTMLInputElement).value).toBe("1978-03-14");
     await user.click(ok());
-    await title(/blank insurance form/i);
+    await title(/upload the insurance form/i);
     await sendForm(user);
     await user.click(ok());
     await waitFor(() => expect(onSubmit).toHaveBeenCalled());
@@ -411,7 +411,7 @@ describe("name and date of birth, beside the notes", () => {
     render(<PatientForm onSubmit={vi.fn()} />);
     await typeDob(user, "0197-09-21");
     expect(screen.getByRole("alert").textContent).toMatch(/check the year/i);
-    expect(screen.queryByRole("heading", { name: /blank insurance form/i })).toBeNull();
+    expect(screen.queryByRole("heading", { name: /upload the insurance form/i })).toBeNull();
   });
 
   test("a date of birth in the future does not pass", async () => {
@@ -425,7 +425,7 @@ describe("name and date of birth, beside the notes", () => {
     const user = userEvent.setup();
     render(<PatientForm onSubmit={vi.fn()} />);
     await typeDob(user, "1987-09-21");
-    expect(await title(/blank insurance form/i)).toBeTruthy();
+    expect(await title(/upload the insurance form/i)).toBeTruthy();
   });
 
   test("nothing else about the patient is asked for", async () => {

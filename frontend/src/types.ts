@@ -59,6 +59,7 @@ export interface ClaimResponse {
   fill_mode?: "acroform" | "overlay";
   placements?: Record<string, {box: LayoutBox | null; option_boxes: Record<string, LayoutBox>; comb: number | null}>;
   form_id: string;
+  already_filled?: Record<string, string>;
   fields: MappedField[];
 }
 

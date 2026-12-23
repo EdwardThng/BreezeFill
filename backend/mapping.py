@@ -142,6 +142,7 @@ class FollowUp(BaseModel):
 
 
 class FormField(BaseModel):
+    already_filled: bool = False
     id: str
     # AcroForm forms address fields by name; overlay forms address them by
     # box, so exactly one of these is set (enforced on FormSchema below).

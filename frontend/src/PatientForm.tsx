@@ -209,7 +209,7 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
   const problem = (at: Screen = screen): string | null => {
     switch (at) {
       case "form":
-        return form ? null : "Upload the blank form first.";
+        return form ? null : "Upload the insurance form first.";
       case "how":
         return mode ? null : "Choose one to continue.";
       case "notes":
@@ -767,7 +767,7 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
 }
 
 const TITLES: Record<Screen, (mode: NotesMode | null) => string> = {
-  form: () => "Upload the blank insurance form",
+  form: () => "Upload the insurance form",
   how: () => "How do you have the consultation notes?",
   notes: (mode) => (mode === "upload" ? "Upload the notes" : "Paste the consultation notes"),
   name: () => "What is the patient's name?",
@@ -775,7 +775,7 @@ const TITLES: Record<Screen, (mode: NotesMode | null) => string> = {
 };
 
 const DESCRIPTIONS: Record<Screen, (mode: NotesMode | null) => string> = {
-  form: () => "The empty PDF the insurer sent you, not one you've filled in.",
+  form: () => "Scans can be partly filled. The server and Claude may see these pages, including any handwriting.",
   how: () => "Pick whichever is quicker.",
   notes: (mode) =>
     mode === "upload"

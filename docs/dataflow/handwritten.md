@@ -1,6 +1,42 @@
-# PDF claim workflow
+++**PDF case:**++
+NoteAI should never edit this page.
 
-1. **Blank insurance form.** This workflow assumes the doctor selects a genuinely blank form. Ingest checks its hash and may upload the PDF. Claude may receive blank page images and detected box positions to identify the questions. Treat anything printed or handwritten on those pages as visible to the service.
-2. **Clinical note.** Paste text or select clinical-note PDFs in the separate notes input. PDF.js reads their text layers in the browser. If extraction fails, paste or correct the text locally. The browser parses the labelled name, DOB and NRIC and replaces their occurrences with typed placeholders. Conflicting or incomplete headers stop the workflow. Original note files, filenames, text and token mappings stay in tab memory.
-3. **Mapping and preview.** The browser sends the redacted text and blank-form reference or schema to the mapping endpoint. Claude receives redacted clinical text and form questions. A concurrent preview request carries only blank-form material and returns page images and field positions.
-4. **Review and download.** The browser restores values and quotes, translates quote offsets into the original note and fills demographic rows. It writes the reviewed values into named PDF fields or stamps them at the form’s coordinates. Review edits and the finished PDF stay local.
+**Form Ingest:**
+
+1. Exported Form
+   - Are there built in pdf fields?
+     - yes:
+       - locate pdf fields
+       - an llm call per page:
+         - input: an image of each page + each box's position and size
+         - output: returns what each box means, returns 'already_filled' if a field is
+     - no:
+       - the whole scanned form check
+2. Scanned Form
+   - Can BreezeFill reliably measure this page’s boxes?”
+     - yes: 
+       - PyMuPDF renders the page. BreezeFill’s own code detects the boxes using NumPy
+       - an llm call per page:
+         - input: an image of each page + each box's position and size
+         - output: json of returns what each box means
+     - no:
+       - an llm call per page:
+         - input: an image of each page
+         - output: returns each field’s label, description in a json (check output schema), returns 'already_filled' if a field is
+
+**Prepare Answers:**
+
+- Receive Clinical Note
+  - redact name dob nric client side
+  - skil filled fields
+  - send redacted note to server side
+
+- LLM call:
+  - input: redacted clinical note + json output
+  - output: filled
+- Restore identifiers client side
+
+**Prepare Preview:**
+
+- Render page with field positions
+

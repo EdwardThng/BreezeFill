@@ -331,14 +331,14 @@ class TestAScannedFormTakesTheVisionPath:
         client.post("/forms/upload", json={"pdf_base64": b64(not_curated(DEV_PDF.read_bytes()))})
         assert no_model.vision.calls == 0
 
-    def test_a_scanned_form_is_banked_like_any_other(self, bank, no_model) -> None:
+    def test_a_scanned_form_is_read_for_each_upload(self, bank, no_model) -> None:
         payload = {"pdf_base64": b64(not_curated(SCANNED.read_bytes()))}
         client.post("/forms/upload", json=payload)
         before = no_model.vision.calls
         second = client.post("/forms/upload", json=payload)
 
-        assert no_model.vision.calls == before, "the second upload paid for vision again"
-        assert second.json()["known"] is True
+        assert no_model.vision.calls > before
+        assert second.json()["known"] is False
 
     def test_the_filled_scan_comes_back_as_a_pdf(self, bank, no_model) -> None:
         uploaded = client.post(
@@ -348,7 +348,8 @@ class TestAScannedFormTakesTheVisionPath:
 
         response = client.post(
             f"/forms/{uploaded['form_id']}/pdf",
-            json={"values": {diagnosis["id"]: "Acute tonsillitis"}},
+            json={"values": {diagnosis["id"]: "Acute tonsillitis"}, "schema": uploaded["schema"],
+                  "pdf_base64": b64(not_curated(SCANNED.read_bytes()))},
         )
         assert response.status_code == 200
         assert response.content.startswith(b"%PDF-")
@@ -366,7 +367,8 @@ class TestTheProofSheet:
             "/forms/upload", json={"pdf_base64": b64(not_curated(SCANNED.read_bytes()))}
         ).json()
 
-        response = client.post(f"/forms/{uploaded['form_id']}/proof")
+        response = client.post(f"/forms/{uploaded['form_id']}/proof", json={
+            "schema": uploaded["schema"], "pdf_base64": b64(not_curated(SCANNED.read_bytes()))})
         assert response.status_code == 200
         assert response.headers["content-type"] == "application/pdf"
         assert response.content.startswith(b"%PDF-")
@@ -377,14 +379,16 @@ class TestTheProofSheet:
         uploaded = client.post(
             "/forms/upload", json={"pdf_base64": b64(not_curated(SCANNED.read_bytes()))}
         ).json()
-        response = client.post(f"/forms/{uploaded['form_id']}/proof")
+        response = client.post(f"/forms/{uploaded['form_id']}/proof", json={
+            "schema": uploaded["schema"], "pdf_base64": b64(not_curated(SCANNED.read_bytes()))})
         assert response.headers["content-disposition"].startswith("inline")
 
     def test_every_field_id_is_stamped_somewhere(self, bank, no_model) -> None:
         uploaded = client.post(
             "/forms/upload", json={"pdf_base64": b64(not_curated(SCANNED.read_bytes()))}
         ).json()
-        proof = client.post(f"/forms/{uploaded['form_id']}/proof").content
+        proof = client.post(f"/forms/{uploaded['form_id']}/proof", json={
+            "schema": uploaded["schema"], "pdf_base64": b64(not_curated(SCANNED.read_bytes()))}).content
 
         import io
 
@@ -428,17 +432,11 @@ class TestAnUploadOfAFormTheRepoAlreadyDescribes:
         assert no_model.calls == 0
         assert no_model.vision.calls == 0
 
-    def test_a_curated_scan_is_recognised_too(self, bank, no_model) -> None:
-        # The three overlay forms were hand-calibrated box by box. Deriving one
-        # by looking at it would throw away that work and guess at geometry
-        # somebody already measured.
-        response = client.post(
-            "/forms/upload", json={"pdf_base64": b64(SCANNED.read_bytes())}
-        )
-        body = response.json()
-        assert body["form_id"] == "henner_prior_agreement"
-        assert body["fill_mode"] == "overlay"
-        assert no_model.vision.calls == 0
+    def test_a_curated_scan_still_checks_the_uploaded_pages(self, bank, no_model) -> None:
+        assert client.post("/forms/known", json={"sha256": main.key_for(SCANNED.read_bytes())}).status_code == 404
+        response = client.post("/forms/upload", json={"pdf_base64": b64(SCANNED.read_bytes())})
+        assert response.json()["schema"]["fill_mode"] == "overlay"
+        assert no_model.vision.calls > 0
 
     def test_it_is_not_banked_a_second_time(self, bank, no_model) -> None:
         # It is already described in the repo. Writing a copy into the bank
@@ -640,3 +638,80 @@ class TestTheClaimSurvivesWithNoBankAtAll:
         )
         assert main._get_schema("aia_ghs_claim", forged).form_id == "aia_ghs_claim"
         assert len(main._get_schema("aia_ghs_claim", forged).fields) == 24
+
+
+@pytest.mark.parametrize("ruled", [False, True], ids=["image-only", "measured"])
+def test_partial_scan_occupancy_is_local_to_upload(ruled, monkeypatch, bank):
+    import pymupdf
+    import mapping
+    import vision_intake
+    from types import SimpleNamespace
+
+    labels = ["Patient Name", "Signature", "Consent", "Symptoms", "Treatment", "Outcome"]
+    states = [{0, 1, 2}, {4}, set(range(len(labels))), set()]
+    uploads = []
+    answer_requests = []
+
+    def response(fields):
+        return SimpleNamespace(stop_reason="end_turn", content=[
+            SimpleNamespace(type="text", text=json.dumps({"fields": fields}))])
+
+    def answer(**kwargs):
+        answer_requests.append(kwargs)
+        return response([])
+
+    monkeypatch.setattr(mapping, "_default_client", lambda: SimpleNamespace(messages=SimpleNamespace(create=answer)))
+    for occupied in states:
+        with pymupdf.open() as doc:
+            page = doc.new_page(width=300, height=400)
+            fields = []
+            for i, label in enumerate(labels):
+                y = 20 + 50*i
+                page.insert_text((10, y + 15), label)
+                if ruled:
+                    page.draw_rect((100, y, 220, y + 22))
+                if i in occupied:
+                    points = [(104, y+12), (109, y+17), (118, y+4)]
+                    if i != 2:
+                        points += [(115, y+16), (127, y+9), (131, y+14), (138, y+11)]
+                    page.draw_polyline(points, width=1.5)
+                elif i == 3:
+                    page.draw_circle((112, y+10), .3)
+                fields.append(dict(label=label, description="", type="checkbox" if i == 2 else "text",
+                                   options=[], boxes=[], x=1/3, y=y/400, w=.4, h=22/400,
+                                   already_filled=i in occupied))
+            # Flatten to a scan, discarding the drawing commands and text layer.
+            with pymupdf.open() as scan:
+                scan.new_page(width=300, height=400).insert_image(page.rect, pixmap=page.get_pixmap())
+                data = scan.tobytes()
+
+        def vision(**kwargs):
+            items = kwargs["output_config"]["format"]["schema"]["properties"]["fields"]["items"]
+            assert "already_filled" in items["required"]
+            assert ("boxes" in items["properties"]) == ruled
+            return response(fields)
+
+        monkeypatch.setattr(vision_intake, "_default_client", lambda: SimpleNamespace(messages=SimpleNamespace(create=vision)))
+        upload = client.post("/forms/upload", json={"pdf_base64": b64(data)}).json()
+        assert [f["label"] for f in upload["fields"] if f["already_filled"]] == [labels[i] for i in sorted(occupied)]
+        assert [f["label"] for f in upload["fields"]] == labels
+        layout = client.post(f"/forms/{upload['form_id']}/layout", json={
+            "schema": upload["schema"], "pdf_base64": b64(data)}).json()
+        from form_layout import _render
+        assert layout["pages"] == _render(data)
+        uploads.append((upload, occupied))
+
+    for upload, occupied in uploads:
+        before = len(answer_requests)
+        result = client.post(f"/forms/{upload['form_id']}/map-redacted", json={
+            "schema": upload["schema"], "redacted_text": "Clinical note."}).json()
+        protected = {f["id"] for i, f in enumerate(upload["fields"]) if i in occupied}
+        assert set(result["already_filled"]) == protected
+        assert {row["field_id"] for row in result["fields"]} == {f["id"] for f in upload["fields"]} - protected
+        expected = {f["id"] for f in upload["fields"] if f["source"] == "llm"} - protected
+        assert len(answer_requests) == before + bool(expected)
+        if expected:
+            request = answer_requests[-1]
+            items = request["output_config"]["format"]["schema"]["properties"]["fields"]["items"]
+            assert set(items["properties"]["id"]["enum"]) == expected
+            assert all(f'"id": "{key}"' not in request["messages"][0]["content"] for key in protected)

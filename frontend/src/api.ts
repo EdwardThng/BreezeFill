@@ -144,18 +144,8 @@ async function sha256(file: File): Promise<string> {
 }
 
 /**
- * A blank insurer form, read into a mappable schema.
- *
- * **Asks before it uploads.** Reading a form nobody has sent in before costs a
- * model call per page and takes a while; reading one that has been sent in
- * before costs nothing and should feel like nothing. So the file is hashed
- * here and the server is asked whether it already knows it — a few hundred
- * bytes — and the PDF itself only travels on a miss. A doctor re-using the
- * same insurer's form, which is the normal case, never uploads it twice.
- *
- * The PDF must be BLANK. The server refuses one that already has answers in
- * it — that is a patient's completed claim, and this is the one route in the
- * product that keeps what it is given.
+ * Known fillable forms can be recognised by hash. A scan always travels to
+ * intake so its occupancy reflects the selected file.
  *
  * `onPhase` says which of the two it turned out to be, as soon as that is
  * known, so the page can show a short wait for a known form and a long one for

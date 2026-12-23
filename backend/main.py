@@ -677,13 +677,19 @@ def map_pdf_redacted(form_id: str, request: PdfMappingRequest,
     _require_licence(authorization)
     schema = _get_schema(form_id, request.schema_)
     try:
+        occupied = {f.id: f.display_label for f in schema.fields if f.already_filled}
+        eligible = [
+            f.model_copy(update={"depends_on": None}) if f.depends_on and f.depends_on.field in occupied else f
+            for f in schema.fields if f.id not in occupied
+        ]
+        schema = schema.model_copy(update={"fields": eligible})
         answers = map_fields(schema, request.redacted_text) if schema.llm_fields else {}
     except Exception as exc:
         logger.error("PDF mapping failed: %s", type(exc).__name__)
         raise HTTPException(status_code=502, detail="Clinical mapping failed") from exc
     rows = assemble_claim(schema, None, answers, None,
                           redacted_note=request.redacted_text, defaults=True)
-    return {"form_id": form_id, "fields": rows, "fill_mode": schema.fill_mode,
+    return {"form_id": form_id, "already_filled": occupied, "fields": rows, "fill_mode": schema.fill_mode,
             "placements": {field.id: {"box": field.box, "option_boxes": field.option_boxes,
                                       "comb": field.comb} for field in schema.fields}}
 
@@ -872,7 +878,7 @@ def fill_form_pdf(form_id: str, request: FillPdfRequest) -> Response:
     if unknown:
         raise HTTPException(status_code=422, detail=f"unknown field ids: {unknown}")
 
-    by_id = {field.id: request.values.get(field.id) for field in schema.fields}
+    by_id = {field.id: None if field.already_filled else request.values.get(field.id) for field in schema.fields}
 
     source = _blank_form_bytes(schema, request.pdf_base64)
 
@@ -909,9 +915,8 @@ class LayoutRequest(BaseModel):
 def layout_form(form_id: str, request: LayoutRequest) -> dict:
     """The blank form's pages as images, and every field's boxes on them.
 
-    For the website's review page, which is the form itself. No patient data
-    arrives here and no model is called: the answer depends only on the form,
-    so it runs beside the mapping call rather than inside it.
+    Render the uploaded pages, including any handwritten marks, for review.
+    This uses the original PDF independently of the answer mapping call.
 
     503 when this deployment cannot render a page; the page then falls back to
     the row list, which needs no picture.
@@ -925,7 +930,7 @@ def layout_form(form_id: str, request: LayoutRequest) -> dict:
     try:
         return form_layout(schema, source)
     except Exception as exc:
-        # A blank form only, but the type is still all that is logged.
+        # Uploaded pages may carry handwriting. Log only the exception type.
         logger.error("layout failed: %s", type(exc).__name__)
         raise HTTPException(status_code=422, detail="That form's pages could not be read.") from exc
 
@@ -952,6 +957,7 @@ class UploadedField(BaseModel):
     """One box, as the doctor will see it listed before they map anything."""
 
     id: str
+    already_filled: bool = False
     label: str
     description: str | None = None
     type: str
@@ -1042,13 +1048,14 @@ def known_form(request: KnownFormRequest, filename: str = "") -> UploadFormRespo
         raise HTTPException(status_code=422, detail="not a valid form fingerprint")
 
     schema = _known_form(key)
-    if schema is None:
+    if schema is None or schema.fill_mode == "overlay":
         raise HTTPException(status_code=404, detail="this form has not been read before")
     return _upload_response(schema, display_name_for(filename), known=True)
 
 
 def _uploaded_field(field: FormField) -> UploadedField:
     return UploadedField(
+        already_filled=field.already_filled,
         id=field.id,
         label=field.display_label,
         description=field.description,
@@ -1063,13 +1070,7 @@ def upload_form(
     request: UploadFormRequest,
     authorization: str | None = Header(default=None),
 ) -> UploadFormResponse:
-    """A blank insurer form in, a mappable schema out.
-
-    Nothing about a patient passes through here. What is read is the form's own
-    boxes and printed text, and what may be kept is the same — see
-    `form_bank`'s header for why that is not a hole in the statelessness rule,
-    and `intake_guard` for the check that keeps it from becoming one.
-    """
+    """Read printed fields and per-upload occupancy from the submitted PDF."""
     _require_licence(authorization)
 
     import base64
@@ -1095,7 +1096,7 @@ def upload_form(
     # PDF is the same blank form that was checked when it was first banked.
     key = key_for(data)
     known = _known_form(key)
-    if known is not None:
+    if known is not None and known.fill_mode != "overlay":
         return _upload_response(known, display_name_for(request.filename), known=True)
 
     try:
@@ -1156,12 +1157,13 @@ def upload_form(
 
     # Best effort, always. The doctor already has their schema; this only
     # decides whether the next one waits for it too.
-    bank().put(key, schema, data)
+    if probe.fillable:
+        bank().put(key, schema, data)
     return _upload_response(schema, display_name, known=False)
 
 
 @app.post("/forms/{form_id}/proof")
-def form_proof(form_id: str) -> Response:
+def form_proof(form_id: str, request: LayoutRequest | None = None) -> Response:
     """The blank form with every box drawn on it, stamped with its own field id.
 
     THE POINT OF THIS ROUTE. An overlay schema's coordinates were worked out by
@@ -1179,14 +1181,14 @@ def form_proof(form_id: str) -> Response:
     An acroform schema does not need it: the PDF stated where its boxes are.
     Refused explicitly rather than returning something meaningless.
     """
-    schema = _get_schema(form_id)
+    schema = _get_schema(form_id, request.schema_ if request else None)
     if schema.fill_mode != "overlay":
         raise HTTPException(
             status_code=422,
             detail="This form has its own fillable boxes, so there is no geometry to check.",
         )
 
-    blank = _blank_form_bytes(schema)
+    blank = _blank_form_bytes(schema, request.pdf_base64 if request else None)
     # Every box filled with its own id. A checkbox has no text to draw, so it
     # gets its mark instead — an empty tick box would be the one kind of box
     # invisible on the proof sheet.

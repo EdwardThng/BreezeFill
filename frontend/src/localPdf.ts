@@ -33,6 +33,7 @@ export async function fillPdf(claim: ClaimResponse, values: Record<string, strin
   const needsLocalFont = (text: string) =>
     Array.from(text).some(ch => !/\s/.test(ch) && !supported.has(ch.codePointAt(0)!));
   for (const row of claim.fields) {
+    if (Object.prototype.hasOwnProperty.call(claim.already_filled ?? {}, row.field_id)) continue;
     const value = values[row.field_id];
     if (value == null || value === "" || value === false) continue;
     if (claim.fill_mode === "acroform") {
