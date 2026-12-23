@@ -246,6 +246,14 @@
       "signature": true,
       "practitioner": ["signature"],
       "box": { "page": 5, "x": 74, "y": 622, "w": 240, "h": 46 }
+    },
+    {
+      "id": "specialist_date",
+      "label": "Date signed (DD/MM/YY)",
+      "type": "text",
+      "source": "manual",
+      "practitioner": ["sign_date"],
+      "box": { "page": 5, "x": 425, "y": 650, "w": 120, "h": 18 }
     }
   ]
 }
