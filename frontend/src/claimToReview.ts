@@ -1,3 +1,4 @@
+import type { DoctorDetails } from "./api";
 import { TICKED, type FormPage, type ReviewBox } from "./FormReview";
 import type { ClaimResponse, FormLayout, MappedField } from "./types";
 
@@ -12,15 +13,25 @@ import type { ClaimResponse, FormLayout, MappedField } from "./types";
  *   yellow  held for a click — a guess, a default, a date that could be swapped
  *   red     nothing to put there
  *   grey    the patient's or employer's box, per the schema — never the model
+ *
+ * `details` are the doctor's own (name, clinic), from their account. They are
+ * put in here, in the browser, and win over the notes in the boxes that ask
+ * for them: a note names whoever wrote it, the account names who is signing.
  */
-export function claimToReview(claim: ClaimResponse, layout: FormLayout): { pages: FormPage[]; boxes: ReviewBox[] } {
+export function claimToReview(
+  claim: ClaimResponse,
+  layout: FormLayout,
+  details: DoctorDetails | null = null,
+): { pages: FormPage[]; boxes: ReviewBox[] } {
   const pages = layout.pages.map((p) => ({ src: p.image, width: p.width, height: p.height }));
   const rows = new Map(claim.fields.map((r) => [r.field_id, r]));
   const boxes: ReviewBox[] = [];
 
   for (const lf of layout.fields) {
-    const row = rows.get(lf.id);
+    const own = lf.signature ? "" : ownValue(lf, details);
+    const row = own ? ownRow(rows.get(lf.id), lf, own) : rows.get(lf.id);
     const value = valueText(row);
+    const signable = lf.practitioner.includes("signature");
     const doctor = lf.filled_by === "doctor";
     const kind: ReviewBox["kind"] = lf.signature ? "sign" : doctor ? "answer" : "other";
     const options = row?.options ?? [];
@@ -40,7 +51,8 @@ export function claimToReview(claim: ClaimResponse, layout: FormLayout): { pages
         rect: [b.x, b.y, b.x + b.w, b.y + b.h],
         label: row?.label ?? lf.label,
         kind,
-        who: whoOf(lf.filled_by, lf.signature),
+        who: signable || !lf.signature || !doctor ? whoOf(lf.filled_by, lf.signature) : `${lf.label}: by hand`,
+        signable,
         value,
         confident: settled(row, value),
         source: row?.source ?? null,
@@ -83,6 +95,34 @@ export function reviewToValues(
     }
   }
   return out;
+}
+
+/** The doctor's saved answer to a box, or "" when it does not ask for one. */
+function ownValue(lf: FormLayout["fields"][number], details: DoctorDetails | null): string {
+  if (!details) return "";
+  return lf.practitioner.map((part) => details[part]).filter(Boolean).join(", ");
+}
+
+/** The mapped row with the doctor's own answer in place of the notes'. */
+function ownRow(
+  row: MappedField | undefined,
+  lf: FormLayout["fields"][number],
+  value: string,
+): MappedField | undefined {
+  if (!row) return undefined;
+  return {
+    ...row,
+    value,
+    status: "demographic",
+    source: null,
+    sources: [],
+    spans: [],
+    reasoning: null,
+    // Held when the box may not be the doctor's, or wants something the
+    // account does not have (a hint: "Include your designation.").
+    needs_review: lf.practitioner_by_label || !!lf.hint,
+    recheck: lf.practitioner_by_label ? "From your account. Check this box is asking about you." : lf.hint,
+  };
 }
 
 function valueText(row: MappedField | undefined): string {
