@@ -55,7 +55,7 @@ type Attached = NoteDoc;
 const appendBlock = (current: string, block: string) =>
   current.trim() ? `${current.trim()}\n\n${block}` : block;
 
-// A date of birth has to be one a living patient could have. The date input
+// A date of birth has to be one a living patient could have. The box
 // happily accepts a year typed with a digit missing (0197), and that would go
 // on the claim as written.
 const EARLIEST_DOB = "1900-01-01";
@@ -66,8 +66,30 @@ function todayIso(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+/**
+ * Day first, always (owner, 2026-12-23). The browser's own date input orders
+ * its boxes by the computer's locale, so a Mac set to US English asked a
+ * Singapore doctor for MM/DD/YYYY. The box is plain text instead: digits in,
+ * slashes added as they type.
+ */
+function maskDmy(typed: string): string {
+  const d = typed.replace(/\D/g, "").slice(0, 8);
+  if (d.length <= 2) return d;
+  if (d.length <= 4) return `${d.slice(0, 2)}/${d.slice(2)}`;
+  return `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}`;
+}
+
+/** DD/MM/YYYY -> YYYY-MM-DD, or "" while it is not yet a whole date. */
+function dmyToIso(dmy: string): string {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(dmy);
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : "";
+}
+
 function dobProblem(dob: string): string | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dob)) return "That isn't a full date.";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dob)) return "Type it as DD/MM/YYYY.";
+  const [y, mo, d] = dob.split("-").map(Number);
+  const real = new Date(Date.UTC(y, mo - 1, d));
+  if (real.getUTCMonth() !== mo - 1 || real.getUTCDate() !== d) return "That isn't a real date.";
   if (dob < EARLIEST_DOB) return "Check the year: that's before 1900.";
   if (dob > todayIso()) return "That date is in the future.";
   return null;
@@ -172,7 +194,8 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
 
   // Questions 4 and 5: who it is for.
   const [name, setName] = useState("");
-  const [dob, setDob] = useState("");
+  const [dobText, setDobText] = useState("");
+  const dob = dmyToIso(dobText);
 
   // TEMPORARY (DevPreview.tsx): jump to any screen without answering.
   const [previewBusy, setPreviewBusy] = useState(false);
@@ -223,7 +246,7 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
       case "name":
         return name.trim() ? null : "Please fill this in.";
       case "dob":
-        return dob ? dobProblem(dob) : "Please fill this in.";
+        return dobText ? dobProblem(dob) : "Please fill this in.";
     }
   };
 
@@ -537,14 +560,16 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
           {screen === "dob" && (
             <input
               className="tf-input"
-              type="date"
+              type="text"
+              inputMode="numeric"
               aria-label="Date of birth"
-              min={EARLIEST_DOB}
-              max={todayIso()}
-              value={dob}
+              placeholder="DD/MM/YYYY"
+              maxLength={10}
+              value={dobText}
               autoFocus
+              autoComplete="off"
               onChange={(e) => {
-                setDob(e.target.value);
+                setDobText(maskDmy(e.target.value));
                 setFlag(null);
               }}
             />
