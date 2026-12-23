@@ -205,6 +205,14 @@
       "signature": true,
       "practitioner": ["signature"],
       "box": { "page": 3, "x": 69, "y": 722, "w": 207, "h": 28 }
+    },
+    {
+      "id": "physician_date",
+      "label": "Date signed (DD/MM/YY)",
+      "pdf_field_name": "Date DDMMYY_3",
+      "type": "text",
+      "source": "manual",
+      "practitioner": ["sign_date"]
     }
   ]
 }
