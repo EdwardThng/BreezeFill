@@ -664,3 +664,24 @@ describe("filling", () => {
     expect(screen.getAllByRole("button", { name: /fill the form/i }).length).toBeGreaterThan(0);
   });
 });
+
+test("typing while a question slides away does not change the answer just given", async () => {
+  // No matchMedia in jsdom, so the slide runs here.
+  const user = userEvent.setup();
+  render(<PatientForm onSubmit={vi.fn()} />);
+  await pasteNotes(user);
+  await user.click(ok());
+  const notes = screen.getByRole("textbox", { name: /clinical notes/i }) as HTMLTextAreaElement;
+  fireEvent.change(notes, { target: { value: NOTE + "Syn" } });
+  expect(notes.value).toBe(NOTE);
+
+  const name = (await screen.findByLabelText(/patient name/i)) as HTMLInputElement;
+  await user.type(name, "Synthetic Patient{Enter}");
+  fireEvent.change(name, { target: { value: "Synthetic Patient14" } });
+  expect(name.value).toBe("Synthetic Patient");
+
+  const dob = (await screen.findByLabelText(/date of birth/i)) as HTMLInputElement;
+  await user.type(dob, "14/03/1978{Enter}");
+  fireEvent.change(dob, { target: { value: "14/03/1979" } });
+  expect(dob.value).toBe("14/03/1978");
+});
