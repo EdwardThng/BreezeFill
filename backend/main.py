@@ -89,8 +89,8 @@ from form_bank import (
 from form_intake import IntakeError, derive_schema, insurer_for_form, probe_pdf, refusal_for
 from note_intake import NoteIntakeError, extract_note_text
 from vision_intake import derive_overlay_schema, vision_available
-from overlay_fill import OverlayFillError, overlay_fill
-from form_layout import form_layout, overlay_plan
+from overlay_fill import OverlayFillError, overlay_fill, stamp_signature
+from form_layout import SignatureError, form_layout, overlay_plan, signature_boxes
 from pdf_fill import PdfFillError, fill_pdf
 from redaction import PatientRecord, redact, scrub_patterns
 from redaction import _pass2_patterns, _pass3_llm_sweep
@@ -369,6 +369,11 @@ class FillPdfRequest(BaseModel):
     # difference between a fill that works without any storage and one that
     # depends on it. Ignored for a form this repo or the bank can open.
     pdf_base64: str | None = None
+    # The signature boxes the doctor clicked, and their signature (base64 PNG).
+    # Sent by the browser, never looked up here: a form is signed because a box
+    # on it was clicked, not because an account holds a signature.
+    signed: list[str] = []
+    signature: str | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -1054,15 +1059,22 @@ def fill_form_pdf(form_id: str, request: FillPdfRequest) -> Response:
             boxes, plan, combs = overlay_plan(schema, by_id)
             pdf_bytes = overlay_fill(source, boxes, plan, combs=combs)
         else:
-            named = {field.pdf_field_name: by_id[field.id] for field in schema.fields}
+            # A signature field takes no text; it is drawn on afterwards.
+            named = {f.pdf_field_name: by_id[f.id] for f in schema.fields if not f.signature}
             # A radio answer is the option's wording; the PDF wants that
             # option's own state ("By duration" -> "/Choice2").
             for field in schema.fields:
                 value = by_id[field.id]
-                if field.option_states and isinstance(value, str):
+                if not field.signature and field.option_states and isinstance(value, str):
                     named[field.pdf_field_name] = field.option_states.get(value, value)
             pdf_bytes = fill_pdf(source, named)
-    except (PdfFillError, OverlayFillError) as exc:
+        if request.signed:
+            pdf_bytes = stamp_signature(
+                pdf_bytes,
+                signature_boxes(schema, source, request.signed),
+                signature_png(request.signature or ""),
+            )
+    except (PdfFillError, OverlayFillError, DetailsError, SignatureError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     return Response(
