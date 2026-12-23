@@ -81,6 +81,13 @@ constrain what you may do. The history and the reasoning behind them live in
   website option leads to installing the extension. On `/map-redacted` only
   requests sending `X-BreezeFill-Trial` are counted — the panel sends it when
   it holds no licence key, so installs older than that are never limited.
+  **`doctor_details` joined it on 2026-12-23, the owner's call**
+  (`004_doctor_details.sql`): the doctor's own name, MCR number, clinic name,
+  address, phone and an OPTIONAL e-signature, asked one per screen after paying
+  (`Onboarding.tsx`, `/signup` then `/details`). Session only — a licence key
+  must never open it. The browser copies them into the boxes a schema marks
+  `practitioner`; that list is exact and set by a person, because most boxes
+  naming a doctor mean somebody else.
   An account exists only after paying — with ONE exception: the owner's own
   account has `profiles.unlimited` (`003_unlimited.sql`, 2026-12-21) for
   demos, never counted and needing no subscription. Set by hand only; no route
@@ -420,6 +427,10 @@ set on a host, so it is a deliberate not-yet rather than an oversight.
   it. One writer, one key, asserted. Any future need to
   remember something between events belongs in the panel, not the service
   worker — a worker that has to survive eviction has to persist.
+- **A signature goes on only by the doctor's own click on that form's signature
+  box** (website PDFs, 2026-12-23, the owner's call). Never pre-placed, never
+  remembered from the last form, never on a date, patient or employer line. The
+  fill route signs only the boxes named in `signed`.
 - **The extension never submits.** It fills in place; the doctor clicks submit
   and signs. `apply.test.js` and `content/fill.test.js` both assert it.
 - **Nothing fills without a click, including when the page changes by itself.**
