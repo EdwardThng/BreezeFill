@@ -4,7 +4,7 @@
  * held, what is grey, and that the download sends every field back.
  */
 
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { claimToReview, reviewToValues } from "./claimToReview";
 import { TICKED } from "./FormReview";
 import type { ClaimResponse, FormLayout, MappedField } from "./types";
@@ -229,11 +229,22 @@ describe("the doctor's own details", () => {
     expect(boxOf({ practitioner: ["full_name"] }, null).value).toBe("Dr Notes");
   });
 
+  test("the date beside the signature is today, for anyone, with or without saved details", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 2, 7, 0, 30)); // 7 March, local time, just after midnight
+    for (const d of [details, null]) {
+      const b = boxOf({ practitioner: ["sign_date"], label: "Date signed (DD/MM/YY)" }, d);
+      expect([b.value, b.confident, b.kind]).toEqual(["07/03/26", true, "answer"]);
+      expect(boxOf({ practitioner: ["sign_date"], label: "Date signed" }, d).value).toBe("07/03/2026");
+    }
+    vi.useRealTimers();
+  });
+
   test("only the doctor's own signature line can be signed", () => {
     const own = boxOf({ signature: true, practitioner: ["signature"] });
     expect([own.signable, own.who]).toEqual([true, "You sign here"]);
-    const date = boxOf({ signature: true, label: "Date signed" });
-    expect([date.signable, date.who]).toEqual([false, "Date signed: by hand"]);
+    const stamp = boxOf({ signature: true, label: "Clinic stamp" });
+    expect([stamp.signable, stamp.who]).toEqual([false, "Clinic stamp: by hand"]);
     expect(boxOf({ signature: true, filled_by: "patient" }).who).toBe("Patient signs");
   });
 });
