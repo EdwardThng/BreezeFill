@@ -10,6 +10,7 @@ import {
   SignInRequiredError,
   TrialExhaustedError,
 } from "./api";
+import { downloadName } from "./downloadName";
 import { claimToReview, reviewToValues } from "./claimToReview";
 import { isPreview, PreviewBar } from "./DevPreview";
 import FormReview from "./FormReview";
@@ -118,6 +119,10 @@ function ClaimFlow({
   const [carried, setCarried] = useState<{
     schema: unknown | null;
     blankForm: File | null;
+    // Only to name the downloaded file "<insurer>_<patient>.pdf". Held in
+    // memory with the rest of the claim; never sent.
+    insurer?: string | null;
+    patientName?: string;
   }>({ schema: null, blankForm: null });
 
   const [stage, setStage] = useState<Stage>({ name: "input" });
@@ -132,10 +137,10 @@ function ClaimFlow({
   const handleCreate = async (
     formId: string,
     patient: PatientInput,
-    form: { schema: unknown | null; blankForm: File | null },
+    form: { schema: unknown | null; blankForm: File | null; insurer?: string | null },
     docs: NoteDoc[] = [],
   ) => {
-    setCarried(form);
+    setCarried({ ...form, patientName: patient.full_name });
     setBusy(true);
     setError(null);
     try {
@@ -176,7 +181,7 @@ function ClaimFlow({
         carried.schema,
         carried.blankForm,
       );
-      const fileName = `${claim.form_id}_filled.pdf`;
+      const fileName = downloadName(carried.insurer, carried.patientName ?? "");
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -284,21 +289,6 @@ function ClaimFlow({
       {stage.name === "done" && (
         <div className="card">
           <h2>Done — your form has downloaded</h2>
-          <p>
-            <code>{stage.fileName}</code> is in your Downloads folder.
-          </p>
-          <ol className="next-steps">
-            <li>Open the PDF and read it once more.</li>
-            <li>
-              Fill in anything left blank by hand — tick boxes and small
-              day/month/year boxes aren't filled automatically.
-            </li>
-            <li>Print, sign and stamp it as usual.</li>
-          </ol>
-          <p className="hint">
-            Nothing was saved. The server kept no copy of this patient at any
-            point — it read the note, returned the answers, and forgot both.
-          </p>
           <button onClick={startAnother}>Start another claim</button>
         </div>
       )}
