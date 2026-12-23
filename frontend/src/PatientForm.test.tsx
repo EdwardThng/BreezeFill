@@ -615,6 +615,12 @@ describe("filling", () => {
     expect(carried.blankForm).toBeNull();
   });
 
+  test("the insurer the form names travels with it, for the download's file name", async () => {
+    const onSubmit = vi.fn();
+    await complete(onSubmit, { insurer: "AIA", schema: null });
+    expect(onSubmit.mock.calls[0][2].insurer).toBe("AIA");
+  });
+
   test("while mapping, timed steps replace the question", () => {
     render(<PatientForm onSubmit={vi.fn()} busy />);
     expect(screen.getByRole("heading", { name: /filling in the form/i })).toBeTruthy();
