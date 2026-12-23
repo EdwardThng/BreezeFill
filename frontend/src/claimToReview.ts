@@ -99,8 +99,20 @@ export function reviewToValues(
 
 /** The doctor's saved answer to a box, or "" when it does not ask for one. */
 function ownValue(lf: FormLayout["fields"][number], details: DoctorDetails | null): string {
+  if (lf.practitioner.includes("sign_date")) return today(lf.label);
   if (!details) return "";
-  return lf.practitioner.map((part) => details[part]).filter(Boolean).join(", ");
+  return lf.practitioner.map((part) => (part === "sign_date" ? "" : details[part])).filter(Boolean).join(", ");
+}
+
+/**
+ * The day the doctor is filling the form, on their own clock, day first. Two
+ * year digits where the form prints DD/MM/YY.
+ */
+function today(label: string): string {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const year = String(now.getFullYear());
+  return `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${/\bYY\b/i.test(label) ? year.slice(2) : year}`;
 }
 
 /** The mapped row with the doctor's own answer in place of the notes'. */
