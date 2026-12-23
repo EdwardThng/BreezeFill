@@ -4,6 +4,7 @@ import { extractNote, uploadForm, type UploadPhase } from "./api";
 import { isPreview, PreviewBar } from "./DevPreview";
 import NotesPane, { type NoteDoc } from "./NotesPane";
 import { dobSpans, markSpans, nameSpans } from "./noteFind";
+import { prepareNote } from "./patientPrivacy";
 import Logo from "./landing/Logo";
 import type { PatientInput, UploadedForm } from "./types";
 import "./claimflow.css";
@@ -13,8 +14,7 @@ interface Props {
     formId: string,
     patient: PatientInput,
     /**
-     * What the server will need again and has not kept: the schema it derived,
-     * and the blank PDF itself. Both null for a form this repo describes.
+     * The schema for stateless mapping and preview, and the local PDF for export.
      */
     form: { schema: unknown | null; blankForm: File | null },
     /** The uploaded notes as files, so step 2 can show their own pages. */
@@ -34,11 +34,6 @@ interface Props {
  * Laid out and animated after joinecy.com/apply/student (sizes, the exit-then-
  * enter slide, Enter to advance, A/B keys on a choice), in the homepage's
  * colours and type.
- *
- * Only name and date of birth are asked for. Both are the redaction dictionary
- * — neither has a shape a pattern could catch — so both are required. NRIC,
- * phone, address, policy and insurer are not asked; an NRIC in the notes is
- * still redacted by shape. TODO.md has the plan to parse them out of the notes.
  *
  * Nothing here is persisted. The reference form saves answers to localStorage;
  * this one must not, because the answers are a patient's notes.
@@ -241,9 +236,8 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
         insurer: "",
         clinical_text: text,
       },
-      // Only what the server lacks. A curated form carries no schema back and
-      // its PDF is already in the deployment, so neither is sent.
-      { schema: form.schema, blankForm: form.schema ? blankForm : null },
+      // Keep the actual selected PDF for local export in both fill modes.
+      { schema: form.schema, blankForm },
       attached,
     );
   };
@@ -254,6 +248,16 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
     if (why) {
       setFlag(why);
       return;
+    }
+    if (screen === "notes") {
+      try {
+        const { identity: parsed } = prepareNote(text);
+        setName(parsed.full_name);
+        setDob(parsed.dob);
+      } catch (error) {
+        setFlag(error instanceof Error ? error.message : "Check the labelled patient details.");
+        return;
+      }
     }
     if (last) submit();
     else go(index + 1, 1);
@@ -775,8 +779,8 @@ const DESCRIPTIONS: Record<Screen, (mode: NotesMode | null) => string> = {
   how: () => "Pick whichever is quicker.",
   notes: (mode) =>
     mode === "upload"
-      ? "You can upload more than one PDF: discharge summaries, referrals, operation records."
-      : "Untidy is fine; diagnosis, dates and treatment give the fullest answers.",
+      ? "You can choose more than one PDF. Include the patient’s labelled name, DOB and NRIC."
+      : "Include the patient’s labelled name, DOB and NRIC, followed by the clinical notes.",
   name: () => "As it appears in the notes. It's removed from them before the AI reads them.",
   dob: () => "Also removed from the notes before the AI reads them.",
 };

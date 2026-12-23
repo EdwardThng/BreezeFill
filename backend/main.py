@@ -665,6 +665,29 @@ def _live_schema(fields: list[LiveField]) -> FormSchema:
     )
 
 
+class PdfMappingRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+    redacted_text: str
+    schema_: FormSchema | None = Field(default=None, alias="schema")
+
+
+@app.post("/forms/{form_id}/map-redacted")
+def map_pdf_redacted(form_id: str, request: PdfMappingRequest,
+                     authorization: str | None = Header(default=None)) -> dict:
+    _require_licence(authorization)
+    schema = _get_schema(form_id, request.schema_)
+    try:
+        answers = map_fields(schema, request.redacted_text) if schema.llm_fields else {}
+    except Exception as exc:
+        logger.error("PDF mapping failed: %s", type(exc).__name__)
+        raise HTTPException(status_code=502, detail="Clinical mapping failed") from exc
+    rows = assemble_claim(schema, None, answers, None,
+                          redacted_note=request.redacted_text, defaults=True)
+    return {"form_id": form_id, "fields": rows, "fill_mode": schema.fill_mode,
+            "placements": {field.id: {"box": field.box, "option_boxes": field.option_boxes,
+                                      "comb": field.comb} for field in schema.fields}}
+
+
 @app.post("/map-redacted", response_model=MapResponse)
 def map_redacted(
     request: MapRedactedRequest,

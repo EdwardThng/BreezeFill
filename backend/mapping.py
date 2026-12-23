@@ -336,7 +336,7 @@ class FormSchema(BaseModel):
         return self
 
 
-def _remerged_or_none(text: str | None, redaction_map: dict[str, str]) -> str | None:
+def _remerged_or_none(text: str | None, redaction_map: dict[str, str] | None) -> str | None:
     """A supporting string, restored to the doctor's own words — or nothing.
 
     Unlike a value, there is no half-answer worth keeping here: a citation
@@ -346,6 +346,8 @@ def _remerged_or_none(text: str | None, redaction_map: dict[str, str]) -> str | 
     """
     if not text:
         return None
+    if redaction_map is None:
+        return text
     merged, unresolved = remerge(text, redaction_map)
     return None if unresolved else merged
 
@@ -906,7 +908,7 @@ def _find_quote(note: str, quote: str) -> list[tuple[int, int]]:
 
 
 def _checked_quotes(
-    quotes: list[str], note: str, redaction_map: dict[str, str]
+    quotes: list[str], note: str, redaction_map: dict[str, str] | None
 ) -> tuple[list[str], list[tuple[int, int]]]:
     """The quotes that are really in the doctor's note, and where.
 
@@ -998,10 +1000,11 @@ def assemble_redacted(
 
 def assemble_claim(
     schema: FormSchema,
-    record: PatientRecord,
+    record: PatientRecord | None,
     answers: dict[str, FieldAnswer],
-    redaction_map: dict[str, str],
+    redaction_map: dict[str, str] | None,
     *,
+    redacted_note: str = "",
     dob_from_picker: bool = False,
     defaults: bool = False,
 ) -> list[MappedField]:
@@ -1016,13 +1019,13 @@ def assemble_claim(
     `defaults`: propose each unmentioned yes/no question's declared default,
     held for a click. Only the website asks; the extension's paths do not.
     """
-    note = record.clinical_text or ""
+    note = record.clinical_text if record else redacted_note
     llm_ids = {f.id for f in schema.llm_fields}
     rows: list[MappedField] = []
     for field in schema.fields:
         if field.source.startswith("demographics."):
             attr = field.source.removeprefix("demographics.")
-            value = _demographic_value(record, attr)
+            value = _demographic_value(record, attr) if record else None
             # The insurer is the one exception to "demographics come from the
             # note", and it is the only field where the form knows better than
             # the paste. A note names its insurer in passing if at all — "(AIA
@@ -1063,6 +1066,7 @@ def assemble_claim(
                     label=field.display_label,
                     help=field.description,
                     value=None if blank else value,
+                    fill_from=attr if record is None else None,
                     status="missing" if blank else "demographic",
                     source=None,
                     needs_review=blank or recheck is not None,
@@ -1080,7 +1084,7 @@ def assemble_claim(
         value = answer.value
         status = answer.status
         needs_review = status != "extracted"
-        if isinstance(value, str):
+        if isinstance(value, str) and redaction_map is not None:
             merged, unresolved = remerge(value, redaction_map)
             if unresolved:
                 # Never let a raw token near the PDF; make the doctor fill it.

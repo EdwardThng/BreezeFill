@@ -50,7 +50,8 @@ function uploaded(over = {}) {
 
 type User = ReturnType<typeof userEvent.setup>;
 
-const NOTE = "Synthetic Patient seen 03/07/2026, acute tonsillitis.";
+const HEADER = "Name: Synthetic Patient\nDOB: 14/03/1978\nNRIC: S7812345D";
+const NOTE = HEADER + "\nSynthetic Patient seen 03/07/2026, acute tonsillitis.";
 const formInput = () => screen.getByLabelText(/^blank form \(pdf\)/i);
 const ok = () => screen.getAllByRole("button", { name: /^(ok|fill the form)$/i })[0];
 const title = (re: RegExp) => screen.findByRole("heading", { name: re });
@@ -63,16 +64,18 @@ beforeEach(() => {
 
 async function pasteNotes(user: User, text = NOTE) {
   await user.click(screen.getByRole("radio", { name: /paste/i }));
-  await user.type(await screen.findByRole("textbox", { name: /clinical notes/i }), text);
+  const textarea = await screen.findByRole("textbox", { name: /clinical notes/i });
+  if (text.includes("{Enter}")) await user.type(textarea, text);
+  else fireEvent.change(textarea, { target: { value: text } });
 }
 
 /** Notes pasted, name and date of birth typed: on the blank-form screen. */
 async function toFormScreen(user: User) {
   await pasteNotes(user);
   await user.click(ok());
-  await user.type(await screen.findByLabelText(/patient name/i), "Synthetic Patient");
+  expect((await screen.findByLabelText(/patient name/i) as HTMLInputElement).value).toBe("Synthetic Patient");
   await user.click(ok());
-  await user.type(await screen.findByLabelText(/date of birth/i), "1978-03-14");
+  expect((await screen.findByLabelText(/date of birth/i) as HTMLInputElement).value).toBe("1978-03-14");
   await user.click(ok());
   await title(/blank insurance form/i);
 }
@@ -302,7 +305,7 @@ describe("getting the notes in", () => {
 
 describe("an uploaded document's own pages", () => {
   async function uploadThenName(user: User, onSubmit = vi.fn()) {
-    vi.mocked(extractNote).mockResolvedValueOnce("Discharge summary text.");
+    vi.mocked(extractNote).mockResolvedValueOnce(HEADER + "\nDischarge summary text.");
     render(<PatientForm onSubmit={onSubmit} />);
     await user.click(screen.getByRole("radio", { name: /upload/i }));
     await title(/upload the notes/i);
@@ -330,9 +333,9 @@ describe("an uploaded document's own pages", () => {
     const onSubmit = vi.fn();
     const user = userEvent.setup();
     await uploadThenName(user, onSubmit);
-    await user.type(screen.getByLabelText(/patient name/i), "Synthetic Patient");
+    expect((screen.getByLabelText(/patient name/i) as HTMLInputElement).value).toBe("Synthetic Patient");
     await user.click(ok());
-    await user.type(await screen.findByLabelText(/date of birth/i), "1978-03-14");
+    expect((await screen.findByLabelText(/date of birth/i) as HTMLInputElement).value).toBe("1978-03-14");
     await user.click(ok());
     await title(/blank insurance form/i);
     await sendForm(user);
@@ -341,7 +344,7 @@ describe("an uploaded document's own pages", () => {
     const docs = onSubmit.mock.calls[0][3];
     expect(docs).toHaveLength(1);
     expect(docs[0].name).toBe("discharge.pdf");
-    expect(docs[0].text).toBe("Discharge summary text.");
+    expect(docs[0].text).toBe(HEADER + "\nDischarge summary text.");
     expect(docs[0].file).toBeInstanceOf(File);
   });
 });
@@ -360,13 +363,14 @@ describe("name and date of birth, beside the notes", () => {
   test("the notes light up the name as it is typed, and its label before", async () => {
     const user = userEvent.setup();
     render(<PatientForm onSubmit={vi.fn()} />);
-    await pasteNotes(user, "Patient: Synthetic Person\nSynthetic Person seen today.");
+    await pasteNotes(user, "Patient: Synthetic Person\nDOB: 14/03/1978\nNRIC: S7812345D\nSynthetic Person seen today.");
     await user.click(ok());
     await screen.findByLabelText(/patient name/i);
     const lit = () =>
       [...screen.getByRole("complementary", { name: /the notes/i }).querySelectorAll("mark.is-on")].map(
         (m) => m.textContent,
       );
+    await user.clear(screen.getByLabelText(/patient name/i));
     expect(lit()).toEqual(["Patient:"]);
     await user.type(screen.getByLabelText(/patient name/i), "synthetic person");
     expect(lit()).toEqual(["Synthetic Person", "Synthetic Person"]);
@@ -377,7 +381,7 @@ describe("name and date of birth, beside the notes", () => {
     render(<PatientForm onSubmit={vi.fn()} />);
     await pasteNotes(user);
     await user.click(ok());
-    await user.type(await screen.findByLabelText(/patient name/i), "Synthetic Patient");
+    expect((await screen.findByLabelText(/patient name/i) as HTMLInputElement).value).toBe("Synthetic Patient");
     await user.click(ok());
     await screen.findByLabelText(/date of birth/i);
     expect(screen.getByRole("complementary", { name: /the notes/i })).toBeTruthy();
@@ -388,7 +392,7 @@ describe("name and date of birth, beside the notes", () => {
     render(<PatientForm onSubmit={vi.fn()} />);
     await pasteNotes(user);
     await user.click(ok());
-    await screen.findByLabelText(/patient name/i);
+    await user.clear(await screen.findByLabelText(/patient name/i));
     await user.click(ok());
     expect(screen.getByRole("alert").textContent).toMatch(/fill this in/i);
   });
@@ -396,9 +400,9 @@ describe("name and date of birth, beside the notes", () => {
   async function typeDob(user: User, value: string) {
     await pasteNotes(user);
     await user.click(ok());
-    await user.type(await screen.findByLabelText(/patient name/i), "Synthetic Patient");
+    expect((await screen.findByLabelText(/patient name/i) as HTMLInputElement).value).toBe("Synthetic Patient");
     await user.click(ok());
-    await user.type(await screen.findByLabelText(/date of birth/i), value);
+    fireEvent.change(await screen.findByLabelText(/date of birth/i), {target:{value}});
     await user.click(ok());
   }
 
@@ -579,12 +583,12 @@ describe("filling", () => {
     expect(carried.blankForm.name).toBe("blank_form.pdf");
   });
 
-  test("a form the repo already describes sends neither", async () => {
+  test("a curated form retains the local blank for export", async () => {
     const onSubmit = vi.fn();
     await complete(onSubmit, { schema: null });
     const carried = onSubmit.mock.calls[0][2];
     expect(carried.schema).toBeNull();
-    expect(carried.blankForm).toBeNull();
+    expect(carried.blankForm.name).toBe("blank_form.pdf");
   });
 
   test("while mapping, timed steps replace the question", () => {
@@ -629,4 +633,20 @@ describe("filling", () => {
     expect(screen.getByText(/GHS claim form/)).toBeTruthy();
     expect(screen.getAllByRole("button", { name: /fill the form/i }).length).toBeGreaterThan(0);
   });
+});
+
+test("conflicting patient headers stay editable before blank-form ingest or mapping", async () => {
+  const user = userEvent.setup();
+  const submit = vi.fn();
+  render(<PatientForm onSubmit={submit} />);
+  await pasteNotes(user, NOTE + "\nDOB: 12/05/1979");
+  await user.click(ok());
+  expect(screen.getByRole("alert").textContent).toMatch(/conflicting details/i);
+  const textarea = screen.getByRole("textbox", {name:/clinical notes/i});
+  expect((textarea as HTMLTextAreaElement).value).toContain("12/05/1979");
+  expect(uploadForm).not.toHaveBeenCalled();
+  expect(submit).not.toHaveBeenCalled();
+  fireEvent.change(textarea, {target:{value:NOTE}});
+  await user.click(ok());
+  expect((await screen.findByLabelText(/patient name/i) as HTMLInputElement).value).toBe("Synthetic Patient");
 });

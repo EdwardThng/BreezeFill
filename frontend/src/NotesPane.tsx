@@ -1,3 +1,4 @@
+import { loadPdfJs } from "./pdfReader";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { alignItems, itemRun, locateDocs, segmentRanges } from "./notePages";
 import "./notepages.css";
@@ -207,26 +208,12 @@ interface Loaded {
   destroy: () => void;
 }
 
-type PdfJs = typeof import("pdfjs-dist");
-let pdfjsPromise: Promise<PdfJs> | null = null;
-
-/** pdf.js is a megabyte: loaded the first time a document is shown, never before. */
-function loadPdfJs(): Promise<PdfJs> {
-  pdfjsPromise ??= Promise.all([
-    import("pdfjs-dist"),
-    import("pdfjs-dist/build/pdf.worker.min.mjs?url"),
-  ]).then(([pdfjs, worker]) => {
-    pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
-    return pdfjs;
-  });
-  return pdfjsPromise;
-}
-
 async function loadDoc(doc: NoteDoc): Promise<Loaded | null> {
   const pdfjs = await loadPdfJs();
   const task = pdfjs.getDocument({
     data: new Uint8Array(await doc.file.arrayBuffer()),
     isEvalSupported: false,
+    verbosity: 0,
   });
   const pdf = await task.promise;
   const pages: Page[] = [];

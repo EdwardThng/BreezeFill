@@ -220,3 +220,24 @@ class TestTheKillSwitch:
         # comparison says the opposite.
         assert _version("0.10.0") > _version("0.9.0")
         assert _version("0.3.0") >= _version("0.3.0")
+
+
+def test_pdf_redacted_route_preserves_checked_quotes_and_demographic_sources(monkeypatch):
+    quote = "[PATIENT_1] was admitted on 14/03/2026"
+    def fake_map(schema, text):
+        assert text == quote
+        return {"hospitalisation_details": FieldAnswer(value=quote, status="extracted", sources=[quote])}
+
+    monkeypatch.setattr(main, "map_fields", fake_map)
+    route = "/forms/aia_medical_report/map-redacted"
+    response = client.post(route, json={"redacted_text": quote})
+    assert response.status_code == 200
+    result = response.json()
+    rows = {row["field_id"]: row for row in result["fields"]}
+    assert rows["patient_name"]["fill_from"] == "full_name"
+    assert rows["patient_name"]["value"] is None
+    assert rows["hospitalisation_details"]["spans"] == [[0, len(quote)]]
+    assert rows["hospitalisation_details"]["needs_review"] is False
+    assert result["placements"]["patient_name"]["box"]["page"] == 1
+    for key in ("patient", "redaction_map", "pdf_base64"):
+        assert client.post(route, json={"redacted_text": quote, key: {}}).status_code == 422

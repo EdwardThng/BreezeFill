@@ -1,10 +1,9 @@
 /**
  * Lining an uploaded note's own pages up with the text that is sent.
  *
- * The text the model reads is the server's extraction (note_intake.py), and
- * every highlight on the review screen is an offset into it. The pages are
- * drawn by pdf.js, which reads the same characters in the same order but puts
- * its own whitespace between them. So the two are matched on visible
+ * PDF.js extracts text locally. Review highlights use offsets in the original
+ * text after the browser translates the mapper’s redacted-note offsets.
+ * The page renderer can group whitespace differently. So the two are matched on visible
  * characters only, and if those disagree anywhere the document is shown as
  * text instead: a highlight drawn over the wrong words is worse than none.
  *

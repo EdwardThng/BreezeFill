@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from "react";
-import { fillPdf, getLayout, mapClaim } from "./api";
+import { getLayout, mapClaim } from "./api";
+import { prepareNote } from "./patientPrivacy";
 import { claimToReview, reviewToValues } from "./claimToReview";
 import { isPreview, PreviewBar } from "./DevPreview";
 import FormReview from "./FormReview";
@@ -35,21 +36,7 @@ const STEP_OF: Record<Stage["name"], number> = { input: 1, form: 2, review: 2, d
  * is not advertised.
  */
 export default function ClaimApp() {
-  /**
-   * The uploaded form, held for as long as the claim is being worked on.
-   *
-   * The server keeps no copy of an uploaded form between requests unless a
-   * bank is provisioned, so the schema and the blank PDF travel with the map
-   * and the fill. This browser is the only thing that reliably has them, and a
-   * doctor who typed in a whole claim should not lose it to a storage
-   * decision — which is exactly what `unknown form_id: upload_…` was.
-   *
-   * Both are null for a form this repo already describes; the server has those.
-   */
-  const [carried, setCarried] = useState<{
-    schema: unknown | null;
-    blankForm: File | null;
-  }>({ schema: null, blankForm: null });
+  const [blankForm, setBlankForm] = useState<File | null>(null);
 
   const [stage, setStage] = useState<Stage>({ name: "input" });
   const [busy, setBusy] = useState(false);
@@ -66,7 +53,7 @@ export default function ClaimApp() {
     form: { schema: unknown | null; blankForm: File | null },
     docs: NoteDoc[] = [],
   ) => {
-    setCarried(form);
+    setBlankForm(form.blankForm);
     setBusy(true);
     setError(null);
     try {
@@ -74,9 +61,12 @@ export default function ClaimApp() {
       // it carries no patient data and needs no model, so it costs no wait.
       // If it fails (a server that cannot render pages) the claim is still
       // reviewed, as the list of rows.
+      const prepared = prepareNote(patient.clinical_text);
+      if (prepared.identity.full_name.toLowerCase() !== patient.full_name.toLowerCase() || prepared.identity.dob !== patient.dob)
+        throw new Error("The confirmed details differ from the note. Go back and correct the labelled fields.");
       const [claim, layout] = await Promise.all([
-        mapClaim(formId, patient, form.schema),
-        getLayout(formId, form.schema, form.blankForm).catch(() => null),
+        mapClaim(formId, prepared.text, form.schema).then(prepared.restoreClaim),
+        getLayout(formId, form.schema, form.schema ? form.blankForm : null).catch(() => null),
       ]);
       setStage(
         layout
@@ -98,12 +88,9 @@ export default function ClaimApp() {
     setBusy(true);
     setError(null);
     try {
-      const blob = await fillPdf(
-        claim.form_id,
-        values,
-        carried.schema,
-        carried.blankForm,
-      );
+      if (!blankForm) throw new Error("Select the blank PDF again.");
+      const { fillPdf } = await import("./localPdf");
+      const blob = await fillPdf(claim, values, blankForm);
       const fileName = `${claim.form_id}_filled.pdf`;
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -131,7 +118,7 @@ export default function ClaimApp() {
     // The next claim is a different form as often as not, and a stale blank
     // PDF paired with a fresh schema is refused by the server anyway — it
     // checks the bytes hash to the form the answers were mapped against.
-    setCarried({ schema: null, blankForm: null });
+    setBlankForm(null);
     setStage({ name: "input" });
   };
 
