@@ -369,3 +369,67 @@ class TestThePagesAreReadAtOnce:
             for _ in range(3)
         ]
         assert runs[0] == runs[1] == runs[2]
+
+
+class TestRadioGroups:
+    """A radio group is one question, not one yes/no field per button.
+
+    Until 2026-12-23 each button became its own checkbox field sharing the
+    group's PDF name: the two fields overwrote each other at fill time, and
+    True ticked the group's first state — so "Yes" was written as "No".
+    """
+
+    @staticmethod
+    def _schema():
+        from radio_pdf import radio_form_pdf
+
+        client = StubClient(_answer({
+            "b0": {"label": "Diagnosis", "type": "text", "include": True},
+            "b1": {"label": "Did the patient come with a referral letter?: No", "type": "checkbox", "include": True},
+            "b2": {"label": "Did the patient come with a referral letter?: Yes", "type": "checkbox", "include": True},
+            "b3": {"label": "Onset of symptoms: By date", "type": "checkbox", "include": True},
+            "b4": {"label": "Onset of symptoms: By duration", "type": "checkbox", "include": True},
+        }))
+        return derive_schema(radio_form_pdf(), "upload_x", pdf_path="bank://x.pdf", client=client)
+
+    def test_each_radio_button_is_read_with_its_own_state(self) -> None:
+        from radio_pdf import radio_form_pdf
+
+        widgets, _ = read_widgets(radio_form_pdf())
+        onset = [w.on_state for w in widgets if w.name == "Radio_Onset"]
+        assert onset == ["/Choice1", "/Choice2"]
+
+    def test_a_radio_group_becomes_one_question_with_its_options(self) -> None:
+        fields = self._schema().fields
+        referral = [f for f in fields if f.pdf_field_name == "Radio_Referral"]
+        assert len(referral) == 1
+        assert referral[0].label == "Did the patient come with a referral letter?"
+        assert referral[0].options == ["No", "Yes"]
+        assert referral[0].option_states == {"No": "/No", "Yes": "/Yes"}
+
+    def test_options_take_the_printed_wording_not_the_pdfs_export_names(self) -> None:
+        onset = next(f for f in self._schema().fields if f.pdf_field_name == "Radio_Onset")
+        assert onset.options == ["By date", "By duration"]
+        assert onset.option_states == {"By date": "/Choice1", "By duration": "/Choice2"}
+
+    def test_each_option_keeps_its_own_button_for_the_review_tick(self) -> None:
+        onset = next(f for f in self._schema().fields if f.pdf_field_name == "Radio_Onset")
+        assert set(onset.option_boxes) == {"By date", "By duration"}
+        assert onset.option_boxes["By date"].x < onset.option_boxes["By duration"].x
+
+    def test_the_chosen_option_is_the_one_written(self) -> None:
+        from radio_pdf import radio_form_pdf
+        import io
+        from pypdf import PdfReader
+
+        onset = next(f for f in self._schema().fields if f.pdf_field_name == "Radio_Onset")
+        out = fill_pdf(radio_form_pdf(), {"Radio_Onset": onset.option_states["By duration"]})
+        assert PdfReader(io.BytesIO(out)).get_fields()["Radio_Onset"]["/V"] == "/Choice2"
+
+    def test_a_lone_checkbox_is_still_a_plain_toggle(self) -> None:
+        client = StubClient(_answer({
+            "b4": {"label": "Pre-existing condition", "type": "checkbox", "include": True},
+        }))
+        schema = derive_schema(DEV_PDF.read_bytes(), "upload_x", pdf_path="bank://x.pdf", client=client)
+        checkbox = next(f for f in schema.fields if f.pdf_field_name == "Check_PreExisting")
+        assert checkbox.options == [] and checkbox.option_states == {}
