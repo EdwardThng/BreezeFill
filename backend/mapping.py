@@ -197,13 +197,15 @@ class FormField(BaseModel):
     # A signature, a date beside one, or a stamp. Drawn, never typed into.
     signature: bool = False
     # Which of the doctor's OWN saved details this box asks for, in the order
-    # they are written; ["signature"] for the box the doctor signs. SET BY A
+    # they are written; ["signature"] for the box the doctor signs, and
+    # ["sign_date"] for the date beside it, which the page fills with today's. SET BY A
     # PERSON, like filled_by: most boxes naming a doctor mean somebody else
     # (the referring doctor, the patient's regular one), and this doctor's name
     # there is a false statement on a signed claim. The website's review page
     # copies the details in, in the browser; the mapping call never reads this.
     practitioner: list[
-        Literal["full_name", "mcr_number", "clinic_name", "clinic_address", "clinic_phone", "signature"]
+        Literal["full_name", "mcr_number", "clinic_name", "clinic_address", "clinic_phone",
+                "signature", "sign_date"]
     ] = []
     # Where each option's own printed tick box is, for an overlay form whose
     # question is answered by ticking. Keys are options, verbatim.
