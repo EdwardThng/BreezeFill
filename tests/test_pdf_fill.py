@@ -115,3 +115,52 @@ def test_comb_fields_flattened_when_filled():
 def test_missing_pdf_is_loud():
     with pytest.raises(PdfFillError, match="not found"):
         fill_pdf(REPO_ROOT / "forms" / "nope.pdf", {})
+
+
+# --- Radio groups (2026-12-23) ---------------------------------------------
+#
+# A radio group is ONE field with several buttons, each exporting its own
+# on-state. It used to be written as a checkbox: True picked the group's FIRST
+# state, so "Yes" on a No/Yes question went on the PDF as No. A wrong autofill
+# is worse than an empty field, so the group is now written by naming the
+# option's own state, and only that.
+
+from radio_pdf import radio_form_pdf  # noqa: E402
+
+
+def _radio_widgets(pdf_bytes: bytes, name: str) -> list[str]:
+    import io
+
+    states = []
+    for page in PdfReader(io.BytesIO(pdf_bytes)).pages:
+        for ref in page.get("/Annots", []):
+            widget = ref.get_object()
+            parent = widget.get("/Parent")
+            if parent is not None and parent.get_object().get("/T") == name:
+                states.append(str(widget.get("/AS")))
+    return states
+
+
+def test_a_radio_group_is_set_to_the_named_option_and_only_that():
+    pdf_bytes = fill_pdf(radio_form_pdf(), {"Radio_Referral": "/Yes"})
+    assert read_back(pdf_bytes)["Radio_Referral"]["/V"] == "/Yes"
+    assert _radio_widgets(pdf_bytes, "Radio_Referral") == ["/Off", "/Yes"]
+
+
+def test_the_first_option_of_a_radio_group_can_be_chosen_too():
+    # The positive case beside the refusal: choosing the first state is
+    # legitimate when it is the state that was asked for.
+    pdf_bytes = fill_pdf(radio_form_pdf(), {"Radio_Referral": "No"})
+    assert read_back(pdf_bytes)["Radio_Referral"]["/V"] == "/No"
+    assert _radio_widgets(pdf_bytes, "Radio_Referral") == ["/No", "/Off"]
+
+
+def test_a_radio_group_is_never_set_by_a_bare_true():
+    # True names no option, and guessing the first one is exactly the bug.
+    with pytest.raises(PdfFillError, match="Radio_Referral"):
+        fill_pdf(radio_form_pdf(), {"Radio_Referral": True})
+
+
+def test_an_option_the_radio_group_does_not_have_is_refused():
+    with pytest.raises(PdfFillError, match="Radio_Onset"):
+        fill_pdf(radio_form_pdf(), {"Radio_Onset": "By duration"})
