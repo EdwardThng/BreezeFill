@@ -291,6 +291,9 @@ Q8 dental tooth-number diagram, Section E organ transplantation (completed by
 a transplant recipient's and donor's doctors, not a GP), and every Yes/No
 checkbox pair. The doctor's signature and signing date are also left blank — a
 pre-printed date that disagrees with the signature date is worse than a blank.
+**Changed 2026-12-23, the owner's call:** the review page now offers click-to-sign
+and fills the date beside the signature with today's, because the doctor is
+filling the form at that moment. It can be edited or cleared like any answer.
 
 **Schemas deliberately skip some fields.** Great Eastern's tiny
 day/month/year triplet boxes and ambiguous Yes/No checkboxes are left for the
