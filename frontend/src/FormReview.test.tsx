@@ -436,3 +436,34 @@ describe("splitNotes", () => {
     ]);
   });
 });
+
+describe("signing", () => {
+  const sign = box({ id: "sig", label: "Signature of physician", kind: "sign", who: "You sign here", signable: true });
+
+  test("one click signs, a second takes it off, and nothing is signed without a click", async () => {
+    const onDownload = vi.fn();
+    const user = userEvent.setup();
+    render(<FormReview pages={[page]} boxes={[sign]} notes="" signature="UE5H" onDownload={onDownload} />);
+    const download = screen.getByRole("button", { name: /download/i });
+    await user.click(download);
+    expect(onDownload).toHaveBeenLastCalledWith({});
+
+    const target = screen.getByRole("button", { name: /^Signature of physician/ });
+    expect(target.querySelector("img")).toBeNull();
+    await user.click(target);
+    expect(target.querySelector("img")?.getAttribute("src")).toBe("data:image/png;base64,UE5H");
+    await user.click(download);
+    expect(onDownload).toHaveBeenLastCalledWith({}, ["sig"]);
+
+    await user.click(target);
+    await user.click(download);
+    expect(onDownload).toHaveBeenLastCalledWith({});
+  });
+
+  test("without a saved signature, or on anyone else's line, there is nothing to click", () => {
+    render(<FormReview pages={[page]} boxes={[sign]} notes="" onDownload={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: /^Signature of physician/ })).toBeNull();
+    render(<FormReview pages={[page]} boxes={[box({ id: "p", label: "Patient line", kind: "sign", who: "Patient signs" })]} notes="" signature="UE5H" onDownload={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: /^Patient line/ })).toBeNull();
+  });
+});
