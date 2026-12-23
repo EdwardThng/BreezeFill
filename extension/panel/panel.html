@@ -143,10 +143,10 @@
         in the counter would make the flow read "Step 2 of 5" for the whole of
         the work that matters.
 
-        The answer is NOT remembered. `chrome.storage` holds the licence key
-        and nothing else, and a doctor who does portals on Monday and PDFs on
+        The answer is NOT remembered. `chrome.storage` holds the sign-in
+        token and nothing else, and a doctor who does portals on Monday and PDFs on
         Tuesday is the ordinary case rather than the awkward one — see the
-        panel's own comment on saveLicence.
+        panel's own comment on SESSION_SLOT.
       -->
       <section class="step" id="step-route" aria-labelledby="h-route">
         <h2 id="h-route">Where are you filling this form?</h2>
@@ -161,8 +161,8 @@
           It&rsquo;s a PDF I print and fill
           <span class="route-sub">Opens breezefill.com, where you upload the form</span>
         </button>
-        <button id="have-licence" class="back licence-link" type="button">
-          Have a licence key?
+        <button id="signin-open" class="back signin-link" type="button">
+          Already subscribed? Sign in
         </button>
       </section>
 
@@ -463,29 +463,37 @@
       markup so that a panel whose script never ran does not flash it.
     -->
     <!--
-      The subscription. Hidden from doctors (the owner's call, 2026-12-04: the
-      panel should be as simple as it can be), and NOT in Advanced, which a
-      doctor never sees either.
-
-      It comes out on exactly one occasion: the server refusing a mapping for
-      want of a licence (402), because that refusal asks for a key and the
-      doctor must have somewhere to put it. A saved key keeps riding on every
-      mapping while the box is hidden.
+      Signing in, with the BreezeFill account. Kept out of the way (the owner's
+      call, 2026-12-04: the panel should be as simple as it can be): it comes
+      out from the link on the first step, or when the server refuses a
+      mapping, because the doctor must then have somewhere to sign in.
     -->
-    <details class="licence" id="licence-box" hidden>
-      <summary>Subscription</summary>
-      <label class="field">
-        <span>Licence key</span>
-        <input
-          id="licence-key"
-          type="text"
-          autocomplete="off"
-          autocapitalize="off"
-          spellcheck="false"
-          placeholder="Paste the key from breezefill.com"
-        />
-      </label>
-      <p class="note" id="licence-note"></p>
+    <details class="signin" id="signin-box" hidden>
+      <summary>Your BreezeFill account</summary>
+      <form id="signin-form">
+        <label class="field">
+          <span>Email or username</span>
+          <input
+            id="signin-login"
+            type="text"
+            autocomplete="username"
+            autocapitalize="off"
+            spellcheck="false"
+            required
+          />
+        </label>
+        <label class="field">
+          <span>Password</span>
+          <input id="signin-password" type="password" autocomplete="current-password" required />
+        </label>
+        <button id="signin-submit" class="primary" type="submit">Sign in</button>
+        <p class="status" id="signin-status" role="status"></p>
+        <button id="signin-forgot" class="back" type="button">Forgot your password?</button>
+      </form>
+      <div id="signin-done" hidden>
+        <p class="note">Signed in on this computer.</p>
+        <button id="signout" class="back" type="button">Sign out</button>
+      </div>
     </details>
 
     <details class="advanced" id="advanced" hidden>
@@ -495,7 +503,7 @@
         <input id="api-base" type="url" autocomplete="off" />
       </label>
       <p class="note">
-        Held in memory for this session only. The licence key is the ONLY thing
+        Held in memory for this session only. Your sign-in is the ONLY thing
         BreezeFill writes to disk — no part of the note ever is.
       </p>
     </details>
