@@ -82,7 +82,7 @@ from form_bank import (
     key_for,
     key_from_form_id,
 )
-from form_intake import IntakeError, derive_schema, probe_pdf, refusal_for
+from form_intake import IntakeError, derive_schema, insurer_for_form, probe_pdf, refusal_for
 from note_intake import NoteIntakeError, extract_note_text
 from vision_intake import derive_overlay_schema, vision_available
 from overlay_fill import OverlayFillError, overlay_fill
@@ -1312,7 +1312,9 @@ def upload_form(
             data,
             form_id,
             display_name=display_name,
-            insurer=request.insurer,
+            # Named on the form itself when the caller did not say: the
+            # website never asks, and the filled PDF is named after it.
+            insurer=request.insurer or insurer_for_form(data, request.filename or ""),
             pdf_path=f"bank://{key}.pdf",
         )
     except IntakeError as exc:
