@@ -34,6 +34,7 @@ import os
 import re
 import zipfile
 from collections import Counter
+from dataclasses import asdict
 from pathlib import Path
 
 import anthropic
@@ -50,11 +51,14 @@ from accounts import (
     AccountExists,
     AccountsUnavailable,
     AuthError,
+    DetailsError,
     NullAccounts,
     TrialExhausted,
     build_accounts,
+    clean_details,
     client_ip,
     ip_hash,
+    signature_png,
 )
 
 from demographics import (
@@ -1820,6 +1824,43 @@ def _paid_checkout(session_id: str):
     return session
 
 
+class DoctorDetailsBody(BaseModel):
+    full_name: str = ""
+    mcr_number: str = ""
+    clinic_name: str = ""
+    clinic_address: str = ""
+    clinic_phone: str = ""
+    signature: str | None = None  # base64 PNG; null when skipped or removed
+
+
+@app.get("/account/details", response_model=DoctorDetailsBody | None)
+def get_details(authorization: str | None = Header(default=None)) -> DoctorDetailsBody | None:
+    """The signed-in doctor's own details, or null if they have given none.
+
+    Needs a real session. The licence key is deliberately not enough: it is
+    pasted into panels and quoted in support email, and this is personal data.
+    """
+    store = accounts_store()
+    user = _accounts_call(store.user_for_token, _bearer(authorization))
+    found = _accounts_call(store.details, user.id)
+    return DoctorDetailsBody(**asdict(found)) if found else None
+
+
+@app.put("/account/details", status_code=204)
+def put_details(request: DoctorDetailsBody, authorization: str | None = Header(default=None)) -> Response:
+    """Replace the doctor's details. A null signature removes a saved one."""
+    store = accounts_store()
+    user = _accounts_call(store.user_for_token, _bearer(authorization))
+    if _accounts_call(store.profile, user.id) is None:
+        raise HTTPException(status_code=403, detail="Subscribe to save your clinic's details.")
+    try:
+        details = clean_details(**request.model_dump())
+    except DetailsError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    _accounts_call(store.save_details, user.id, details)
+    return Response(status_code=204)
+
+
 @app.get("/account/checkout-email")
 def checkout_email(session_id: str) -> dict:
     """The email the doctor paid with, to prefill the account form."""
@@ -1962,7 +2003,7 @@ class SiteFiles(StaticFiles):
     # (they were /#how and so on). Keep SECTION in step with SECTIONS in
     # frontend/src/App.tsx.
     # Keep in step with SCREENS in frontend/src/App.tsx.
-    SCREENS = frozenset({"get", "demo", "app", "try", "signin", "signup", "account", "reset"})
+    SCREENS = frozenset({"get", "demo", "app", "try", "signin", "signup", "account", "details", "reset"})
     SECTION = re.compile(r"product/(how|privacy|pricing|faq)")
 
     async def get_response(self, path, scope):
