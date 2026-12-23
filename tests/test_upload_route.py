@@ -325,6 +325,7 @@ class TestAnUploadedFormIsAnOrdinaryForm:
             "/forms/upload", json={"pdf_base64": b64(radio_form_pdf()), "filename": "aia_preauth.pdf"}
         ).json()
         assert uploaded["schema"]["insurer"] == "AIA"
+        assert uploaded["insurer"] == "AIA"
 
     def test_a_fill_for_a_form_no_longer_in_the_bank_says_so(self, bank, no_model) -> None:
         uploaded = client.post(
