@@ -78,14 +78,16 @@ constrain what you may do. The history and the reasoning behind them live in
   (keyed HMAC of the IP), with no sign-up and no download — the owner's call on
   2026-12-21, replacing "per verified email". It is a hard rule; do not raise
   it. `/try` runs the real panel, alone: its PDF option goes to `/app`, its
-  website option leads to installing the extension. On `/map-redacted` only
-  requests sending `X-BreezeFill-Trial` are counted — the panel sends it when
-  it holds no licence key, so installs older than that are never limited.
+  website option leads to installing the extension. **Payment is
+  enforced on the server** (`_model_access`, 2026-12-24, the owner's call), on
+  every route that spends money on the model: a live subscription's session is
+  never counted, no session is the free trial, a dead session is 401. The
+  licence key is gone; the extension signs in with the account's email and
+  password.
   **`doctor_details` joined it on 2026-12-23, the owner's call**
   (`004_doctor_details.sql`): the doctor's own name, MCR number, clinic name,
   address, phone and an OPTIONAL e-signature, asked one per screen after paying
-  (`Onboarding.tsx`, `/signup` then `/details`). Session only — a licence key
-  must never open it. The browser copies them into the boxes a schema marks
+  (`Onboarding.tsx`, `/signup` then `/details`). Session only. The browser copies them into the boxes a schema marks
   `practitioner`; that list is exact and set by a person, because most boxes
   naming a doctor mean somebody else.
   An account exists only after paying — with ONE exception: the owner's own
@@ -112,15 +114,15 @@ constrain what you may do. The history and the reasoning behind them live in
   long-lived in-memory state, no remote code execution, no `eval`.
 - **The extension never submits a form**, never overwrites an answer already in
   a control, and never clicks a page button. It fills in place and stops.
-- **`chrome.storage` holds the licence key and NOTHING else.** The permission
-  is requested as of 2026-08-17, and the exception is exactly one string: a
-  doctor cannot retype a subscription key between every patient, and a key
-  names a subscription rather than a patient. The rule that mattered is
+- **`chrome.storage` holds the sign-in token and NOTHING else** (2026-12-24, the
+  owner's call; it was the licence key). Exactly one string: a doctor cannot
+  sign in again between every patient, and the token names a doctor rather than
+  a patient. The password is never stored. The rule that mattered is
   unchanged and is the one to defend — **no part of the consultation note, and
   no demographic, ever reaches disk.** `panel.js` has one writer
-  (`saveLicence`) and `panel.test.js` asserts nothing else is ever written. If
+  (`keepSession`) and `panel.test.js` asserts nothing else is ever written. If
   something new needs to survive a panel close, that is a conversation about
-  whether the note-never-touches-disk guarantee still holds, not a second key.
+  whether the note-never-touches-disk guarantee still holds, not a second slot.
 
 ## Layout
 
@@ -331,7 +333,7 @@ is acceptable. See **Working style** at the end of this file.
   and grep for something you added or removed since. The version in the name
   says nothing about when it was built.
 - Diff the live route list against README's API table after adding a route —
-  `/checkout` and `/licence/claim` shipped undocumented and were only found by
+  `/checkout` once shipped undocumented and was only found by
   enumerating `app.routes`.
 - Never let a cache become the only home for something a later request needs.
   If losing it 404s a doctor mid-claim, it is not a cache — give the client the
@@ -421,10 +423,10 @@ set on a host, so it is a deliberate not-yet rather than an oversight.
   form and nothing ever re-reads it, so it is committed by a human who has read
   it or not at all. This was decided with the alternatives on the table
   (auto-PR, auto-write). Schemas now come from a learn-mode dump.
-- **`chrome.storage` is for the licence key and nothing else** (since
-  2026-08-17). Patient notes must not reach disk: the claim lives in the side
+- **`chrome.storage` is for the sign-in token and nothing else** (since
+  2026-12-24). Patient notes must not reach disk: the claim lives in the side
   panel's memory while the doctor has it open, and closing the panel discards
-  it. One writer, one key, asserted. Any future need to
+  it. One writer, one slot, asserted. Any future need to
   remember something between events belongs in the panel, not the service
   worker — a worker that has to survive eviction has to persist.
 - **A signature goes on only by the doctor's own click on that form's signature
