@@ -151,6 +151,9 @@ function Notice({ title, href, label }: { title: string; href: string; label: st
 
 function Questions({ checkout, saved = null }: { checkout?: string; saved?: DoctorDetails | null }) {
   const steps: readonly Step[] = checkout ? [...ACCOUNT, ...DETAILS] : DETAILS;
+  // Finishing for the first time leads to the extension; a later edit goes
+  // back to the account it was opened from.
+  const onward = saved ? "/account" : "/install";
   const [index, setIndex] = useState(0);
   // The first question Back can reach: past the account ones once it exists.
   const [floor, setFloor] = useState(0);
@@ -251,7 +254,7 @@ function Questions({ checkout, saved = null }: { checkout?: string; saved?: Doct
     attempt(
       async () => {
         if (sign !== stored) await save(sign);
-        goTo("/account");
+        goTo(onward);
       },
       () => setStuck(true),
     );
@@ -396,7 +399,7 @@ function Questions({ checkout, saved = null }: { checkout?: string; saved?: Doct
             )}
             {stuck && (
               <p className="tf-description tf-after">
-                Your account is ready. You can add these later. <a href="/account">Go to my account</a>
+                Your account is ready. You can add these later. <a href={onward}>Continue</a>
               </p>
             )}
           </form>
