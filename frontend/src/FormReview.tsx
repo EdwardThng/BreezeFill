@@ -48,7 +48,8 @@ export interface ReviewBox {
   /**
    * answer: BreezeFill proposes a value.
    * other:  usually the patient's or employer's; empty unless someone types.
-   * sign:   a signature or stamp — nothing to type, never clickable.
+   * sign:   a signature or stamp — nothing to type. Clickable only when it is
+   *         the doctor's own line and they have saved a signature.
    */
   kind: "answer" | "other" | "sign";
   value?: string;
@@ -90,6 +91,8 @@ export interface ReviewBox {
   choices?: { label: string; value: string | null }[];
   /** The tag on a grey or signature box. */
   who?: string;
+  /** The doctor's own signature line: a click puts their saved signature on. */
+  signable?: boolean;
   /**
    * A follow-up ("If yes, elaborate"): grey and unsent while the field named
    * has another answer, open again the moment it has this one. True = ticked.
@@ -136,6 +139,7 @@ export default function FormReview({
   boxes,
   notes,
   docs = [],
+  signature = null,
   onDownload,
   busy = false,
   error = null,
@@ -145,8 +149,10 @@ export default function FormReview({
   notes: string;
   /** Uploaded notes as files: shown as their own pages, highlights on top. */
   docs?: NoteDoc[];
-  /** Answers by field. A field left empty or blank is absent. */
-  onDownload: (values: Record<string, string>) => void;
+  /** The doctor's saved signature, a base64 PNG. None: they sign by hand. */
+  signature?: string | null;
+  /** Answers by field (one left empty is absent), and the boxes signed. */
+  onDownload: (values: Record<string, string>, signed?: string[]) => void;
   /** The filled PDF is being made: download is shut meanwhile. */
   busy?: boolean;
   error?: string | null;
@@ -159,6 +165,9 @@ export default function FormReview({
   // Left blank on purpose, from a side note's "Leave blank". Grey, like a box
   // that is someone else's: answered by nobody, and not holding up download.
   const [blank, setBlank] = useState<Record<string, boolean>>({});
+  // Signature lines the doctor clicked. Starts empty on every form: signing is
+  // their act, so a saved signature is never put on by itself.
+  const [signed, setSigned] = useState<Record<string, boolean>>({});
   // Follow-ups the doctor opened by hand while their parent said otherwise.
   // Closing is worked out from the parent each render, never written into the
   // answer, so a parent flipped back brings the follow-up's answer back too.
@@ -449,7 +458,9 @@ export default function FormReview({
     boxes.forEach((b) => {
       if (b.kind !== "sign" && valueOf(b).trim()) out[keyOf(b)] = valueOf(b);
     });
-    onDownload(out);
+    const sign = [...new Set(boxes.filter((b) => b.signable && signed[keyOf(b)]).map(keyOf))];
+    if (sign.length) onDownload(out, sign);
+    else onDownload(out);
   };
 
   return (
@@ -572,6 +583,26 @@ export default function FormReview({
                     : []);
                 const asText = !!v && !chars.length && !(b.tickAt && b.tickAt[v]) && !b.toggle;
                 const style = { left: at.x, top: at.y, width: at.w, height: at.h };
+                if (c === "sign" && b.signable && signature) {
+                  const on = !!signed[keyOf(b)];
+                  const does = on ? "Signed · click to take it off" : "Click to add your signature";
+                  return (
+                    <button
+                      key={b.id}
+                      type="button"
+                      className={"fr-box is-sign is-signable" + (on ? " is-signed" : "")}
+                      style={style}
+                      aria-label={`${b.label}. ${does}`}
+                      aria-pressed={on}
+                      onClick={() => setSigned((cur) => ({ ...cur, [keyOf(b)]: !on }))}
+                      onMouseEnter={() => setHover(b.id)}
+                      onMouseLeave={leave}
+                    >
+                      {on ? <img src={`data:image/png;base64,${signature}`} alt="" /> : <span className="fr-who">Click to sign</span>}
+                      {hover === b.id && <span className="fr-tip">{does}</span>}
+                    </button>
+                  );
+                }
                 if (c === "sign") {
                   return (
                     <div key={b.id} className="fr-box is-sign" style={style}>
