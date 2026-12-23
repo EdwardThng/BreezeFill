@@ -8,6 +8,7 @@ import {
   getSession,
   saveDetails,
 } from "./api";
+import { STORE_READY } from "./landing/config";
 import Logo from "./landing/Logo";
 import { ErrorPill } from "./PatientForm";
 import { readSignature } from "./signature";
@@ -48,7 +49,7 @@ const QUESTIONS: Record<Step, { title: string; why: string }> = {
   },
   password: {
     title: "Choose a password",
-    why: "It protects your licence key and the clinic details you're about to add. At least 8 characters.",
+    why: "You sign in with it here and in the Chrome extension, and it protects the clinic details you're about to add. At least 8 characters.",
   },
   confirm: {
     title: "Type the password again",
@@ -151,9 +152,10 @@ function Notice({ title, href, label }: { title: string; href: string; label: st
 
 function Questions({ checkout, saved = null }: { checkout?: string; saved?: DoctorDetails | null }) {
   const steps: readonly Step[] = checkout ? [...ACCOUNT, ...DETAILS] : DETAILS;
-  // Finishing for the first time leads to the extension; a later edit goes
+  // Finishing for the first time leads to the extension (once the store has a
+  // working copy); a later edit goes
   // back to the account it was opened from.
-  const onward = saved ? "/account" : "/install";
+  const onward = saved || !STORE_READY ? "/account" : "/install";
   const [index, setIndex] = useState(0);
   // The first question Back can reach: past the account ones once it exists.
   const [floor, setFloor] = useState(0);
