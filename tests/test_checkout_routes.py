@@ -1,7 +1,6 @@
-"""Opening a checkout, and turning a paid one into a licence.
+"""Opening a checkout, and proving one was paid.
 
-`licence.py` covers what a token IS. This covers how one is obtained, which is
-the half that talks to Stripe — so Stripe is replaced here by a fake module
+This is the half that talks to Stripe, so Stripe is replaced by a fake module
 inserted into `sys.modules`, because `main._stripe()` imports it inside the
 function precisely so it can be absent.
 
@@ -20,9 +19,7 @@ from fastapi.testclient import TestClient
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "backend"))
 
 import main  # noqa: E402
-from licence import verify_licence  # noqa: E402
 
-SECRET = "test-signing-secret"
 client = TestClient(main.app)
 
 
@@ -58,7 +55,6 @@ def stripe(monkeypatch):
     monkeypatch.setitem(sys.modules, "stripe", fake)
     monkeypatch.setenv("STRIPE_SECRET_KEY", "sk_test_not_a_real_key")
     monkeypatch.setenv("STRIPE_PRICE_ID", "price_test_123")
-    monkeypatch.setenv("FORMFILL_LICENCE_SECRET", SECRET)
     sessions.module = fake
     return sessions
 
@@ -117,79 +113,43 @@ def test_a_stripe_failure_does_not_quote_stripe(stripe, caplog):
 
 
 # ---------------------------------------------------------------------------
-# POST /licence/claim
+# GET /account/checkout-email — how /get knows a checkout was paid
 # ---------------------------------------------------------------------------
 
 
-def _paid(subscription="sub_live_1", status="paid"):
-    return {"payment_status": status, "subscription": subscription}
+def _paid(status="paid"):
+    return {"payment_status": status, "subscription": "sub_live_1",
+            "customer_details": {"email": "doc@example.com"}}
 
 
-def test_a_paid_session_yields_a_verifiable_licence(stripe):
+def _checkout_email(session_id):
+    return client.get("/account/checkout-email", params={"session_id": session_id})
+
+
+def test_a_paid_session_is_confirmed(stripe):
     stripe.stored["cs_ok"] = _paid()
-    response = client.post("/licence/claim", json={"session_id": "cs_ok"})
-
-    assert response.status_code == 200
-    claims = verify_licence(response.json()["licence"], SECRET)
-    assert claims["sub"] == "sub_live_1"
+    assert _checkout_email("cs_ok").json() == {"email": "doc@example.com"}
 
 
-def test_claiming_twice_returns_a_licence_that_still_works(stripe):
-    # A doctor who loses their key revisits the link in their Stripe receipt.
-    # The token is derived from the subscription id and the secret, so there is
-    # nothing to run out.
-    stripe.stored["cs_ok"] = _paid()
-    first = client.post("/licence/claim", json={"session_id": "cs_ok"}).json()["licence"]
-    second = client.post("/licence/claim", json={"session_id": "cs_ok"}).json()["licence"]
-    assert verify_licence(first, SECRET)["sub"] == verify_licence(second, SECRET)["sub"]
-
-
-def test_an_unpaid_session_yields_nothing(stripe):
+def test_an_unpaid_session_is_not(stripe):
     # A session id exists from the moment checkout OPENS. Holding one proves
-    # somebody started paying, never that they finished — and this is the whole
-    # reason the exchange happens on the server rather than the page trusting a
-    # ?paid=1 it was handed.
+    # somebody started paying, never that they finished.
     stripe.stored["cs_open"] = _paid(status="unpaid")
-    response = client.post("/licence/claim", json={"session_id": "cs_open"})
+    response = _checkout_email("cs_open")
     assert response.status_code == 402
-    assert "licence" not in response.text
+    assert "doc@example.com" not in response.text
 
 
 def test_a_session_id_nobody_minted_is_refused(stripe):
-    response = client.post("/licence/claim", json={"session_id": "cs_invented"})
+    response = _checkout_email("cs_invented")
     assert response.status_code == 404
     assert "cs_invented" not in response.text
 
 
-def test_a_paid_session_with_no_subscription_yields_nothing(stripe):
-    # A one-off payment is not a subscription, and a token minted from an empty
-    # id would verify against every other empty one.
-    stripe.stored["cs_oneoff"] = _paid(subscription=None)
-    assert client.post("/licence/claim", json={"session_id": "cs_oneoff"}).status_code == 402
-
-
-def test_an_expanded_subscription_object_is_accepted(stripe):
-    # Stripe returns an id or an object depending on expansion, and a change
-    # there must not silently stop issuing licences.
-    stripe.stored["cs_exp"] = _paid(subscription=types.SimpleNamespace(id="sub_exp"))
-    licence = client.post("/licence/claim", json={"session_id": "cs_exp"}).json()["licence"]
-    assert verify_licence(licence, SECRET)["sub"] == "sub_exp"
-
-
-def test_no_signing_secret_means_no_licence_is_issued(stripe, monkeypatch):
-    # THE DANGEROUS DEFAULT, the same one verify_licence guards. An empty
-    # string is a valid HMAC key, so signing with it would mint tokens anyone
-    # could forge — and they would verify, because the verifier would be using
-    # the same empty key.
-    monkeypatch.delenv("FORMFILL_LICENCE_SECRET", raising=False)
+def test_no_licence_keys_are_issued(stripe):
+    # Replaced by signing in, 2026-12-24.
     stripe.stored["cs_ok"] = _paid()
-    assert client.post("/licence/claim", json={"session_id": "cs_ok"}).status_code == 503
-
-
-def test_the_token_never_appears_in_a_log(stripe, caplog):
-    stripe.stored["cs_ok"] = _paid()
-    licence = client.post("/licence/claim", json={"session_id": "cs_ok"}).json()["licence"]
-    assert licence not in caplog.text
+    assert client.post("/licence/claim", json={"session_id": "cs_ok"}).status_code in (404, 405)
 
 
 # ---------------------------------------------------------------------------
@@ -203,16 +163,14 @@ def test_health_reports_whether_subscriptions_are_configured(stripe):
 
 
 def test_health_says_false_when_a_piece_is_missing(stripe, monkeypatch):
-    # All three or nothing: a deploy with a Stripe key and no signing secret
-    # can open a checkout and then fail to issue the licence it was paid for,
-    # which is the worst of the partial states.
-    monkeypatch.delenv("FORMFILL_LICENCE_SECRET", raising=False)
+    # Both or nothing: a key with no price cannot open a checkout.
+    monkeypatch.delenv("STRIPE_PRICE_ID", raising=False)
     assert client.get("/health").json()["subscriptions"] is False
 
 
 def test_health_never_reveals_a_key(stripe):
     body = client.get("/health").text
-    assert "sk_test" not in body and "price_test" not in body and SECRET not in body
+    assert "sk_test" not in body and "price_test" not in body
 
 
 def test_the_failure_names_its_type_but_never_its_message(stripe):
