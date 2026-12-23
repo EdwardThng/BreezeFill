@@ -1,5 +1,23 @@
 # IMPORTANT — open system design: the cache, the database, and auth
 
+**Status update 2026-12-23 — the doctor's details are built, for PDF forms.**
+The owner's calls: onboarding after paying asks one question per screen, each
+with its reason; clinic details are asked, then an optional, skippable
+e-signature; details fill the doctor's own boxes, and the signature goes on
+only when the doctor clicks a signature box (automatic stamping was offered and
+turned down).
+
+- Stored in Supabase, `doctor_details`, one row per user
+  (`backend/sql/004_doctor_details.sql`). Read and written with a session only.
+- The browser puts them on the form (`claimToReview.ts`), so the mapping call
+  is unchanged and carries none of it. The six curated schemas mark their boxes
+  with `practitioner`. On an uploaded form a box counts only if its whole label
+  is in `form_layout._OWN_LABELS`, and it is held for a click.
+- NOT built: the extension does not use these details yet (the local-copy
+  question below is still open); an uploaded form has no signature box, because
+  the intake prompts leave signature lines out; the date beside a signature is
+  still written by hand.
+
 **Status update 2026-12-21 — the trial changed: no sign-up, no download.** The
 owner's call: one button on the landing page lets anyone try the whole product
 — the real extension panel (run in the page at `/try`, beside a practice
