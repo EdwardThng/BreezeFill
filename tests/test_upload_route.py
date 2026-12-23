@@ -316,6 +316,16 @@ class TestAnUploadedFormIsAnOrdinaryForm:
         assert response.status_code == 200
         assert PdfReader(io.BytesIO(response.content)).get_fields()["Radio_Onset"]["/V"] == "/Choice2"
 
+    def test_an_uploaded_form_names_its_insurer(self, bank, no_model) -> None:
+        # The filled PDF is named "<insurer>_<patient>.pdf" in the browser,
+        # and the browser learns the insurer from the schema handed back here.
+        from radio_pdf import radio_form_pdf
+
+        uploaded = client.post(
+            "/forms/upload", json={"pdf_base64": b64(radio_form_pdf()), "filename": "aia_preauth.pdf"}
+        ).json()
+        assert uploaded["schema"]["insurer"] == "AIA"
+
     def test_a_fill_for_a_form_no_longer_in_the_bank_says_so(self, bank, no_model) -> None:
         uploaded = client.post(
             "/forms/upload", json={"pdf_base64": b64(not_curated(DEV_PDF.read_bytes()))}
