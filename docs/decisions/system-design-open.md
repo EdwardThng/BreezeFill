@@ -1,5 +1,20 @@
 # IMPORTANT — open system design: the cache, the database, and auth
 
+**Status update 2026-12-24 — the licence key is gone.** The owner's call: the
+extension signs in with the same email and password as the website, and payment
+is enforced on the server (`_model_access` in `backend/main.py`). Everything
+below that mentions a licence token is history; `licence.py` is deleted.
+
+- The key was a second password nobody chose, expired every 30 days with
+  nothing renewing it, and could not be revoked. A cancelled subscription now
+  stops at once, because Stripe is asked on every form.
+- The costs, accepted: Supabase or Stripe being down stops the extension (503,
+  no grace period), and a clinic that shares one login shares the doctor's
+  saved e-signature with it. Separate assistant logins are the way out, and are
+  not built.
+- The extension stores the refresh token and nothing else. Signing out ends
+  that computer's session only (`scope=local`).
+
 **Status update 2026-12-23 — the doctor's details are built, for PDF forms.**
 The owner's calls: onboarding after paying asks one question per screen, each
 with its reason; clinic details are asked, then an optional, skippable
