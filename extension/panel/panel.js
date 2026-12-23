@@ -178,14 +178,16 @@ const state = {
   /** field_id of the row the note pane is currently marking. */
   reading: null,
   /**
-   * The clinic's licence key, or "".
+   * The token that keeps the doctor signed in, or "".
    *
    * The ONE thing this panel persists. Everything else here — the note, the
    * demographics, the mapped rows — is memory-only by design, and that is not
    * loosened by this: `chrome.storage.local` is written by exactly one
    * function below and it writes exactly this string.
    */
-  licence: "",
+  session: "",
+  /** The short-lived token requests carry. Memory only; renewed from `session`. */
+  access: { token: "", expires: 0 },
   /** Whether the last /forms call failed, as opposed to returning nothing. */
   formsFailed: false,
   /** Review rows from POST /map. */
@@ -1121,28 +1123,30 @@ async function onMap() {
         "No fillable questions found on this page. Click the BreezeFill icon on the tab with the form open."
       );
     }
-    const response = await fetch(`${apiBase()}/map-redacted`, {
-      method: "POST",
-      // The licence rides as a bearer token because that is what
-      // `_require_licence` reads. It is sent even when the gate is off, so
-      // switching FORMFILL_REQUIRE_LICENCE on does not need every panel in the
-      // field to update first.
-      //
-      // With no licence the mapping is one of the free trial's three forms
-      // (2026-12-21), and the header is what tells the server to count it.
-      // Installs from before this never send it and so are never limited.
-      headers: {
-        "Content-Type": "application/json",
-        ...(state.licence
-          ? { Authorization: `Bearer ${state.licence}` }
-          : { "X-BreezeFill-Trial": "1" }),
-      },
-      body: JSON.stringify(request),
-    });
+    // Signed in, the doctor's session rides as a bearer token. Signed out, no
+    // header at all, which the server counts as one of the three free forms.
+    const send = async (renew) => {
+      const token = await accessToken(renew);
+      return fetch(`${apiBase()}/map-redacted`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify(request),
+      });
+    };
+    let response = await send(false);
+    // A token that ran out in flight: renew it once.
+    if (response.status === 401 && state.session) response = await send(true);
     if (!response.ok) {
-      // The one refusal that asks the doctor for something, so the box that
-      // takes it comes out with it. Hidden otherwise; see revealLicence.
-      if (response.status === 402) revealLicence();
+      if (response.status === 401) {
+        await keepSession("");
+        revealSignIn();
+      }
+      // The refusal that asks the doctor for something, so the place to give
+      // it comes out with it.
+      if (response.status === 402) revealSignIn();
       // Fixed strings keyed on status, never the response body: the backend
       // keeps clinical text out of its own errors and echoing an uninspected
       // body would reintroduce it.
@@ -1151,9 +1155,10 @@ async function onMap() {
           // Plain sentences, not diagnoses. The old 503 told a GP to set
           // ANTHROPIC_API_KEY in a terminal and restart it — a developer's
           // note on a doctor's screen. The code carries that detail instead.
-          402: state.licence
-            ? "This copy of BreezeFill needs a licence key. Paste the one from breezefill.com into the Subscription box below."
-            : "You have used your 3 free forms. Subscribe at breezefill.com/get, then paste your licence key into the Subscription box below.",
+          401: SIGN_IN_ENDED,
+          402: state.session
+            ? "This account has no active subscription. Subscribe at breezefill.com/get."
+            : "You have used your 3 free forms. Subscribe at breezefill.com/get, then sign in below.",
           502: reportable("BreezeFill could not reach the service that reads notes.", "BF-502"),
           503: reportable("BreezeFill's server is not set up to answer yet.", "BF-503"),
           404: reportable("BreezeFill's server does not know this form.", "BF-404"),
@@ -2127,78 +2132,154 @@ function toggleNote() {
 // its own is one they have to re-check.
 
 // ---------------------------------------------------------------------------
-// The subscription
+// Signing in
 // ---------------------------------------------------------------------------
+//
+// With the email and password of the doctor's BreezeFill account (2026-12-24;
+// it replaced a licence key they had to paste).
 //
 // `chrome.storage.local` exists in this extension for ONE string, and the rule
 // is worth stating where somebody would come to add a second: the ban on
 // storage was never about disk in the abstract, it was about the consultation
-// note. A doctor cannot retype a licence key between every patient, and a key
-// is not patient data — it names a subscription and nothing else.
+// note. A doctor cannot sign in again between every patient, and the token
+// that saves them from it names a doctor, never a patient. The password is
+// sent once and kept nowhere.
 //
 // So: this is the only writer, and it writes one key. If anything else ever
 // needs to survive a panel close, it does not belong here — it belongs in a
 // conversation about whether the note-never-touches-disk guarantee still
 // holds, because that guarantee is the reason a clinician is being asked to
 // trust this at all.
-const LICENCE_SLOT = "licence";
+const SESSION_SLOT = "session";
+const SIGN_IN_ENDED = "Your sign-in has ended. Sign in again below, then map the page.";
 
-/** Read the stored licence, if any. Never throws — a panel must still open. */
-async function loadLicence() {
+/** The saved token. Falls back to memory when storage cannot be read. */
+async function savedSession() {
   try {
-    const stored = await chrome.storage.local.get(LICENCE_SLOT);
-    state.licence = String(stored?.[LICENCE_SLOT] || "");
+    const stored = await chrome.storage.local.get(SESSION_SLOT);
+    return String(stored?.[SESSION_SLOT] || "");
   } catch {
     // An older Chrome, a denied permission, a corrupted profile. None of them
-    // is a reason to refuse to render — the doctor can paste the key again,
-    // and the mapping call reports the real problem if the gate is on.
-    state.licence = "";
+    // is a reason to refuse to render: signing in still works for this visit.
+    return state.session;
   }
-  const field = $("licence-key");
-  if (field) field.value = state.licence;
-  showLicence();
 }
 
+/** The one writer. "" signs out. */
+async function keepSession(token) {
+  state.session = String(token || "");
+  if (!state.session) state.access = { token: "", expires: 0 };
+  showSignIn();
+  try {
+    if (state.session) await chrome.storage.local.set({ [SESSION_SLOT]: state.session });
+    else await chrome.storage.local.remove(SESSION_SLOT);
+  } catch {
+    // Kept in memory regardless, so this visit still works.
+  }
+}
+
+async function adoptSession(body) {
+  state.access = {
+    token: String(body.access_token || ""),
+    expires: Date.now() + Number(body.expires_in || 0) * 1000,
+  };
+  await keepSession(body.refresh_token);
+}
+
+const postAuth = (path, body, token) =>
+  fetch(`${apiBase()}${path}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(body),
+  });
+
 /**
- * Bring the subscription box out, open, because the server just refused a
- * mapping for want of a licence. The only way it is ever shown to a doctor.
+ * A live access token, or "" when nobody is signed in.
+ *
+ * Throws when the doctor WAS signed in and no longer is, rather than returning
+ * "": that would send a subscriber's form off as a free one.
  */
-function revealLicence() {
-  const box = $("licence-box");
-  if (!box) return;
+async function accessToken(renew) {
+  if (!state.session) return "";
+  if (!renew && state.access.expires - Date.now() > 60_000) return state.access.token;
+  // Read again first. Renewing spends the old token, so a panel open in
+  // another window may have replaced the one this panel remembers.
+  const saved = (await savedSession()) || state.session;
+  const response = await postAuth("/auth/refresh", { refresh_token: saved });
+  if (response.status === 401) {
+    await keepSession("");
+    revealSignIn();
+    throw new Error(SIGN_IN_ENDED);
+  }
+  // Down is not signed out: keep the token.
+  if (!response.ok) {
+    throw new Error("BreezeFill could not check your sign-in just now. Try again in a minute.");
+  }
+  await adoptSession(await response.json());
+  return state.access.token;
+}
+
+async function loadSession() {
+  state.session = await savedSession();
+  showSignIn();
+  // What builds before 2026-12-24 kept here.
+  try {
+    await chrome.storage.local.remove("licence");
+  } catch {
+    // Nothing to clear, or no way to.
+  }
+}
+
+function revealSignIn() {
+  const box = $("signin-box");
   box.hidden = false;
   box.open = true;
 }
 
-/** Persist what the doctor typed. Trimmed, because a pasted key carries. */
-async function saveLicence(value) {
-  state.licence = String(value || "").trim();
-  showLicence();
+/**
+ * Signed in or not. Deliberately does NOT claim the subscription is live: only
+ * the server can know that, and only when it maps.
+ */
+function showSignIn() {
+  const signedIn = Boolean(state.session);
+  $("signin-form").hidden = signedIn;
+  $("signin-done").hidden = !signedIn;
+  $("signin-open").textContent = signedIn ? "Your account" : "Already subscribed? Sign in";
+}
+
+async function onSignIn(event) {
+  event.preventDefault();
+  const status = $("signin-status");
+  const login = $("signin-login").value.trim();
+  const password = $("signin-password").value;
+  if (!login || !password) return;
+  $("signin-submit").disabled = true;
+  setStatus(status, "Signing in…", "busy");
   try {
-    if (state.licence) await chrome.storage.local.set({ [LICENCE_SLOT]: state.licence });
-    else await chrome.storage.local.remove(LICENCE_SLOT);
+    const response = await postAuth("/auth/login", { login, password });
+    if (response.status === 401) {
+      setStatus(status, "Wrong username, email or password.", "error");
+      return;
+    }
+    if (!response.ok) throw new Error();
+    await adoptSession(await response.json());
+    $("signin-password").value = "";
+    setStatus(status, "", "");
   } catch {
-    // Kept in memory regardless, so this session still works.
+    setStatus(status, "Could not sign in just now. Try again in a minute.", "error");
+  } finally {
+    $("signin-submit").disabled = false;
   }
 }
 
-/**
- * What the subscription block says about itself.
- *
- * Deliberately does NOT claim the subscription is valid. This panel cannot
- * know that — only the server can, and only when it maps — so the line says
- * what is actually true here: whether a key is present. A green "subscription
- * active" that turns out to be a lapsed subscription at the moment a doctor
- * presses Fill is worse than saying nothing.
- */
-function showLicence() {
-  const note = $("licence-note");
-  const box = $("licence-box");
-  if (!note || !box) return;
-  note.textContent = state.licence
-    ? "Saved on this computer. It is checked when you map a claim."
-    : "Paste the licence key from breezefill.com. Without it, mapping may be refused.";
-  box.dataset.state = state.licence ? "set" : "unset";
+async function onSignOut() {
+  const { token } = state.access;
+  await keepSession("");
+  // Best effort: forgetting it here is what signs this computer out.
+  if (token) await postAuth("/auth/logout", {}, token).catch(() => undefined);
 }
 
 function renderRows() {
@@ -2554,8 +2635,12 @@ document.querySelector(".head")?.addEventListener("click", (event) => {
 });
 
 $("api-base").value = DEFAULT_API_BASE;
-$("licence-key").addEventListener("input", (event) => saveLicence(event.target.value));
-loadLicence();
+$("signin-form").addEventListener("submit", onSignIn);
+$("signout").addEventListener("click", onSignOut);
+$("signin-forgot").addEventListener("click", () => {
+  chrome.tabs?.create?.({ url: `${SITE_URL}/signin` });
+});
+loadSession();
 $("api-base").addEventListener("change", () => loadForms().then(detectForm));
 $("paste").addEventListener("input", scheduleParse);
 for (const id of Object.keys(DEMOGRAPHIC_FIELDS)) {
@@ -2604,9 +2689,13 @@ function chooseRoute(kind) {
 }
 
 $("route-portal").addEventListener("click", () => chooseRoute("portal"));
-// The one way to the key box before a refusal brings it out: a subscriber (or
-// the owner's master key) should not spend free-trial forms first.
-$("have-licence").addEventListener("click", revealLicence);
+// The way to sign in before a refusal brings it out: a subscriber should not
+// spend free forms first.
+$("signin-open").addEventListener("click", () => {
+  revealSignIn();
+  $("signin-box").scrollIntoView?.({ block: "nearest" });
+  if (!state.session) $("signin-login").focus();
+});
 $("route-pdf").addEventListener("click", () => chooseRoute("pdf"));
 
 /**
