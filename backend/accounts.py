@@ -2,7 +2,9 @@
 
 WHAT THIS HOLDS IS ABOUT DOCTORS, NEVER PATIENTS: an auth user (email,
 password hash — Supabase's, never ours), a profile (username, Stripe
-subscription id) and one row per trial form used (user, HMAC of the IP, time).
+subscription id), the doctor's own details (name, MCR number, clinic,
+optional e-signature) and one row per trial form used (user, HMAC of the IP,
+time).
 Nothing in a consultation note, a claim or a patient's demographics passes
 through this module, and nothing may be added that would. See
 docs/decisions/system-design-open.md (2026-12-19) and backend/sql/.
@@ -23,15 +25,19 @@ so a failure is reported by status and class only.
 
 from __future__ import annotations
 
+import base64
+import binascii
 import hashlib
 import hmac
+import io
 import json
 import os
 import re
 import urllib.error
 import urllib.parse
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
+from datetime import datetime, timezone
 from typing import Callable
 
 # The owner's rule. Do not raise it to improve conversion; it is the trial's
@@ -66,6 +72,10 @@ class AccountExists(Exception):
     """The email, username or subscription already has an account."""
 
 
+class DetailsError(Exception):
+    """A detail that is missing or unusable. Safe to show; never quotes it."""
+
+
 class TrialExhausted(Exception):
     def __init__(self, reason: str, used: int):
         super().__init__(f"trial exhausted ({reason})")
@@ -93,6 +103,76 @@ class Profile:
     # Master access: never counted, no subscription needed. The owner's
     # account only (003_unlimited.sql); set by hand, never by a route.
     unlimited: bool = False
+
+
+@dataclass(frozen=True)
+class DoctorDetails:
+    """What the doctor writes on every form about themselves.
+
+    `signature` is a base64 PNG, or None if they skipped it.
+    """
+
+    full_name: str
+    mcr_number: str
+    clinic_name: str
+    clinic_address: str
+    clinic_phone: str
+    signature: str | None = None
+
+
+# What each is called in an error, and its longest accepted value. Keep the
+# lengths in step with backend/sql/004_doctor_details.sql.
+_DETAILS = {
+    "full_name": ("your full name", 120),
+    "mcr_number": ("your MCR number", 20),
+    "clinic_name": ("your clinic's name", 160),
+    "clinic_address": ("your clinic's address", 300),
+    "clinic_phone": ("your clinic's phone number", 40),
+}
+MAX_SIGNATURE_BYTES = 300_000
+MAX_SIGNATURE_PX = 2000
+
+
+def signature_png(value: str) -> bytes:
+    """A base64 signature as PNG bytes, or DetailsError.
+
+    The browser makes this PNG itself, so anything else is not from our page.
+    The size is read from the header before a pixel is decoded, so a tiny file
+    claiming an enormous picture is refused without being unpacked.
+    """
+    from PIL import Image
+
+    bad = DetailsError("That signature could not be read. Upload it again as a PNG or JPG.")
+    try:
+        data = base64.b64decode(value, validate=True)
+    except (binascii.Error, ValueError):
+        raise bad from None
+    if not data or len(data) > MAX_SIGNATURE_BYTES:
+        raise bad
+    try:
+        with Image.open(io.BytesIO(data), formats=["PNG"]) as image:
+            if max(image.size) > MAX_SIGNATURE_PX:
+                raise bad
+            image.load()
+    except DetailsError:
+        raise
+    except Exception:  # noqa: BLE001 - Pillow raises many types on a bad file
+        raise bad from None
+    return data
+
+
+def clean_details(signature: str | None = None, **values: str) -> DoctorDetails:
+    cleaned = {}
+    for name, (called, longest) in _DETAILS.items():
+        text = " ".join(str(values.get(name) or "").split())
+        if not text:
+            raise DetailsError(f"Fill in {called}.")
+        if len(text) > longest:
+            raise DetailsError(f"Shorten {called} to {longest} characters or fewer.")
+        cleaned[name] = text
+    if signature:
+        signature_png(signature)
+    return DoctorDetails(**cleaned, signature=signature or None)
 
 
 Transport = Callable[[str, str, dict, bytes | None], tuple[int, bytes]]
@@ -314,6 +394,28 @@ class SupabaseAccounts:
             subscription_id=data[0].get("subscription_id"),
             unlimited=data[0].get("unlimited") is True,
         )
+
+    # -- the doctor's own details -------------------------------------------
+
+    def details(self, user_id: str) -> DoctorDetails | None:
+        columns = [*_DETAILS, "signature"]
+        query = urllib.parse.urlencode({"select": ",".join(columns), "user_id": f"eq.{user_id}"})
+        status, data = self._call("GET", f"/rest/v1/doctor_details?{query}")
+        if status != 200 or not isinstance(data, list):
+            raise AccountsUnavailable(f"details {status}")
+        return DoctorDetails(**{c: data[0].get(c) for c in columns}) if data else None
+
+    def save_details(self, user_id: str, details: DoctorDetails) -> None:
+        """Replace the doctor's one row. A None signature removes a saved one."""
+        row = {
+            "user_id": user_id,
+            **asdict(details),
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        }
+        status, _ = self._call("POST", "/rest/v1/doctor_details", row,
+                               prefer="resolution=merge-duplicates,return=minimal")
+        if status not in (200, 201, 204):
+            raise AccountsUnavailable(f"details save {status}")
 
     def _email_for_username(self, username: str) -> str | None:
         query = urllib.parse.urlencode(
