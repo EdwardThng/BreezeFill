@@ -1063,7 +1063,7 @@ function NotesField({
   );
 }
 
-function ErrorPill({ message }: { message: string }) {
+export function ErrorPill({ message }: { message: string }) {
   return (
     <div className="tf-error" role="alert">
       <svg viewBox="0 0 16 16" aria-hidden="true">
