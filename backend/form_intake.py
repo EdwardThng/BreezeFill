@@ -590,6 +590,72 @@ def _slug(label: str, taken: set[str]) -> str:
     return candidate
 
 
+# Insurers a Singapore clinic sees forms from, as they should read in a file
+# name, with the spellings their forms print. Whole-word matches only.
+INSURER_NAMES: dict[str, tuple[str, ...]] = {
+    "AIA": ("AIA",),
+    "Great Eastern": ("Great Eastern", "GreatEastern"),
+    "Prudential": ("Prudential",),
+    "Income": ("NTUC Income", "Income Insurance"),
+    "Singlife": ("Singlife", "Singapore Life", "Aviva"),
+    "Manulife": ("Manulife",),
+    "HSBC Life": ("HSBC Life", "HSBC Insurance"),
+    "AXA": ("AXA",),
+    "Allianz": ("Allianz",),
+    "FWD": ("FWD",),
+    "Tokio Marine": ("Tokio Marine",),
+    "China Taiping": ("China Taiping",),
+    "Etiqa": ("Etiqa",),
+    "Raffles Health Insurance": ("Raffles Health Insurance", "Raffles Shield"),
+    "Henner": ("Henner",),
+    "Cigna": ("Cigna",),
+    "Chubb": ("Chubb",),
+    "MSIG": ("MSIG",),
+    "Liberty": ("Liberty Insurance",),
+    "Sompo": ("Sompo",),
+    "Bupa": ("Bupa",),
+    "Now Health": ("Now Health",),
+    "Alliance Healthcare": ("Alliance Healthcare",),
+    "IHP": ("IHP Healthcare", "Integrated Health Plans"),
+}
+
+
+def insurer_named_in(text: str) -> str | None:
+    """The insurer a blank form's text names most often, or None.
+
+    Names the filled PDF ("AIA_<patient>.pdf"), nothing else. Patterns, never a
+    model; a form that names nobody stays unnamed rather than guessed.
+    """
+    counts: dict[str, int] = {}
+    first: dict[str, int] = {}
+    for name, spellings in INSURER_NAMES.items():
+        for spelling in spellings:
+            for m in re.finditer(rf"(?<![A-Za-z]){re.escape(spelling)}(?![A-Za-z])", text or "", re.IGNORECASE):
+                if spelling.isupper() and m.group(0) != spelling:
+                    continue  # "AIA" in capitals only; "aia" is a word fragment
+                counts[name] = counts.get(name, 0) + 1
+                first[name] = min(first.get(name, m.start()), m.start())
+    if not counts:
+        return None
+    return max(counts, key=lambda n: (counts[n], -first[n]))
+
+
+def insurer_for_form(data: bytes, filename: str = "") -> str | None:
+    """The insurer of an uploaded BLANK form: its printed text, then its file
+    name (a scan has no text layer)."""
+    import io
+
+    try:
+        reader = PdfReader(io.BytesIO(data))
+        text = " ".join((page.extract_text() or "") for page in reader.pages[:3])
+    except Exception:
+        text = ""
+    # A file name is often all lower case ("aia_preauth.pdf"), so it is read in
+    # capitals; its separators become spaces so whole-word matching still holds.
+    name = re.sub(r"[_\-.]+", " ", filename or "").upper()
+    return insurer_named_in(text) or insurer_named_in(name)
+
+
 def _radio_groups(
     described: list[tuple[Widget, dict[str, Any]]],
 ) -> dict[str, list[tuple[Widget, dict[str, Any]]]]:
