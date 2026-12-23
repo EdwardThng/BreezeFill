@@ -231,7 +231,7 @@ def test_a_box_across_a_printed_rule_crosses_print_and_a_clear_one_does_not():
 # The real scan, against the schema measured by hand
 # ---------------------------------------------------------------------------
 
-SCAN = load_form_schema(REPO / "backend" / "schemas" / "aia_group_hs_claim.json")
+SCAN = load_form_schema(REPO / "tests" / "fixtures" / "schemas" / "aia_group_hs_claim.json")
 _SHAPES: list = []
 
 

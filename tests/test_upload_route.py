@@ -85,7 +85,7 @@ class StubClient:
         self.calls += 1
         import re
 
-        prompt = kwargs["messages"][0]["content"]
+        prompt = next(part["text"] for part in kwargs["messages"][0]["content"] if part["type"] == "text")
         boxes = []
         for ref, name in re.findall(r'ref="(b\d+)" pdf_name="([^"]*)"', prompt):
             label = {
@@ -410,26 +410,16 @@ class TestTheProofSheet:
         assert client.post(f"/forms/upload_{'b' * 32}/proof").status_code == 404
 
 
-class TestAnUploadOfAFormTheRepoAlreadyDescribes:
-    """The website has no form picker any more, so the only way to reach a
-    hand-authored schema is to upload its PDF. It had better find it."""
-
-    def test_the_hand_written_schema_wins_over_deriving_one(self, bank, no_model) -> None:
-        aia = REPO_ROOT / "forms" / "aia_ghs_claim.pdf"
-        response = client.post(
-            "/forms/upload", json={"pdf_base64": b64(aia.read_bytes()), "filename": "aia.pdf"}
-        )
-        assert response.status_code == 200
+class TestUploadingAnInsurerPDF:
+    def test_first_upload_derives_fields_from_widgets(self, bank, no_model) -> None:
+        data = (REPO_ROOT / "forms/aia_ghs_claim.pdf").read_bytes()
+        response = client.post("/forms/upload", json={"pdf_base64": b64(data)})
+        assert response.status_code == 200, response.text
         body = response.json()
-        assert body["form_id"] == "aia_ghs_claim"
-        # 24 curated boxes, not the 98 raw AcroForm fields the PDF carries.
-        assert len(body["fields"]) == 24
-        assert body["known"] is True
-
-    def test_it_costs_no_model_call_at_all(self, bank, no_model) -> None:
-        aia = REPO_ROOT / "forms" / "aia_ghs_claim.pdf"
-        client.post("/forms/upload", json={"pdf_base64": b64(aia.read_bytes())})
-        assert no_model.calls == 0
+        assert body["form_id"] == main.form_id_for(main.key_for(data))
+        assert body["fields"] and body["schema"]["widget_inventory"]
+        assert body["known"] is False
+        assert no_model.calls > 0
         assert no_model.vision.calls == 0
 
     def test_a_curated_scan_still_checks_the_uploaded_pages(self, bank, no_model) -> None:
@@ -439,12 +429,12 @@ class TestAnUploadOfAFormTheRepoAlreadyDescribes:
         assert no_model.vision.calls > 0
 
     def test_it_is_not_banked_a_second_time(self, bank, no_model) -> None:
-        # It is already described in the repo. Writing a copy into the bank
-        # would create a second answer to the same question, and the bank's
-        # copy would be the derived one.
-        aia = REPO_ROOT / "forms" / "aia_ghs_claim.pdf"
-        client.post("/forms/upload", json={"pdf_base64": b64(aia.read_bytes())})
-        assert list(Path(bank.root).glob("*")) == []
+        payload = {"pdf_base64": b64((REPO_ROOT / "forms/aia_ghs_claim.pdf").read_bytes())}
+        first = client.post("/forms/upload", json=payload).json()
+        calls = no_model.calls
+        second = client.post("/forms/upload", json=payload).json()
+        assert second["known"] and second["form_id"] == first["form_id"]
+        assert no_model.calls == calls
 
     def test_the_filled_pdf_still_comes_back(self, bank, no_model) -> None:
         aia = REPO_ROOT / "forms" / "aia_ghs_claim.pdf"
@@ -470,16 +460,10 @@ class TestAskingWithoutUploading:
 
         return hashlib.sha256(data).hexdigest()
 
-    def test_a_curated_form_is_recognised_from_its_hash_alone(self, bank, no_model) -> None:
-        aia = REPO_ROOT / "forms" / "aia_ghs_claim.pdf"
-        response = client.post(
-            "/forms/known", json={"sha256": self.sha(aia.read_bytes())}
-        )
-        assert response.status_code == 200
-        body = response.json()
-        assert body["form_id"] == "aia_ghs_claim"
-        assert len(body["fields"]) == 24
-        assert body["known"] is True
+    def test_insurer_pdf_requires_upload_before_it_is_known(self, bank, no_model) -> None:
+        aia = REPO_ROOT / "forms/aia_ghs_claim.pdf"
+        response = client.post("/forms/known", json={"sha256": self.sha(aia.read_bytes())})
+        assert response.status_code == 404
 
     def test_a_banked_form_is_recognised_from_its_hash_alone(self, bank, no_model) -> None:
         data = not_curated(DEV_PDF.read_bytes())
@@ -565,11 +549,11 @@ class TestTheClaimSurvivesWithNoBankAtAll:
         assert body["schema"]["form_id"] == body["form_id"]
         assert body["schema"]["fill_mode"] == "acroform"
 
-    def test_a_curated_form_carries_no_schema_back(self, no_bank, no_model) -> None:
-        # It is in this repository; every deployment already has it, and
-        # shipping it to the browser is bytes for nothing.
-        body = self.upload(DEV_PDF.read_bytes())
-        assert body["schema"] is None
+    def test_a_repository_pdf_also_carries_its_derived_schema(self, no_bank, no_model) -> None:
+        data = DEV_PDF.read_bytes()
+        body = self.upload(data)
+        assert body["form_id"] == main.form_id_for(main.key_for(data))
+        assert body["schema"]["form_id"] == body["form_id"]
 
     def test_the_form_is_found_again_from_the_carried_schema(self, no_bank, no_model) -> None:
         body = self.upload(not_curated(DEV_PDF.read_bytes()))
@@ -625,9 +609,9 @@ class TestTheClaimSurvivesWithNoBankAtAll:
 
     def test_a_caller_cannot_redefine_a_hand_authored_form(self, no_bank) -> None:
         # A carried schema is honoured for an `upload_*` id only. What
-        # `aia_ghs_claim` means is decided in this repository.
+        # the bundled web form means is decided in this repository.
         forged = main.FormSchema(
-            form_id="aia_ghs_claim",
+            form_id="wizard_test_v1",
             pdf_path="bank://x.pdf",
             fill_mode="acroform",
             fields=[
@@ -636,8 +620,7 @@ class TestTheClaimSurvivesWithNoBankAtAll:
                 )
             ],
         )
-        assert main._get_schema("aia_ghs_claim", forged).form_id == "aia_ghs_claim"
-        assert len(main._get_schema("aia_ghs_claim", forged).fields) == 24
+        assert main._get_schema("wizard_test_v1", forged) is main.FORM_SCHEMAS["wizard_test_v1"]
 
 
 @pytest.mark.parametrize("ruled", [False, True], ids=["image-only", "measured"])

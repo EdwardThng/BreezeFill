@@ -43,7 +43,7 @@ from mapping import (
 )
 from redaction import PatientRecord
 
-SCHEMAS = Path(__file__).parent.parent / "backend" / "schemas"
+SCHEMAS = Path(__file__).parent / "fixtures" / "schemas"
 
 NOTE = "Seen 07/03/2026. Tooth abscess, lower left molar. Referred to dentist."
 
@@ -319,7 +319,7 @@ def _question_number(label: str) -> str | None:
     return m.group(1) if m else None
 
 
-@pytest.mark.parametrize("path", sorted(SCHEMAS.glob("*.json")), ids=lambda p: p.stem)
+@pytest.mark.parametrize("path", sorted([*SCHEMAS.glob("*.json"), *(Path(__file__).parent.parent / "backend/schemas").glob("*.json")]), ids=lambda p: p.stem)
 def test_every_written_answer_under_a_tick_question_carries_a_link(path):
     # A box printed under "10) ... Yes / No" belongs to that question. Without
     # a link, ticking the answer that skips it leaves it red, demanding an

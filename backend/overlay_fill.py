@@ -190,7 +190,8 @@ def overlay_fill(
         per_page.setdefault(box.page, []).append((box, raw, combs.get(field_id)))
 
     writer = PdfWriter()
-    for index, page in enumerate(reader.pages, start=1):
+    for index, source_page in enumerate(reader.pages, start=1):
+        page = writer.add_page(source_page)
         entries = per_page.get(index)
         if entries:
             width = float(page.mediabox.width)
@@ -209,7 +210,6 @@ def overlay_fill(
             c.save()
             buffer.seek(0)
             page.merge_page(PdfReader(buffer).pages[0])
-        writer.add_page(page)
 
     out = io.BytesIO()
     writer.write(out)

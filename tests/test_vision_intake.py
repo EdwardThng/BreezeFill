@@ -313,7 +313,7 @@ np = pytest.importorskip("numpy")
 from box_detect import detect  # noqa: E402
 from mapping import FormSchema, load_form_schema  # noqa: E402
 
-AIA = load_form_schema(REPO_ROOT / "backend" / "schemas" / "aia_group_hs_claim.json")
+AIA = load_form_schema(REPO_ROOT / "tests" / "fixtures" / "schemas" / "aia_group_hs_claim.json")
 AIA_PDF = (REPO_ROOT / AIA.pdf_path).read_bytes()
 _AIA_SHAPES: list = []
 

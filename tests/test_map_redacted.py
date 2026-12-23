@@ -229,8 +229,11 @@ def test_pdf_redacted_route_preserves_checked_quotes_and_demographic_sources(mon
         return {"hospitalisation_details": FieldAnswer(value=quote, status="extracted", sources=[quote])}
 
     monkeypatch.setattr(main, "map_fields", fake_map)
-    route = "/forms/aia_medical_report/map-redacted"
-    response = client.post(route, json={"redacted_text": quote})
+    schema = json.loads((Path(__file__).parent / "fixtures/schemas/aia_medical_report.json").read_text())
+    key = "a" * 32
+    schema.update(form_id=f"upload_{key}", pdf_path=f"bank://{key}.pdf")
+    route = f"/forms/upload_{key}/map-redacted"
+    response = client.post(route, json={"redacted_text": quote, "schema": schema})
     assert response.status_code == 200
     result = response.json()
     rows = {row["field_id"]: row for row in result["fields"]}
