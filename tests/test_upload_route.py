@@ -293,6 +293,29 @@ class TestAnUploadedFormIsAnOrdinaryForm:
         assert response.status_code == 200
         assert PdfReader(io.BytesIO(response.content)).get_fields()["Radio_Referral"]["/V"] == "/Yes"
 
+    def test_a_radio_option_is_written_through_its_own_pdf_state(self, bank, no_model) -> None:
+        # Export names are often meaningless ("/Choice2"); the doctor's answer
+        # is the printed wording, and the schema says which state that is.
+        import io
+
+        from pypdf import PdfReader
+        from radio_pdf import radio_form_pdf
+
+        data = radio_form_pdf()
+        uploaded = client.post("/forms/upload", json={"pdf_base64": b64(data)}).json()
+        schema = uploaded["schema"]
+        onset = next(f for f in schema["fields"] if f["pdf_field_name"] == "Radio_Onset")
+        onset["options"] = ["By date", "By duration"]
+        onset["option_states"] = {"By date": "/Choice1", "By duration": "/Choice2"}
+        onset["option_boxes"] = {}
+
+        response = client.post(
+            f"/forms/{uploaded['form_id']}/pdf",
+            json={"values": {onset["id"]: "By duration"}, "schema": schema, "pdf_base64": b64(data)},
+        )
+        assert response.status_code == 200
+        assert PdfReader(io.BytesIO(response.content)).get_fields()["Radio_Onset"]["/V"] == "/Choice2"
+
     def test_a_fill_for_a_form_no_longer_in_the_bank_says_so(self, bank, no_model) -> None:
         uploaded = client.post(
             "/forms/upload", json={"pdf_base64": b64(not_curated(DEV_PDF.read_bytes()))}
