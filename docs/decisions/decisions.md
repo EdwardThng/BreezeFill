@@ -229,7 +229,7 @@ portal answer reveals step 1, the PDF answer opens `breezefill.com/#/app` in a
 new tab and leaves the panel where it is. `chrome.tabs.create` needs no
 permission — `tabs` gates READING a tab's url and title, which this panel
 deliberately cannot do. The answer is **not remembered**; `chrome.storage` is
-the licence key and nothing else, and a doctor who does portals on Monday and
+the sign-in token and nothing else, and a doctor who does portals on Monday and
 PDFs on Tuesday is the ordinary case.
 
 **The vision path — built 2026-08-18, and it is what covers the majority of
@@ -486,7 +486,8 @@ anything**. Today the extension calls `api.breezefill.com` with no
 authentication at all: anyone who installs it uses it free, forever. A
 subscribe button in front of an ungated product sells nothing.
 
-Chosen shape: **a licence key the doctor pastes into the panel once, verified
+**Superseded 2026-12-24: the extension signs in with the doctor's account; see
+`system-design-open.md`.** Chosen shape: **a licence key the doctor pastes into the panel once, verified
 by asking Stripe whether that subscription is active.** Stripe holds the
 subscriber list, so the backend gains no database of its own — which matters
 because `README.md` says publicly that there is none, and that sentence is
@@ -972,7 +973,7 @@ another means clicking the icon again. `optional_host_permissions` is declared
 but not yet requested — it is there for the `MutationObserver` work, which
 needs access that survives a wizard step.
 
-`chrome.storage` holds the licence key and nothing else (2026-08-17): patient
+`chrome.storage` holds the sign-in token and nothing else (2026-12-24): patient
 notes must not reach disk. This is also why `background.js` is nearly empty —
 a service worker acting as a message broker is evicted after ~30s idle, so it
 would have to persist the note to survive. State lives in the panel.
