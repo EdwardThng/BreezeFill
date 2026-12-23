@@ -199,6 +199,11 @@ class FormField(BaseModel):
     # Where each option's own printed tick box is, for an overlay form whose
     # question is answered by ticking. Keys are options, verbatim.
     option_boxes: dict[str, FieldBox] = {}
+    # A fillable PDF's radio group: each option's own on-state, as the PDF
+    # names it ("Yes" -> "/Yes", "By duration" -> "/Choice2"). The group is
+    # written by naming the chosen option's state, never by a bare True — that
+    # ticked the group's FIRST state and wrote "Yes" as "No" (2026-12-23).
+    option_states: dict[str, str] = {}
     # How many printed character squares the box is divided into (an ICD code,
     # an account number). The ruled lines between them are part of one answer,
     # not boundaries between answers.
@@ -227,6 +232,9 @@ class FormField(BaseModel):
         stray = sorted(set(self.option_boxes) - set(self.options))
         if stray:
             raise ValueError(f"field {self.id!r} has tick boxes for undeclared options: {stray}")
+        stray = sorted(set(self.option_states) - set(self.options))
+        if stray:
+            raise ValueError(f"field {self.id!r} has radio states for undeclared options: {stray}")
         if self.default_if_unmentioned is not None and self.default_if_unmentioned not in self.options:
             raise ValueError(f"field {self.id!r} defaults to an answer it does not offer")
         return self
