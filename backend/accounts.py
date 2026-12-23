@@ -241,7 +241,7 @@ class SupabaseAccounts:
             headers["Prefer"] = prefer
         raw = json.dumps(body).encode() if body is not None else None
         status, payload = self.transport(method, self.url + path, headers, raw)
-        if status >= 500:
+        if status >= 500 or status == 429:  # rate-limited is not a wrong password
             raise AccountsUnavailable(f"supabase {status}")
         try:
             data = json.loads(payload) if payload else None
@@ -356,7 +356,9 @@ class SupabaseAccounts:
 
     def sign_out(self, access_token: str) -> None:
         if access_token:
-            self._call("POST", "/auth/v1/logout", token=access_token)
+            # This computer only. The default ends every session the account has,
+            # and a clinic may be signed in on several.
+            self._call("POST", "/auth/v1/logout?scope=local", token=access_token)
 
     def send_reset(self, email: str, redirect_to: str) -> None:
         query = urllib.parse.urlencode({"redirect_to": redirect_to})
