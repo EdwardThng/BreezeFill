@@ -139,10 +139,6 @@
   letter-spacing: -0.02em;
 }
 
-.home.account .licence-row {
-  width: 100%;
-}
-
 @media (max-width: 860px) {
   .home.account .get-tile {
     grid-template-columns: minmax(0, 1fr);
