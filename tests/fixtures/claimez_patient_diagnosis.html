@@ -1,0 +1,405 @@
+<!doctype html>
+<!--
+  A synthetic copy of the AIA ClaimEZ pre-authorisation wizard, step 3
+  ("Patient diagnosis"), rebuilt from the owner's screen recording of the real
+  portal on 2026-12-23. Browser fixture, driven by hand; no test imports it.
+
+  Serve over http (an extension cannot touch file://):
+      python3 -m http.server 8080 --directory tests/fixtures
+      http://localhost:8080/claimez_patient_diagnosis.html
+
+  What is copied from the recording, because it is what the extension has to
+  survive on the real page:
+  - Five steps in a sidebar; step 3 is open. "Next" swaps the main area to
+    step 4 WITHOUT changing the URL, as the portal does (see
+    docs/decisions/aia-form.md), so the panel's step watcher is exercised.
+  - Every field on the step, in the portal's order, with the portal's wording
+    and control type: two date boxes, repeating "Diagnosis #n" dropdowns,
+    "Onset of symptoms" radios, duration + unit, description, the referral
+    radios, nine "Additional information" checkboxes, the comorbidity radios,
+    and repeating "Comorbidity #n" entries.
+  - Conditional fields MOUNT and UNMOUNT, as a React form does: the onset date
+    or the duration appears only once "By date" / "By duration" is chosen,
+    referral details only after "Yes", and the comorbidity entries only after
+    "Yes". So one fill cannot reach a box its radio has not revealed yet.
+  - Repeating entries start with ONE entry each. "Add another …" adds the next;
+    BreezeFill never clicks it, so a second diagnosis is the doctor's click.
+  - Dates are text boxes reading DD-MMM-YYYY (01-Aug-2026) with a calendar
+    button, as on the portal, not a native <input type="date">.
+
+  What is NOT the same, and matters when reading a result:
+  - Dropdowns here are native <select>s. On the portal they look like custom
+    searchable widgets ("Select One" + a Search box). Nobody has read the
+    portal's DOM, so a fill that works here does not prove the real dropdowns
+    accept it.
+  - The ICD-10-AM and comorbidity lists are short samples (the portal's are the
+    full code sets). The options seen in the recording are included verbatim.
+  - All data is synthetic: the page is blank and nothing is sent anywhere.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Claims EZ — Pre-authorisation (test copy)</title>
+<style>
+  :root {
+    --ink: #1f2937; --muted: #6b7280; --line: #d1d5db; --soft: #f3f4f6;
+    --brand: #c8102e; --accent: #1d6fb8; --done: #16a34a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 "Segoe UI", system-ui, sans-serif; color: var(--ink); background: #fff; }
+  .dev-strip { background: #fff7d6; border-bottom: 1px solid #f1d98a; padding: 6px 24px; font-size: 12px; color: #6b5400; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 14px 32px; border-bottom: 1px solid var(--line); }
+  .brand { font-size: 24px; font-weight: 700; color: var(--brand); letter-spacing: .5px; }
+  .brand small { font-size: 12px; font-weight: 400; color: var(--muted); margin-left: 10px; letter-spacing: 0; }
+  .contact { border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 6px 14px; color: var(--ink); }
+  .shell { display: grid; grid-template-columns: 240px 1fr; min-height: calc(100vh - 90px); }
+  nav.steps { background: var(--soft); padding: 32px 24px; }
+  nav.steps ol { list-style: none; margin: 0; padding: 0; }
+  nav.steps li { display: grid; grid-template-columns: 26px 1fr; gap: 10px; margin-bottom: 26px; align-items: start; }
+  .dot { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #c4c8ce; display: grid; place-items: center; font-size: 12px; color: #fff; }
+  li.done .dot { border-color: var(--done); color: var(--done); }
+  li.done .dot::after { content: "✓"; font-size: 12px; }
+  li.current .dot { background: var(--accent); border-color: var(--accent); }
+  .step-no { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+  .step-name { font-weight: 600; }
+  main { padding: 36px 48px 80px; max-width: 900px; }
+  h1 { font-size: 26px; font-weight: 600; margin: 0 0 22px; }
+  h2 { font-size: 19px; font-weight: 600; margin: 34px 0 14px; }
+  h3 { font-size: 15px; font-weight: 600; margin: 18px 0 8px; }
+  .field { margin-bottom: 18px; }
+  .field > label, .q { display: block; font-weight: 600; margin-bottom: 6px; }
+  .hint { color: var(--muted); font-size: 12px; margin: 4px 0 10px; }
+  input[type=text], select, textarea {
+    font: inherit; color: var(--ink); border: 1px solid var(--line); border-radius: 6px;
+    padding: 9px 12px; background: #fff; width: 100%;
+  }
+  select { appearance: auto; }
+  textarea { min-height: 84px; resize: vertical; }
+  .counter { text-align: right; color: var(--muted); font-size: 12px; margin-top: 3px; }
+  .date { position: relative; width: 260px; }
+  .date input[type=text] { padding-right: 40px; }
+  .date button { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: none; cursor: pointer; font-size: 16px; color: var(--muted); }
+  .date input[type=date] { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+  fieldset { border: 0; margin: 0 0 18px; padding: 0; }
+  fieldset > legend { font-weight: 600; padding: 0; margin-bottom: 8px; }
+  .radio, .check { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-weight: 400; }
+  .radio input, .check input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+  .entry { position: relative; padding: 4px 120px 6px 0; border-bottom: 1px solid #eef0f2; margin-bottom: 10px; }
+  .entry h4 { margin: 10px 0 8px; font-size: 15px; }
+  .delete { position: absolute; right: 0; top: 50%; border: 0; background: none; color: var(--ink); cursor: pointer; }
+  .add { border: 0; background: none; color: var(--accent); cursor: pointer; padding: 4px 0; font: inherit; }
+  .row { display: flex; gap: 16px; align-items: flex-end; }
+  .row .field { flex: 1; }
+  .duration input { width: 110px; }
+  .duration select { width: 200px; }
+  hr { border: 0; border-top: 1px solid var(--line); margin: 28px 0; }
+  .actions { display: flex; justify-content: space-between; margin-top: 36px; }
+  .actions button { font: inherit; padding: 10px 26px; border-radius: 6px; cursor: pointer; }
+  .back { background: #fff; border: 1px solid var(--line); }
+  .next { background: var(--brand); color: #fff; border: 1px solid var(--brand); }
+  .placeholder { color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="dev-strip">BreezeFill test copy of the ClaimEZ "Patient diagnosis" step. Synthetic and blank; nothing on this page is sent anywhere.</div>
+<header>
+  <div class="brand">AIA <small>Claims EZ · test copy</small></div>
+  <button type="button" class="contact">Contact us</button>
+</header>
+<div class="shell">
+  <nav class="steps" aria-label="Pre-authorisation steps">
+    <ol>
+      <li class="done"><span class="dot"></span><span><span class="step-no">Step 1</span><br /><span class="step-name">Verification</span></span></li>
+      <li class="done"><span class="dot"></span><span><span class="step-no">Step 2</span><br /><span class="step-name">Admission details</span></span></li>
+      <li class="current" data-nav="3"><span class="dot">3</span><span><span class="step-no">Step 3</span><br /><span class="step-name">Patient diagnosis</span></span></li>
+      <li data-nav="4"><span class="dot"></span><span><span class="step-no">Step 4</span><br /><span class="step-name">Requested fees</span></span></li>
+      <li><span class="dot"></span><span><span class="step-no">Step 5</span><br /><span class="step-name">Review</span></span></li>
+    </ol>
+  </nav>
+  <main id="main"></main>
+</div>
+
+<template id="step-3">
+  <form id="patient-diagnosis" autocomplete="off" onsubmit="return false">
+    <h1>Patient diagnosis</h1>
+
+    <h2>Diagnosis details</h2>
+    <div class="field">
+      <label for="dateFirstConsultation">Date of first consultation of symptoms</label>
+      <div class="date"><input type="text" id="dateFirstConsultation" name="dateFirstConsultation" placeholder="DD-MMM-YYYY" /><button type="button" aria-label="Open calendar">📅</button><input type="date" tabindex="-1" aria-hidden="true" /></div>
+    </div>
+    <div class="field">
+      <label for="dateOfDiagnosis">Date of diagnosis/provisional diagnosis</label>
+      <div class="date"><input type="text" id="dateOfDiagnosis" name="dateOfDiagnosis" placeholder="DD-MMM-YYYY" /><button type="button" aria-label="Open calendar">📅</button><input type="date" tabindex="-1" aria-hidden="true" /></div>
+    </div>
+
+    <h2>Select diagnosis</h2>
+    <div id="diagnoses"></div>
+    <button type="button" class="add" data-add="diagnosis">+ Add another diagnosis</button>
+
+    <h2>Symptoms</h2>
+    <fieldset>
+      <legend>Onset of symptoms</legend>
+      <label class="radio"><input type="radio" name="onsetOfSymptoms" value="By date" /> By date</label>
+      <label class="radio"><input type="radio" name="onsetOfSymptoms" value="By duration" /> By duration</label>
+    </fieldset>
+    <div id="onset-detail"></div>
+    <div class="field">
+      <label for="descriptionOfSymptoms">Description of symptoms</label>
+      <textarea id="descriptionOfSymptoms" name="descriptionOfSymptoms" maxlength="500"></textarea>
+      <div class="counter">0 / 500</div>
+    </div>
+    <fieldset>
+      <legend>Did the patient come to see you with a referral letter?</legend>
+      <label class="radio"><input type="radio" name="referralLetter" value="No" /> No</label>
+      <label class="radio"><input type="radio" name="referralLetter" value="Yes" /> Yes</label>
+    </fieldset>
+    <div id="referral-detail"></div>
+
+    <hr />
+    <h2>Additional information</h2>
+    <fieldset>
+      <legend>Based on the information available to you, is the event for which pre-authorisation is being requested:</legend>
+      <label class="check"><input type="checkbox" name="eventType" value="Not Applicable" /> Not Applicable</label>
+      <label class="check"><input type="checkbox" name="eventType" value="Clinical trial / study" /> Clinical trial / study</label>
+      <label class="check"><input type="checkbox" name="eventType" value="Routine check-up / screening" /> Routine check-up / screening</label>
+      <label class="check"><input type="checkbox" name="eventType" value="Self-inflicted injuries / attempted suicide" /> Self-inflicted injuries / attempted suicide</label>
+      <label class="check"><input type="checkbox" name="eventType" value="Alcohol / drug abuse" /> Alcohol / drug abuse</label>
+      <label class="check"><input type="checkbox" name="eventType" value="Congenital anomaly / genetic disorder" /> Congenital anomaly / genetic disorder</label>
+      <label class="check"><input type="checkbox" name="eventType" value="Mental / psychiatric disorder" /> Mental / psychiatric disorder</label>
+      <label class="check"><input type="checkbox" name="eventType" value="Elective cosmetic / dental procedure" /> Elective cosmetic / dental procedure</label>
+      <label class="check"><input type="checkbox" name="eventType" value="STD / HIV / AIDS related" /> STD / HIV / AIDS related</label>
+    </fieldset>
+    <fieldset>
+      <legend>Does the patient have any major comorbidities that will impact his/her treatment, duration of hospitalisation, or which are medically related to the patient's condition?</legend>
+      <label class="radio"><input type="radio" name="majorComorbidities" value="No" /> No</label>
+      <label class="radio"><input type="radio" name="majorComorbidities" value="Yes" /> Yes</label>
+    </fieldset>
+    <p class="hint">Only comorbidities that have impact on the patient's treatment, impact on the duration of hospitalisation, or which are medically related to the patient's condition, need to be indicated.</p>
+    <div id="comorbidity-section"></div>
+
+    <div class="actions">
+      <button type="button" class="back">Back</button>
+      <button type="button" class="next" data-go="4">Next</button>
+    </div>
+  </form>
+</template>
+
+<template id="diagnosis-entry">
+  <div class="entry">
+    <h4>Diagnosis #<span class="n"></span></h4>
+    <div class="field">
+      <label>ICD 10 AM diagnosis/provisional diagnosis</label>
+      <select data-name="icd10am"><option value="">Select One</option></select>
+    </div>
+    <button type="button" class="delete">🗑 Delete</button>
+  </div>
+</template>
+
+<template id="comorbidity-entry">
+  <div class="entry">
+    <h4>Comorbidity #<span class="n"></span></h4>
+    <div class="row">
+      <div class="field"><label>Comorbidity</label><select data-name="comorbidity"><option value="">Select One</option></select></div>
+      <div class="field"><label>Date of diagnosis</label>
+        <div class="date"><input type="text" data-name="dateOfDiagnosis" placeholder="DD-MMM-YYYY" /><button type="button" aria-label="Open calendar">📅</button><input type="date" tabindex="-1" aria-hidden="true" /></div>
+      </div>
+    </div>
+    <div class="field">
+      <label>Attending doctor &amp; clinic name</label>
+      <textarea data-name="attendingDoctorClinic" maxlength="500"></textarea>
+      <div class="counter">0 / 500</div>
+    </div>
+    <button type="button" class="delete">🗑 Delete</button>
+  </div>
+</template>
+
+<template id="by-date">
+  <div class="field">
+    <label for="dateOfOnset">Date of onset</label>
+    <div class="date"><input type="text" id="dateOfOnset" name="dateOfOnset" placeholder="DD-MMM-YYYY" /><button type="button" aria-label="Open calendar">📅</button><input type="date" tabindex="-1" aria-hidden="true" /></div>
+  </div>
+</template>
+
+<template id="by-duration">
+  <div class="row duration">
+    <div class="field" style="flex:0 0 auto"><label for="duration">Duration</label><input type="text" id="duration" name="duration" inputmode="numeric" /></div>
+    <div class="field" style="flex:0 0 auto"><label for="durationUnit">Unit</label>
+      <select id="durationUnit" name="durationUnit">
+        <option value="">Select One</option>
+        <option>days ago</option><option>weeks ago</option><option>months ago</option><option>years ago</option>
+      </select>
+    </div>
+  </div>
+</template>
+
+<template id="referral">
+  <p class="hint">Please provide details of the referral doctor and we will contact you for a copy of the referral letter.</p>
+  <div class="field">
+    <label for="referralDoctorDetails">Referral doctor details</label>
+    <textarea id="referralDoctorDetails" name="referralDoctorDetails" maxlength="500"></textarea>
+    <div class="counter">0 / 500</div>
+  </div>
+</template>
+
+<template id="comorbidities">
+  <h2>Comorbidity</h2>
+  <div id="comorbidity-list"></div>
+  <button type="button" class="add" data-add="comorbidity">+ Add another comorbidity</button>
+</template>
+
+<template id="step-4">
+  <h1>Requested fees</h1>
+  <ul class="placeholder">
+    <li>Total bill amount and quantity of dispensed drugs should be for full treatment cycle</li>
+    <li>All fees to be listed with GST</li>
+  </ul>
+  <h2>Surgery fees</h2>
+  <p class="placeholder">Not recreated: the doctor fills fees in by hand.</p>
+  <div class="actions">
+    <button type="button" class="back" data-go="3">Back</button>
+    <button type="button" class="next" disabled>Next</button>
+  </div>
+</template>
+
+<script>
+  // Options seen in the recording are first, verbatim; the rest are samples.
+  const ICD10 = [
+    "M4317 - Spondylolisthesis, lumbosacral region",
+    "M4800 - Spinal stenosis, multiple sites in spine",
+    "M4316 - Spondylolisthesis, lumbar region",
+    "M4806 - Spinal stenosis, lumbar region",
+    "M4807 - Spinal stenosis, lumbosacral region",
+    "M511 - Lumbar and other intervertebral disc disorders with radiculopathy",
+    "M5116 - Radiculopathy, lumbar region",
+    "M544 - Lumbago with sciatica",
+    "M545 - Low back pain",
+    "M171 - Other primary gonarthrosis",
+    "M751 - Rotator cuff syndrome",
+    "G560 - Carpal tunnel syndrome",
+    "K8020 - Calculus of gallbladder without cholecystitis",
+    "K409 - Unilateral or unspecified inguinal hernia",
+    "H259 - Senile cataract, unspecified",
+    "I2510 - Atherosclerotic heart disease of native coronary artery",
+    "N200 - Calculus of kidney",
+  ];
+  const COMORBIDITIES = [
+    "CHRONIC ISCHAEMIC HEART DISEASE",
+    "Cardiovascular Disease",
+    "Cerebrovascular Disease / Stroke",
+    "Hypertension",
+    "Hyperlipidaemia",
+    "Diabetes Mellitus",
+    "Chronic Kidney Disease",
+    "Chronic Obstructive Pulmonary Disease",
+    "Asthma",
+    "Cancer",
+    "Others",
+  ];
+  const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+  const main = document.getElementById("main");
+  const clone = (id) => document.getElementById(id).content.cloneNode(true);
+
+  function showStep(n) {
+    // Same URL throughout, as on the portal: only the main area changes.
+    main.replaceChildren(clone(`step-${n}`));
+    document.querySelectorAll("nav.steps li[data-nav]").forEach((li) => {
+      const at = Number(li.dataset.nav);
+      li.className = at < n ? "done" : at === n ? "current" : "";
+      li.querySelector(".dot").textContent = at === n ? String(n) : "";
+    });
+    if (n === 3) {
+      addEntry("diagnosis");
+      wire(main);
+    }
+    window.scrollTo(0, 0);
+  }
+
+  function addEntry(kind) {
+    const list = document.getElementById(kind === "diagnosis" ? "diagnoses" : "comorbidity-list");
+    const entry = clone(`${kind}-entry`).firstElementChild;
+    const select = entry.querySelector("select");
+    for (const text of kind === "diagnosis" ? ICD10 : COMORBIDITIES) {
+      select.append(new Option(text, text));
+    }
+    list.append(entry);
+    renumber(list, kind);
+    wire(entry);
+  }
+
+  function renumber(list, kind) {
+    [...list.children].forEach((entry, i) => {
+      const n = i + 1;
+      entry.querySelector(".n").textContent = n;
+      entry.querySelectorAll("[data-name]").forEach((el) => {
+        el.name = `${kind}s[${i}].${el.dataset.name}`;
+        el.id = `${kind}${n}_${el.dataset.name}`;
+        const label = el.closest(".field").querySelector("label");
+        if (label) label.htmlFor = el.id;
+      });
+    });
+  }
+
+  function mount(slotId, templateId) {
+    const slot = document.getElementById(slotId);
+    slot.replaceChildren(templateId ? clone(templateId) : "");
+    wire(slot);
+  }
+
+  function formatDate(iso) {
+    const [y, m, d] = iso.split("-");
+    return `${d}-${MONTHS[Number(m) - 1]}-${y}`;
+  }
+
+  function wire(root) {
+    root.querySelectorAll(".date").forEach((box) => {
+      if (box.dataset.wired) return;
+      box.dataset.wired = "1";
+      const [text, button, picker] = box.querySelectorAll("input[type=text], button, input[type=date]");
+      button.addEventListener("click", () => picker.showPicker?.());
+      picker.addEventListener("change", () => {
+        if (!picker.value) return;
+        text.value = formatDate(picker.value);
+        text.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    });
+    root.querySelectorAll("textarea").forEach((area) => {
+      const counter = area.parentElement.querySelector(".counter");
+      const update = () => { if (counter) counter.textContent = `${area.value.length} / 500`; };
+      area.addEventListener("input", update);
+      update();
+    });
+  }
+
+  main.addEventListener("change", (e) => {
+    const t = e.target;
+    if (t.name === "onsetOfSymptoms") mount("onset-detail", t.value === "By date" ? "by-date" : "by-duration");
+    if (t.name === "referralLetter") mount("referral-detail", t.value === "Yes" ? "referral" : null);
+    if (t.name === "majorComorbidities") {
+      if (t.value === "Yes") {
+        mount("comorbidity-section", "comorbidities");
+        addEntry("comorbidity");
+      } else {
+        mount("comorbidity-section", null);
+      }
+    }
+  });
+
+  main.addEventListener("click", (e) => {
+    const t = e.target.closest("button");
+    if (!t) return;
+    if (t.dataset.add) addEntry(t.dataset.add);
+    if (t.classList.contains("delete")) {
+      const list = t.closest("#diagnoses, #comorbidity-list");
+      t.closest(".entry").remove();
+      renumber(list, list.id === "diagnoses" ? "diagnosis" : "comorbidity");
+    }
+    if (t.dataset.go) showStep(Number(t.dataset.go));
+  });
+
+  showStep(3);
+</script>
+</body>
+</html>
