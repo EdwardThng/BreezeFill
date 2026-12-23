@@ -116,11 +116,22 @@
     },
     {
       "id": "doctor_details",
+      "practitioner": ["full_name", "clinic_address"],
       "label": "Your name, address and qualification",
       "pdf_field_name": "Name Address and Qualification of DoctorSurgeon",
       "type": "text",
       "source": "llm",
       "description": "Attending doctor's name, address and qualification, if stated in the notes"
+    },
+    {
+      "id": "doctor_signature",
+      "label": "Signature of doctor / surgeon",
+      "pdf_field_name": "Signature of DoctorSurgeon",
+      "type": "text",
+      "source": "manual",
+      "signature": true,
+      "practitioner": ["signature"],
+      "box": { "page": 3, "x": 24, "y": 706, "w": 255, "h": 34 }
     }
   ]
 }
