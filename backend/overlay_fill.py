@@ -26,7 +26,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field
 from pypdf import PdfReader, PdfWriter
-from reportlab.lib.utils import simpleSplit
+from reportlab.lib.utils import ImageReader, simpleSplit
 from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.pdfgen import canvas
 
@@ -225,6 +225,35 @@ def overlay_fill(
             buffer.seek(0)
             page.merge_page(PdfReader(buffer).pages[0])
 
+    out = io.BytesIO()
+    writer.write(out)
+    return out.getvalue()
+
+
+def stamp_signature(pdf: bytes, boxes: list[FieldBox], png: bytes) -> bytes:
+    """Draw the doctor's signature into each box they signed, keeping its shape.
+
+    Runs on the FILLED PDF, either kind: a fillable form's signature field
+    needs a certificate, so the picture is drawn on the page instead.
+    """
+    writer = PdfWriter(clone_from=PdfReader(io.BytesIO(pdf)))
+    image = ImageReader(io.BytesIO(png))
+    for index, page in enumerate(writer.pages, start=1):
+        here = [b for b in boxes if b.page == index]
+        if not here:
+            continue
+        left, bottom = float(page.mediabox.left), float(page.mediabox.bottom)
+        width, height = float(page.mediabox.width), float(page.mediabox.height)
+        buffer = io.BytesIO()
+        c = canvas.Canvas(buffer, pagesize=(width, height))
+        for box in here:
+            c.drawImage(
+                image, left + box.x, bottom + height - box.y - box.h, box.w, box.h,
+                mask="auto", preserveAspectRatio=True, anchor="c",
+            )
+        c.save()
+        buffer.seek(0)
+        page.merge_page(PdfReader(buffer).pages[0])
     out = io.BytesIO()
     writer.write(out)
     return out.getvalue()
