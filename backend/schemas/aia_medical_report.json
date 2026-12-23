@@ -766,6 +766,14 @@
       "signature": true,
       "practitioner": ["signature"],
       "box": { "page": 7, "x": 118, "y": 563, "w": 165, "h": 38 }
+    },
+    {
+      "id": "attending_doctor_date",
+      "label": "Date signed (DD/MM/YY)",
+      "type": "text",
+      "source": "manual",
+      "practitioner": ["sign_date"],
+      "box": { "page": 7, "x": 118, "y": 610, "w": 165, "h": 12 }
     }
   ]
 }
