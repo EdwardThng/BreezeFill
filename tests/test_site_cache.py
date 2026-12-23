@@ -21,6 +21,7 @@ from fastapi.testclient import TestClient
 sys.path.insert(0, str(Path(__file__).parent))
 
 import main
+from test_account_routes import FakeAccounts
 
 FIXED_MTIME = 1540000000  # what every file on a Vercel deploy reports
 
@@ -124,3 +125,33 @@ def test_a_missing_file_is_a_plain_404_not_the_page(tmp_path: Path) -> None:
         response = client.get(path)
         assert response.status_code == 404, path
         assert "<script" not in response.text, path
+
+
+def test_every_screen_opens_as_a_page_in_a_browser(tmp_path: Path, monkeypatch) -> None:
+    # /account is a screen AND a data route. Opened or refreshed, it showed the
+    # route's {"detail":"Sign in first."} (found 2026-12-24).
+    _site(tmp_path)
+    monkeypatch.setattr(main, "FRONTEND_DIR", tmp_path)
+    client = TestClient(main.app)
+    page = client.get("/account", headers={"Accept": "text/html,application/xhtml+xml,*/*;q=0.8"})
+    assert page.status_code == 200
+    assert page.headers["content-type"].startswith("text/html")
+    assert "<script" in page.text
+    # One address, two answers: no cache may hand the page to the data call.
+    assert "accept" in page.headers["vary"].lower()
+    assert page.headers["cache-control"] == "no-store"
+    # No other screen may be shadowed by a route.
+    routes = {getattr(r, "path", None) for r in main.app.routes}
+    assert {s for s in main.SiteFiles.SCREENS if f"/{s}" in routes} == {"account"}
+
+
+def test_the_sites_own_account_call_still_gets_data(tmp_path: Path, monkeypatch) -> None:
+    _site(tmp_path)
+    monkeypatch.setattr(main, "FRONTEND_DIR", tmp_path)
+    client = TestClient(main.app)
+    monkeypatch.setattr(main, "_ACCOUNTS", FakeAccounts())
+    refused = client.get("/account", headers={"Accept": "*/*"})
+    assert (refused.status_code, refused.json()) == (401, {"detail": "Sign in first."})
+    # A token always means data, whatever the caller says it accepts.
+    held = client.get("/account", headers={"Accept": "text/html", "Authorization": "Bearer x"})
+    assert not held.headers["content-type"].startswith("text/html")
