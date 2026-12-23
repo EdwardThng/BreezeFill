@@ -274,6 +274,25 @@ class TestAnUploadedFormIsAnOrdinaryForm:
         assert response.headers["content-type"] == "application/pdf"
         assert response.content.startswith(b"%PDF-")
 
+    def test_a_radio_answer_is_written_as_the_option_chosen(self, bank, no_model) -> None:
+        # 2026-12-23: "Yes" on an uploaded No/Yes radio question went on the
+        # PDF as "No" — the group was filled as a checkbox, first state wins.
+        import io
+
+        from pypdf import PdfReader
+        from radio_pdf import radio_form_pdf
+
+        uploaded = client.post("/forms/upload", json={"pdf_base64": b64(radio_form_pdf())}).json()
+        referral = [f for f in uploaded["fields"] if f["options"] == ["No", "Yes"]]
+        assert len(referral) == 1
+
+        response = client.post(
+            f"/forms/{uploaded['form_id']}/pdf",
+            json={"values": {referral[0]["id"]: "Yes"}},
+        )
+        assert response.status_code == 200
+        assert PdfReader(io.BytesIO(response.content)).get_fields()["Radio_Referral"]["/V"] == "/Yes"
+
     def test_a_fill_for_a_form_no_longer_in_the_bank_says_so(self, bank, no_model) -> None:
         uploaded = client.post(
             "/forms/upload", json={"pdf_base64": b64(not_curated(DEV_PDF.read_bytes()))}
