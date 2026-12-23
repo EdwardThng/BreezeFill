@@ -132,7 +132,7 @@ function loadPanel() {
     },
     scripting: { executeScript: vi.fn().mockResolvedValue([]) },
     // The ONE thing this extension persists. `storageWrites` records every
-    // call so a test can assert that nothing but the licence ever lands here.
+    // call so a test can assert that nothing but the sign-in token ever lands here.
     storage: {
       local: {
         get: vi.fn(async (key) => ({ ...(storageBacking[key] !== undefined ? { [key]: storageBacking[key] } : {}) })),
@@ -3441,178 +3441,173 @@ describe("the screen where answers are checked", () => {
 });
 
 /**
- * The subscription.
+ * Signing in, with the email and password of the doctor's BreezeFill account.
  *
- * chrome.storage exists in this extension for one string. The tests that
- * matter are the ones that keep it that way, and the one that keeps the panel
- * from claiming to know something only the server can know.
+ * chrome.storage holds one string, the token that keeps them signed in. The
+ * tests that matter keep it that way: never the password, never the note.
  */
-describe("the licence key", () => {
+describe("signing in", () => {
   const settleLoad = async () => {
     await settle();
     await settle();
   };
+  const session = (n) => ({ access_token: `at-${n}`, refresh_token: `rt-${n}`, expires_in: 3600 });
+  const calls = (path) => globalThis.fetch.mock.calls.filter((c) => String(c[0]).endsWith(path));
+  const sent = (path) => calls(path).map((c) => c[1].headers.Authorization);
 
-  test("is restored from storage when the panel opens", async () => {
-    storageBacking.licence = "eyJzdWIiOiJzdWJfMSJ9.sig";
-    loadPanel();
-    await settleLoad();
-
-    expect($("licence-key").value).toBe("eyJzdWIiOiJzdWJfMSJ9.sig");
-    expect($("licence-box").dataset.state).toBe("set");
-  });
-
-  test("rides with a mapping request as a bearer token", async () => {
-    // The header `_require_licence` reads. Sent whether or not the gate is on,
-    // so switching FORMFILL_REQUIRE_LICENCE on does not need every panel in
-    // the field to update first.
-    storageBacking.licence = "tok_abc";
-    const panel = loadPanel();
-    await settleLoad();
-    $("paste").value = NOTE;
-    $("full-name").value = "Chua Beng Huat";
-    $("nric").value = "S7211043C";
-    $("dob").value = "1972-11-04";
-    $("insurer").value = "AIA";
-    await panel.onMap();
-
-    const call = globalThis.fetch.mock.calls.find((c) => String(c[0]).endsWith("/map-redacted"));
-    expect(call[1].headers.Authorization).toBe("Bearer tok_abc");
-  });
-
-  test("and is simply absent when there is none", async () => {
-    // No empty `Bearer `, which reads to a server as a malformed credential
-    // rather than as no credential.
-    const panel = loadPanel();
-    await settleLoad();
-    $("paste").value = NOTE;
-    $("full-name").value = "Chua Beng Huat";
-    $("nric").value = "S7211043C";
-    $("dob").value = "1972-11-04";
-    $("insurer").value = "AIA";
-    await panel.onMap();
-
-    const call = globalThis.fetch.mock.calls.find((c) => String(c[0]).endsWith("/map-redacted"));
-    expect("Authorization" in call[1].headers).toBe(false);
-  });
-
-  test("typing one saves it, trimmed", async () => {
-    loadPanel();
-    await settleLoad();
-    $("licence-key").value = "  tok_pasted  ";
-    $("licence-key").dispatchEvent(new Event("input", { bubbles: true }));
-    await settle();
-
-    expect(storageBacking.licence).toBe("tok_pasted");
-  });
-
-  test("clearing it removes it from disk rather than storing an empty string", async () => {
-    storageBacking.licence = "tok_old";
-    loadPanel();
-    await settleLoad();
-    $("licence-key").value = "";
-    $("licence-key").dispatchEvent(new Event("input", { bubbles: true }));
-    await settle();
-
-    expect("licence" in storageBacking).toBe(false);
-  });
-
-  test("NOTHING but the licence is ever written to disk", async () => {
-    // The guard on the whole arrangement. The ban on chrome.storage was about
-    // the consultation note, and this is the assertion that keeps the
-    // exception from widening into the thing it was protecting against.
-    const panel = loadPanel();
-    await settleLoad();
-    $("licence-key").value = "tok_x";
-    $("licence-key").dispatchEvent(new Event("input", { bubbles: true }));
-    $("paste").value = NOTE;
-    $("full-name").value = "Chua Beng Huat";
-    $("nric").value = "S7211043C";
-    $("dob").value = "1972-11-04";
-    $("insurer").value = "AIA";
-    await panel.onMap();
-    await settle();
-
-    for (const write of storageWrites) {
-      expect(Object.keys(write)).toEqual(
-        expect.arrayContaining([expect.stringMatching(/^(licence|removed)$/)]),
-      );
-      expect(Object.keys(write)).toHaveLength(1);
-    }
-    const written = JSON.stringify(storageWrites);
-    expect(written).not.toContain("Chua Beng Huat");
-    expect(written).not.toContain("S7211043C");
-    expect(written).not.toContain("tonsillitis");
-  });
-
-  test("a storage failure does not stop the panel opening", async () => {
-    // An older Chrome, a denied permission, a corrupted profile. None of them
-    // is a reason to refuse to render a panel the doctor can still type into.
-    loadPanel();
-    chrome.storage.local.get.mockRejectedValueOnce(new Error("no storage"));
-    await settleLoad();
-
-    expect($("licence-key")).not.toBeNull();
-    expect($("h-page")).not.toBeNull();
-  });
-
-  test("the box is not shown to a doctor, key or no key", async () => {
-    // The owner's call (2026-12-04): the panel should be as simple as it can
-    // be, and a subscription box is not something a doctor needs to look at.
-    loadPanel();
-    await settleLoad();
-    expect($("licence-box").hidden).toBe(true);
-
-    storageBacking.licence = "tok_saved";
-    loadPanel();
-    await settleLoad();
-    expect($("licence-box").hidden).toBe(true);
-    // Hidden is not discarded: the saved key still rides on every mapping.
-    expect($("licence-key").value).toBe("tok_saved");
-  });
-
-  test("a mapping refused for want of a licence brings the box out", async () => {
-    // The one moment a doctor needs it: without this they would be refused
-    // with nowhere to put the key the refusal is asking for.
-    routes["/map-redacted"] = () => respond({}, false, 402);
-    const panel = loadPanel();
-    await settleLoad();
+  const claim = () => {
     $("paste").value = "Patient: Chua Beng Huat\n\nWard class B1.";
     $("full-name").value = "Chua Beng Huat";
     $("nric").value = "S7211043C";
     $("dob").value = "1972-11-04";
-    await panel.onMap();
+  };
+  const signIn = async () => {
+    $("signin-open").click();
+    $("signin-login").value = " drtan ";
+    $("signin-password").value = "correct-horse";
+    $("signin-form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await settleLoad();
+  };
 
-    expect($("licence-box").hidden).toBe(false);
-    expect($("licence-box").open).toBe(true);
-    expect($("map-status").textContent).toMatch(/licence key/i);
+  beforeEach(() => {
+    routes["/auth/login"] = () => respond(session(1));
+    routes["/auth/refresh"] = () => respond(session(2));
+    routes["/auth/logout"] = () => respond(null, true, 204);
   });
 
-  test("with no licence, a mapping is a free-trial form; with one, it is not", async () => {
-    // 2026-12-21: three free forms per network, counted by the server only
-    // when the panel says it is on the trial — so installs that predate this
-    // are never limited, and a licensed one never spends trial forms.
-    const sentHeaders = async () => {
-      const panel = loadPanel();
-      await settleLoad();
-      $("paste").value = "Patient: Chua Beng Huat\n\nWard class B1.";
-      $("full-name").value = "Chua Beng Huat";
-      $("nric").value = "S7211043C";
-      $("dob").value = "1972-11-04";
-      await panel.onMap();
-      const call = globalThis.fetch.mock.calls.filter((c) => String(c[0]).endsWith("/map-redacted")).pop();
-      return call[1].headers;
-    };
+  test("there is no licence key anywhere in the panel", async () => {
+    storageBacking.licence = "tok_old";
+    loadPanel();
+    await settleLoad();
+    expect(document.body.textContent).not.toMatch(/licen[cs]e/i);
+    expect(document.querySelector("[id*=licence]")).toBeNull();
+    // One saved by an older build is cleared off the disk.
+    expect("licence" in storageBacking).toBe(false);
+  });
 
-    const trial = await sentHeaders();
-    expect(trial["X-BreezeFill-Trial"]).toBe("1");
-    expect(trial.Authorization).toBeUndefined();
+  test("email or username and password sign in, and mapping carries the session", async () => {
+    const panel = loadPanel();
+    await settleLoad();
+    expect($("signin-box").hidden).toBe(true);
+    await signIn();
+    expect(JSON.parse(calls("/auth/login")[0][1].body)).toEqual({ login: "drtan", password: "correct-horse" });
+    expect($("signin-form").hidden).toBe(true);
+    expect($("signin-done").hidden).toBe(false);
 
-    storageBacking.licence = "tok_paid";
-    globalThis.fetch.mockClear();
-    const licensed = await sentHeaders();
-    expect(licensed["X-BreezeFill-Trial"]).toBeUndefined();
-    expect(licensed.Authorization).toBe("Bearer tok_paid");
+    claim();
+    await panel.onMap();
+    expect(sent("/map-redacted")).toEqual(["Bearer at-1"]);
+  });
+
+  test("the password is never kept, and only the token reaches the disk", async () => {
+    const panel = loadPanel();
+    await settleLoad();
+    await signIn();
+    claim();
+    await panel.onMap();
+    await settle();
+    expect($("signin-password").value).toBe("");
+    expect(storageBacking).toEqual({ session: "rt-1" });
+    for (const write of storageWrites) {
+      expect(Object.keys(write)).toHaveLength(1);
+      expect(Object.keys(write)[0]).toMatch(/^(session|removed)$/);
+    }
+    const written = JSON.stringify(storageWrites);
+    for (const never of ["correct-horse", "drtan", "Chua Beng Huat", "S7211043C", "Ward class"]) {
+      expect(written).not.toContain(never);
+    }
+  });
+
+  test("still signed in when the panel opens again", async () => {
+    storageBacking.session = "rt-1";
+    const panel = loadPanel();
+    await settleLoad();
+    claim();
+    await panel.onMap();
+    expect(JSON.parse(calls("/auth/refresh")[0][1].body)).toEqual({ refresh_token: "rt-1" });
+    expect(sent("/map-redacted")).toEqual(["Bearer at-2"]);
+    // Each refresh spends the old token, so the new one has to be the one kept.
+    expect(storageBacking.session).toBe("rt-2");
+  });
+
+  test("the token another window has since renewed is the one used", async () => {
+    storageBacking.session = "rt-1";
+    const panel = loadPanel();
+    await settleLoad();
+    storageBacking.session = "rt-other-window";
+    claim();
+    await panel.onMap();
+    expect(JSON.parse(calls("/auth/refresh")[0][1].body)).toEqual({ refresh_token: "rt-other-window" });
+  });
+
+  test("a wrong password says so and keeps nothing", async () => {
+    routes["/auth/login"] = () => respond({ detail: "x" }, false, 401);
+    loadPanel();
+    await settleLoad();
+    await signIn();
+    expect($("signin-status").textContent).toMatch(/wrong/i);
+    expect($("signin-form").hidden).toBe(false);
+    expect(storageBacking).toEqual({});
+  });
+
+  test("signed out, a mapping carries no credential at all", async () => {
+    // No empty `Bearer `: the server reads no header as the free trial.
+    const panel = loadPanel();
+    await settleLoad();
+    claim();
+    await panel.onMap();
+    expect("Authorization" in calls("/map-redacted")[0][1].headers).toBe(false);
+    expect(calls("/auth/refresh")).toHaveLength(0);
+  });
+
+  test("a session the server has ended asks for the password, and sends no note", async () => {
+    // Never quietly on to the free trial: the doctor pays, and should be told.
+    storageBacking.session = "rt-dead";
+    routes["/auth/refresh"] = () => respond({}, false, 401);
+    const panel = loadPanel();
+    await settleLoad();
+    claim();
+    await panel.onMap();
+    expect(calls("/map-redacted")).toHaveLength(0);
+    expect($("map-status").textContent).toMatch(/sign in again/i);
+    expect($("signin-box").hidden).toBe(false);
+    expect($("signin-form").hidden).toBe(false);
+    expect("session" in storageBacking).toBe(false);
+  });
+
+  test("a server that is only down does not sign the doctor out", async () => {
+    storageBacking.session = "rt-1";
+    routes["/auth/refresh"] = () => respond({}, false, 503);
+    const panel = loadPanel();
+    await settleLoad();
+    claim();
+    await panel.onMap();
+    expect(calls("/map-redacted")).toHaveLength(0);
+    expect(storageBacking.session).toBe("rt-1");
+    expect($("map-status").textContent).toMatch(/try again/i);
+  });
+
+  test("a token refused mid-use is renewed once and the mapping sent again", async () => {
+    const panel = loadPanel();
+    await settleLoad();
+    await signIn();
+    let n = 0;
+    routes["/map-redacted"] = () =>
+      n++ ? respond({ form_id: "__live__", fields: [] }) : respond({}, false, 401);
+    claim();
+    await panel.onMap();
+    expect(sent("/map-redacted")).toEqual(["Bearer at-1", "Bearer at-2"]);
+  });
+
+  test("signing out forgets the token here and on the server", async () => {
+    loadPanel();
+    await settleLoad();
+    await signIn();
+    $("signout").click();
+    await settleLoad();
+    expect(sent("/auth/logout")).toEqual(["Bearer at-1"]);
+    expect(storageBacking).toEqual({});
+    expect($("signin-form").hidden).toBe(false);
   });
 
   test("the free forms left are shown after a trial mapping", async () => {
@@ -3620,54 +3615,51 @@ describe("the licence key", () => {
       respond({ form_id: "__live__", fields: [] }, true, 200, { "x-trial-used": "1", "x-trial-limit": "3" });
     const panel = loadPanel();
     await settleLoad();
-    $("paste").value = "Patient: Chua Beng Huat\n\nWard class B1.";
-    $("full-name").value = "Chua Beng Huat";
-    $("nric").value = "S7211043C";
-    $("dob").value = "1972-11-04";
+    claim();
     await panel.onMap();
     expect($("map-status").textContent).toMatch(/2 of 3 free forms left/i);
   });
 
-  test("a used-up trial says so and points to subscribing", async () => {
+  test("a used-up trial points to subscribing and brings the sign-in out", async () => {
     routes["/map-redacted"] = () => respond({}, false, 402);
     const panel = loadPanel();
     await settleLoad();
-    $("paste").value = "Patient: Chua Beng Huat\n\nWard class B1.";
-    $("full-name").value = "Chua Beng Huat";
-    $("nric").value = "S7211043C";
-    $("dob").value = "1972-11-04";
+    claim();
     await panel.onMap();
     expect($("map-status").textContent).toMatch(/3 free forms/i);
     expect($("map-status").textContent).toMatch(/breezefill\.com\/get/i);
-    expect($("licence-box").hidden).toBe(false);
+    expect($("signin-box").hidden).toBe(false);
+    expect($("signin-box").open).toBe(true);
   });
 
-  test("a subscriber can paste their key before ever being refused", async () => {
-    // With the free trial (2026-12-21) a doctor holding a key would otherwise
-    // spend three trial forms before the box came out. One quiet link on the
-    // first step; the box itself stays hidden until asked for.
-    loadPanel();
+  test("a signed-in account with no subscription is told that instead", async () => {
+    routes["/map-redacted"] = () => respond({}, false, 402);
+    const panel = loadPanel();
     await settleLoad();
-    expect($("licence-box").hidden).toBe(true);
-    $("have-licence").click();
-    expect($("licence-box").hidden).toBe(false);
-    expect($("licence-box").open).toBe(true);
+    await signIn();
+    claim();
+    await panel.onMap();
+    expect($("map-status").textContent).toMatch(/no active subscription/i);
+  });
+
+  test("a storage failure does not stop the panel opening or signing in", async () => {
+    loadPanel();
+    chrome.storage.local.get.mockRejectedValue(new Error("no storage"));
+    chrome.storage.local.set.mockRejectedValue(new Error("no storage"));
+    await settleLoad();
+    expect($("h-page")).not.toBeNull();
+    await signIn();
+    expect($("signin-done").hidden).toBe(false);
   });
 
   test("it never claims the subscription is valid", async () => {
-    // The panel cannot know that — only the server can, and only when it maps.
-    // A green "subscription active" that turns out to be a lapsed subscription
-    // the moment a doctor presses Fill is worse than saying nothing.
-    storageBacking.licence = "tok_whatever";
+    // The panel cannot know that; only the server can, and only when it maps.
+    storageBacking.session = "rt-1";
     loadPanel();
     await settleLoad();
-
-    const note = $("licence-note").textContent;
-    expect(note).not.toMatch(/active|valid|verified|subscribed/i);
-    expect(note).toMatch(/checked when you map/i);
+    expect($("signin-done").textContent).not.toMatch(/active|valid|verified|subscribed/i);
   });
 });
-
 
 describe("the fork between a portal form and a PDF", () => {
   /**
@@ -3772,7 +3764,7 @@ describe("the fork between a portal form and a PDF", () => {
   });
 
   test("neither answer is written to storage", async () => {
-    // chrome.storage holds the licence key and nothing else. A doctor who does
+    // chrome.storage holds the sign-in token and nothing else. A doctor who does
     // portals on Monday and PDFs on Tuesday is the ordinary case, so there is
     // nothing here worth remembering even if the rule allowed it.
     loadPanel();
