@@ -14,7 +14,6 @@ import { STORE_URL } from "./landing/config";
 import { Arrow } from "./landing/Hero";
 import Logo from "./landing/Logo";
 import WindMark from "./landing/WindMark";
-import { LicenceKey } from "./Subscribe";
 
 /**
  * Accounts and the free trial, in the /get page's world: one sky tile, the
@@ -23,8 +22,8 @@ import { LicenceKey } from "./Subscribe";
  * Five screens, all small (/signup and /details are in Onboarding.tsx):
  *   /try      email -> emailed code -> the claim app, three free forms
  *   /signin   username or email + password, and a forgotten-password form
- *   /account  who is signed in, the licence key or the trial count
- *   /install  straight after onboarding: the extension, and the key it asks for
+ *   /account  who is signed in, and the trial count
+ *   /install  straight after onboarding: the extension
  *   /reset    the new-password form the reset email links to
  *
  * What is stored is about the doctor, never a patient: see
@@ -235,7 +234,7 @@ export function SignInPage() {
   }
 
   return (
-    <Shell title="Sign in." lede={<p>Your BreezeFill account, and your licence key.</p>}>
+    <Shell title="Sign in." lede={<p>The same account works here and in the extension.</p>}>
       {forgot ? (
         <form className="account-form" onSubmit={reset}>
           <h2>Reset your password</h2>
@@ -354,15 +353,13 @@ export function AccountPage() {
       lede={<p>{account.email}</p>}
     >
       <div className="account-form">
-        {account.paid && account.licence ? (
+        {account.paid ? (
           <>
             <h2>Your subscription is active</h2>
             <p>
-              <strong>Your licence key.</strong> Paste it into the BreezeFill
-              panel when it asks. It is a credential: anyone holding it can fill
-              claims on your subscription.
+              In the BreezeFill extension, sign in with this same email and
+              password.
             </p>
-            <LicenceKey value={account.licence} />
             <a className="act act-navy" href="/app">
               Fill a PDF form
               <Arrow />
@@ -410,7 +407,7 @@ export function AccountPage() {
 
 /** One thing to do next. Everything else about the account is at /account. */
 export function InstallPage() {
-  const [licence, setLicence] = useState("");
+  const [paid, setPaid] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -419,8 +416,8 @@ export function InstallPage() {
       .then((found) => {
         if (!live) return;
         if (!found) go("/signin");
-        else if (!found.licence) go("/account");
-        else setLicence(found.licence);
+        else if (!found.paid) go("/account");
+        else setPaid(true);
       })
       .catch((e) => live && setError(errorText(e)));
     return () => {
@@ -439,19 +436,16 @@ export function InstallPage() {
       }
     >
       <div className="account-form">
-        {licence ? (
+        {paid ? (
           <>
-            {/* A new tab, so the key stays open to copy. */}
             <a className="act act-navy" href={STORE_URL} target="_blank" rel="noopener noreferrer">
               Get it on the Chrome Web Store
               <Arrow />
             </a>
             <p>
-              <strong>Your licence key.</strong> Paste it into the BreezeFill
-              panel when it asks. It is a credential: anyone holding it can fill
-              claims on your subscription.
+              Then open it and sign in with <strong>the email and password you
+              just made</strong>.
             </p>
-            <LicenceKey value={licence} />
           </>
         ) : (
           <p className={error ? "get-error" : "get-note"}>{error || "Loading…"}</p>
