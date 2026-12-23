@@ -15,8 +15,9 @@ turned down).
   is in `form_layout._OWN_LABELS`, and it is held for a click.
 - NOT built: the extension does not use these details yet (the local-copy
   question below is still open); an uploaded form has no signature box, because
-  the intake prompts leave signature lines out; the date beside a signature is
-  still written by hand.
+  the intake prompts leave signature lines, and the date beside them, out.
+- The date beside the doctor's signature fills with today's (`sign_date`, the
+  browser's clock), whether they sign by click or by hand.
 
 **Status update 2026-12-21 — the trial changed: no sign-up, no download.** The
 owner's call: one button on the landing page lets anyone try the whole product
