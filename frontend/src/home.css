@@ -2254,45 +2254,6 @@ html:has(.home) {
   transform: none;
 }
 
-.home .licence-row {
-  display: flex;
-  align-items: stretch;
-  gap: 8px;
-  width: 100%;
-}
-
-.home .licence-key {
-  flex: 1;
-  min-width: 0;
-  padding: 12px 14px;
-  border: 1.5px solid var(--navy);
-  border-radius: 12px;
-  background: var(--sky-wash);
-  font-family: var(--mono);
-  font-size: 0.82rem;
-  overflow-wrap: anywhere;
-  color: var(--ink);
-}
-
-.home button.licence-copy {
-  flex: none;
-  padding: 0 18px;
-  border-radius: 12px;
-  background: var(--navy);
-  color: #fff;
-  font-weight: 650;
-  font-size: 0.9rem;
-  transition:
-    box-shadow 0.3s var(--ease-out),
-    transform 0.3s var(--ease-out);
-}
-
-.home button.licence-copy:hover:not(:disabled) {
-  background: var(--navy);
-  box-shadow: 0 10px 20px -12px rgba(10, 34, 56, 0.7);
-  transform: translateY(-1px);
-}
-
 .home .install-steps {
   display: grid;
   gap: 10px;
@@ -2332,11 +2293,6 @@ html:has(.home) {
   background: var(--sky-wash);
   font-family: var(--mono);
   font-size: 0.85em;
-}
-
-.home.get .licence-key {
-  padding: 12px 14px;
-  border-radius: 12px;
 }
 
 .home .get-honest {
@@ -2384,14 +2340,6 @@ html:has(.home) {
   .home .get-step {
     grid-template-columns: 1fr;
     gap: 12px;
-  }
-
-  .home .licence-row {
-    flex-direction: column;
-  }
-
-  .home button.licence-copy {
-    padding: 12px 18px;
   }
 }
 
