@@ -15,6 +15,12 @@ vi.mock("./signature", async (real) => ({
   readSignature: vi.fn(async () => "UE5H"),
 }));
 
+// As it will be once the store has a working copy.
+vi.mock("./landing/config", async (real) => ({
+  ...(await real<typeof import("./landing/config")>()),
+  STORE_READY: true,
+}));
+
 type Call = { url: string; method: string; body: Record<string, unknown> | null };
 let calls: Call[];
 let storage: Map<string, string>;
