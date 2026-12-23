@@ -89,7 +89,7 @@ describe("the free trial", () => {
     );
     vi.spyOn(globalThis, "fetch").mockImplementation(() =>
       reply(200, {
-        email: "doc@example.com", username: null, paid: false, licence: null,
+        email: "doc@example.com", username: null, paid: false,
         trial_used: 3, trial_limit: 3,
       }),
     );
@@ -106,7 +106,7 @@ describe("the free trial", () => {
     );
     vi.spyOn(globalThis, "fetch").mockImplementation(() =>
       reply(200, {
-        email: "doc@example.com", username: null, paid: false, licence: null,
+        email: "doc@example.com", username: null, paid: false,
         trial_used: 2, trial_limit: 3,
       }),
     );
@@ -136,19 +136,19 @@ describe("the install page, straight after onboarding", () => {
     render(<InstallPage />);
   };
 
-  test("the Chrome Web Store and the licence key, and nothing else to do", async () => {
-    signedIn({ paid: true, licence: "bf_synthetic" });
-    expect(await screen.findByText("bf_synthetic")).toBeDefined();
-    const store = screen.getByRole("link", { name: /chrome web store/i });
+  test("the Chrome Web Store, how to sign in, and nothing else to do", async () => {
+    signedIn({ paid: true });
+    const store = await screen.findByRole("link", { name: /chrome web store/i });
     expect(store.getAttribute("href")).toBe(STORE_URL);
-    // A new tab, so the key stays open to copy.
     expect(store.getAttribute("target")).toBe("_blank");
+    expect(document.body.textContent).toMatch(/email and password/i);
+    expect(document.body.textContent).not.toMatch(/licen[cs]e/i);
     expect(screen.queryByText(/PDF/)).toBeNull();
     expect(screen.queryByRole("button", { name: /sign out/i })).toBeNull();
   });
 
   test("an account that has not paid is not offered it", async () => {
-    signedIn({ paid: false, licence: null });
+    signedIn({ paid: false });
     await waitFor(() => expect(window.location.pathname).toBe("/account"));
     expect(screen.queryByRole("link", { name: /chrome web store/i })).toBeNull();
   });
