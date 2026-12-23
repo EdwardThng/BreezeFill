@@ -1626,6 +1626,7 @@
     },
     {
       "id": "physician_signature",
+      "practitioner": ["signature"],
       "type": "text",
       "source": "manual",
       "label": "Signature of physician / surgeon",
