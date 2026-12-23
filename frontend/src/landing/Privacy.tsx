@@ -16,7 +16,7 @@ const GUARANTEES = [
   },
   {
     // NOT "Nothing is stored. There is no database." — that was the copy until
-    // 2026-10-10 and it was already false: the extension saves a licence key,
+    // 2026-10-10 and it was already false: the extension saves a sign-in token,
     // and blank insurer forms are kept so the same form is not read twice. The
     // promise worth making is the patient one. privacy.html carries the same
     // correction and the two have to agree for the store listing.
@@ -31,7 +31,7 @@ const GUARANTEES = [
   },
   {
     title: "It cannot read your other tabs",
-    body: "No standing access to any site. It sees one page, once, because you clicked the BreezeFill icon on it. The only thing it saves on your computer is your licence key, so you are not retyping it between patients.",
+    body: "No standing access to any site. It sees one page, once, because you clicked the BreezeFill icon on it. The only thing it saves on your computer is what keeps you signed in, so you are not typing a password between patients.",
     art: "tabs",
   },
 ];
