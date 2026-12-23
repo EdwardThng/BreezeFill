@@ -27,26 +27,13 @@ listing has to survive a reviewer installing it and trying it.
 
 ## 0. What the `.zip` is
 
-> ### STOP — the zip on disk is STALE as of 2026-08-19
->
-> The file sitting in the repo root was built **2026-08-17 18:44**. The panel
-> was last changed **2026-08-18 21:37**. Verified by unzipping it:
->
-> | | packaged build | repo |
-> |---|---|---|
-> | The portal / PDF fork (`step-route`) | **absent** | present |
-> | The removed step counter (`step-counter`) | **still there** | gone |
->
-> Uploading it would ship a panel that does not match this repository, consume
-> the `0.3.0` version number, and restart the review clock on the wrong build.
-> **Rebuild with the command below before you touch the dashboard**, then
-> re-run the verification in section 0.1.
->
-> A version is consumed by an upload attempt even when the review rejects it,
-> so if `0.3.0` comes back as taken, cut `0.3.1` in `extension/manifest.json`,
-> the zip filename **and** `MIN_EXTENSION_VERSION` together.
+> **Updated 2026-12-24 for `0.4.0`**, which replaces the licence key with
+> signing in. The store still serves `0.2.1`. If `0.3.0` is sitting in review,
+> cancel it and upload `0.4.0` instead: `0.3.0` asks for a key that no longer
+> exists. When `0.4.0` goes live, set `PUBLISHED_EXTENSION_VERSION` in
+> `backend/main.py` and `STORE_READY` in `frontend/src/landing/config.ts`.
 
-`breezefill-store-v0.3.0.zip` in the repo root **is the extension itself** —
+`breezefill-store-v0.4.0.zip` in the repo root **is the extension itself** —
 the thing the store hosts and installs. It is not a screenshot bundle and not a
 backup. On the dashboard it goes in *"Upload new package"*, and everything else
 in this document is metadata wrapped around it.
@@ -56,8 +43,8 @@ file, and it must be **rebuilt rather than reused** whenever anything under
 `extension/` changes:
 
 ```bash
-cd extension && rm -f ../breezefill-store-v0.3.0.zip \
-  && zip -rX ../breezefill-store-v0.3.0.zip . -x "*.test.js" ".*" "__MACOSX*" "README.md"
+cd extension && rm -f ../breezefill-store-v0.4.0.zip \
+  && zip -rX ../breezefill-store-v0.4.0.zip . -x "*.test.js" ".*" "__MACOSX*" "README.md"
 ```
 
 Build it from **inside** `extension/`. Zipping the folder from outside nests
@@ -77,8 +64,8 @@ ships now, and the panel grew with it.
 Check it carries the build you think it does before uploading:
 
 ```bash
-unzip -l breezefill-store-v0.3.0.zip          # 22 files, manifest.json at root
-unzip -p breezefill-store-v0.3.0.zip manifest.json | grep version
+unzip -l breezefill-store-v0.4.0.zip          # 22 files, manifest.json at root
+unzip -p breezefill-store-v0.4.0.zip manifest.json | grep version
 ```
 
 **A version number is consumed by an upload even if the review rejects it —
@@ -98,7 +85,7 @@ uploading last attempt's package by mistake.
 
 | Dashboard field | File | State |
 |---|---|---|
-| Package | `breezefill-store-v0.3.0.zip` (repo root) | **Built 2026-08-17: 22 files, 121 KB.** Verified: `manifest.json` at root at `0.3.0`, no BOM on either JSON, every manifest- and runtime-referenced file present, all four icons matching their declared sizes, `panel.html`'s own references resolving, no test files, no README, no external URLs |
+| Package | `breezefill-store-v0.4.0.zip` (repo root) | **Rebuild before uploading.** Last verified 2026-08-17: `manifest.json` at root at `0.4.0`, no BOM on either JSON, every manifest- and runtime-referenced file present, all four icons matching their declared sizes, `panel.html`'s own references resolving, no test files, no README, no external URLs |
 | Store icon, 128×128 | `assets/logo/chrome-store-listing-128.png` | Ready. Upload it even though the manifest declares a 128 icon too — the manifest's is what Chrome draws in the browser, this is what the store page shows. Same file, two surfaces |
 | Small promo tile, 440×280 | `assets/logo/chrome-store-promo-440x280.png` | Ready. **Required** — the listing cannot be submitted without it |
 | Screenshots, 1280×800 | `~/Documents/breezefill-store/store-1280x800-*.png` | Four, ready |
@@ -172,7 +159,7 @@ PRIVACY
 - The patient's name, ID number, date of birth, phone, address and policy number are found by pattern matching inside your browser, never by an AI model, and removed from the consultation note there, before any of it leaves your computer. They are used as the dictionary the note is scrubbed against; the details themselves are never sent.
 - The de-identified text is sent to BreezeFill's server, which checks it again for anything shaped like an identifier. An AI checking pass then reads it for anything the patterns missed, and an AI model maps it onto the form's questions. The model that answers the form is never told who the patient is.
 - Nothing about a patient is stored. The service keeps no record of a claim after the request that carried it.
-- The extension requests no access to any website until you click its icon on the tab you want filled, and the only thing it writes to disk is your subscription licence key — no part of a consultation note ever is.
+- The extension requests no access to any website until you click its icon on the tab you want filled, and the only thing it writes to disk is a token that keeps you signed in — no part of a consultation note ever is.
 
 Full privacy policy: https://breezefill.com/privacy
 
@@ -220,16 +207,16 @@ The side panel is the extension's entire user interface. It has to sit beside th
 
 A popup cannot do this: it closes as soon as the user clicks the page, and the review step requires reading and confirming each proposed value one at a time while the form stays visible.
 
-The panel holds the claim in memory only. The `storage` permission is used for exactly one value — the subscription licence key — so nothing the user pastes is written to disk.
+The panel holds the claim in memory only. The `storage` permission is used for exactly one value — the token that keeps the user signed in — so nothing the user pastes is written to disk.
 ```
 
 **`storage`** — NEW in 0.4.0, and a reviewer will ask about it, so it is
 answered here in the same terms as the others.
 
 ```
-BreezeFill is a paid subscription. After subscribing on breezefill.com the user is given a licence key, and the panel needs to remember it so they do not have to paste it again between patients.
+BreezeFill is a paid subscription. The user signs in to the panel with the email and password of their breezefill.com account, and the panel needs to remember that they are signed in so they do not have to type their password again between patients.
 
-That key is the only thing BreezeFill writes to storage. It identifies a subscription and contains no personal or health information — no name, no email, no clinic. The consultation note the user pastes, the patient details read from it, and every proposed answer are all held in memory for as long as the panel is open and discarded when it closes. None of them is ever written to disk.
+A sign-in token is the only thing BreezeFill writes to storage. The password is never stored, and signing out removes the token. It contains no health information. The consultation note the user pastes, the patient details read from it, and every proposed answer are all held in memory for as long as the panel is open and discarded when it closes. None of them is ever written to disk.
 ```
 
 ### Remote code
@@ -253,15 +240,16 @@ ask.
 
 ### Data disclosures
 
-Tick these three, and the third is the one that gets missed:
+Tick these four:
 
 | Type | Tick | Why |
 |---|---|---|
 | Personally identifiable information | **Yes** | Name, address, phone, ID number and date of birth are read from the pasted note |
 | Health information | **Yes** | The consultation note is clinical text |
+| **Authentication information** | **Yes** | New in 0.4.0: the user signs in to the panel with an email or username and a password |
 | **Website content** | **Yes** | The question labels on the claim form are sent so the answers can be matched to the right fields |
 
-Leave unticked: authentication information, personal communications, financial
+Leave unticked: personal communications, financial
 and payment information, location, web history, user activity.
 
 **Certifications.** The two straightforward ones are true: the data is not used
@@ -299,10 +287,12 @@ asks the same questions, and a mismatch is a rejection rather than a query.
 
 ## 5. Test instructions for the reviewer
 
-No account, no login, no payment. Paste this into the *"How to test"* field:
+The first three forms need no account, so the reviewer can test without one.
+If the reviewer asks to see signing in, give them a test account through the
+dashboard field, never in this file. Paste this into the *"How to test"* field:
 
 ```
-No sign-in, no account, and no payment is needed. A synthetic sample note is built into the extension — please do not use real patient information.
+No sign-in, no account, and no payment is needed for the first three forms; signing in is for subscribers. A synthetic sample note is built into the extension — please do not use real patient information.
 
 1. Install the extension.
 2. Open https://www.roboform.com/filling-test-all-fields
