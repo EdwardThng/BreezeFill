@@ -68,7 +68,7 @@ test("signed in with master access, the trial is unlimited and never ends", asyn
       new Response(
         JSON.stringify(
           String(input).endsWith("/account")
-            ? { email: "owner@example.com", username: "owner", paid: true, licence: "key", trial_used: 0, trial_limit: 3 }
+            ? { email: "owner@example.com", username: "owner", paid: true, trial_used: 0, trial_limit: 3 }
             : { used: 3, limit: 3 },
         ),
         { status: 200, headers: { "Content-Type": "application/json" } },
@@ -77,7 +77,7 @@ test("signed in with master access, the trial is unlimited and never ends", asyn
   );
   render(<TrialPage />);
   expect(await screen.findByText(/unlimited/i)).toBeDefined();
-  expect(window.__breezefillTrial!.licence).toBe("key");
+  expect(await window.__breezefillTrial!.token!()).toBe("at");
   act(() => window.__breezefillTrial!.exhausted());
   expect(screen.queryByRole("dialog")).toBeNull();
   vi.unstubAllGlobals();
