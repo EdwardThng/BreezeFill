@@ -1051,6 +1051,12 @@ def fill_form_pdf(form_id: str, request: FillPdfRequest) -> Response:
             pdf_bytes = overlay_fill(source, boxes, plan, combs=combs)
         else:
             named = {field.pdf_field_name: by_id[field.id] for field in schema.fields}
+            # A radio answer is the option's wording; the PDF wants that
+            # option's own state ("By duration" -> "/Choice2").
+            for field in schema.fields:
+                value = by_id[field.id]
+                if field.option_states and isinstance(value, str):
+                    named[field.pdf_field_name] = field.option_states.get(value, value)
             pdf_bytes = fill_pdf(source, named)
     except (PdfFillError, OverlayFillError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
