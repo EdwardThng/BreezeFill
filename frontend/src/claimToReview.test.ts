@@ -36,6 +36,8 @@ const field = (id: string, over: Partial<FormLayout["fields"][number]> = {}): Fo
   multiline: false,
   hint: null,
   depends_on: null,
+  practitioner: [],
+  practitioner_by_label: false,
   ...over,
 });
 
@@ -111,7 +113,7 @@ describe("claimToReview", () => {
   test("a patient's box is grey, and a signature is never a control", () => {
     const [bank, sig] = only(
       claim([row({ field_id: "bank" }), row({ field_id: "sig" })]),
-      layout([field("bank", { filled_by: "patient" }), field("sig", { signature: true })]),
+      layout([field("bank", { filled_by: "patient" }), field("sig", { signature: true, practitioner: ["signature"] })]),
     );
     expect(bank.kind).toBe("other");
     expect(bank.who).toBe("Patient");
@@ -193,5 +195,45 @@ describe("reviewToValues", () => {
       other: "No",
       bank: null,
     });
+  });
+});
+
+describe("the doctor's own details", () => {
+  const details = {
+    full_name: "Dr Synthetic Tan", mcr_number: "M12345A", clinic_name: "Sample Clinic",
+    clinic_address: "1 Sample Road", clinic_phone: "6000 0000", signature: "UE5H",
+  };
+  const boxOf = (over: Partial<FormLayout["fields"][number]>, d: typeof details | null = details) =>
+    claimToReview(claim([row({ field_id: "x", value: "Dr Notes", status: "extracted", needs_review: false, source: "Dr Notes" })]), layout([field("x", over)]), d).boxes[0];
+
+  test("fill their box from the account, not from the notes", () => {
+    const b = boxOf({ practitioner: ["clinic_name", "clinic_address"] });
+    expect(b.value).toBe("Sample Clinic, 1 Sample Road");
+    expect(b.confident).toBe(true);
+    expect(b.source).toBeNull();
+  });
+
+  test("a box known only by its label is held for a click", () => {
+    const b = boxOf({ practitioner: ["full_name"], practitioner_by_label: true });
+    expect(b.confident).toBe(false);
+    expect(b.note).toMatch(/your account/i);
+  });
+
+  test("a box that also wants something the account lacks is held, and says what", () => {
+    const b = boxOf({ practitioner: ["full_name"], hint: "Include your designation." });
+    expect([b.confident, b.note]).toEqual([false, "Include your designation."]);
+  });
+
+  test("any other box, and a doctor with no details, keep what the notes said", () => {
+    expect(boxOf({}).value).toBe("Dr Notes");
+    expect(boxOf({ practitioner: ["full_name"] }, null).value).toBe("Dr Notes");
+  });
+
+  test("only the doctor's own signature line can be signed", () => {
+    const own = boxOf({ signature: true, practitioner: ["signature"] });
+    expect([own.signable, own.who]).toEqual([true, "You sign here"]);
+    const date = boxOf({ signature: true, label: "Date signed" });
+    expect([date.signable, date.who]).toEqual([false, "Date signed: by hand"]);
+    expect(boxOf({ signature: true, filled_by: "patient" }).who).toBe("Patient signs");
   });
 });
