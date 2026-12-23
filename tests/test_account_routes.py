@@ -53,6 +53,7 @@ class FakeAccounts:
         self.codes_sent = []
         self.created = []
         self.unavailable = False
+        self.saved = {}
 
     def _check(self):
         if self.unavailable:
@@ -67,6 +68,14 @@ class FakeAccounts:
     def profile(self, user_id):
         self._check()
         return self.profiles.get(user_id)
+
+    def details(self, user_id):
+        self._check()
+        return self.saved.get(user_id)
+
+    def save_details(self, user_id, details):
+        self._check()
+        self.saved[user_id] = details
 
     def claim_trial(self, user_id, ip_digest, kind):
         self._check()
@@ -543,3 +552,40 @@ class TestMasterAccess:
         for _ in range(TRIAL_FORM_LIMIT):
             assert client.post("/map-redacted", json=LIVE, headers=headers).status_code == 200
         assert client.post("/map-redacted", json=LIVE, headers=headers).status_code == 402
+
+
+# ---------------------------------------------------------------------------
+# The doctor's own details
+# ---------------------------------------------------------------------------
+
+DETAILS = {
+    "full_name": "Dr Synthetic Tan", "mcr_number": "M12345A",
+    "clinic_name": "Sample Clinic", "clinic_address": "1 Sample Road, Singapore 000001",
+    "clinic_phone": "6000 0000", "signature": None,
+}
+
+
+def test_details_are_saved_and_read_back(store):
+    assert client.get("/account/details", headers=bearer("at-paid")).json() is None
+    assert client.put("/account/details", json=DETAILS, headers=bearer("at-paid")).status_code == 204
+    assert client.get("/account/details", headers=bearer("at-paid")).json() == DETAILS
+
+
+def test_details_need_a_session_and_a_licence_key_is_not_one(store):
+    # A licence is quoted in support email; it must not open personal data.
+    licence = mint_licence("sub_paid", SECRET)
+    for headers in ({}, bearer(licence)):
+        assert client.get("/account/details", headers=headers).status_code == 401
+        assert client.put("/account/details", json=DETAILS, headers=headers).status_code == 401
+
+
+def test_a_trial_session_has_no_account_to_keep_details_on(store):
+    assert client.put("/account/details", json=DETAILS, headers=bearer("at-trial")).status_code == 403
+
+
+def test_a_missing_detail_is_named_and_never_quoted(store):
+    bad = {**DETAILS, "clinic_name": " ", "clinic_address": "SECRET-STREET"}
+    response = client.put("/account/details", json=bad, headers=bearer("at-paid"))
+    assert response.status_code == 422
+    assert "clinic's name" in response.json()["detail"]
+    assert "SECRET-STREET" not in response.text
