@@ -1,6 +1,5 @@
 /**
- * Which credential goes where. The account routes answer only to the session;
- * a licence key sent there is a 401, which signs the doctor out.
+ * The account routes answer only to the session, on every call.
  */
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { getAccount, getDetails, getSession } from "./api";
@@ -22,13 +21,12 @@ afterEach(() => {
 
 test("a paid doctor stays signed in when the account is read again", async () => {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-    // As the server does it: the licence is no session.
     if (new Headers(init?.headers).get("Authorization") !== "Bearer at") {
       return new Response(JSON.stringify({ detail: "Sign in first." }), { status: 401 });
     }
     const body = String(input).endsWith("/account/details")
       ? null
-      : { email: "d@example.com", username: "drtan", paid: true, licence: "LICENCE", trial_used: 0, trial_limit: 3 };
+      : { email: "d@example.com", username: "drtan", paid: true, trial_used: 0, trial_limit: 3 };
     return new Response(JSON.stringify(body), { status: 200 });
   });
   expect((await getAccount())?.paid).toBe(true);
