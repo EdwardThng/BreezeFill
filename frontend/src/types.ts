@@ -1,3 +1,5 @@
+import type { DoctorDetails } from "./api";
+
 /**
  * "default": the notes never mention this yes/no question, and the value is
  * the form's usual answer ("No"). Always held for a click.
@@ -156,6 +158,10 @@ export interface FormLayout {
     /** Anything but "doctor" is greyed out, and was never sent to the model. */
     filled_by: "doctor" | "patient" | "employer";
     signature: boolean;
+    /** The doctor's own saved details this box asks for; ["signature"] to sign. */
+    practitioner: (keyof DoctorDetails)[];
+    /** That was read off an uploaded form's label, so it is held for a click. */
+    practitioner_by_label: boolean;
     /** How many printed character squares the box is divided into. */
     comb: number | null;
     multiline: boolean;
