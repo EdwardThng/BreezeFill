@@ -433,3 +433,53 @@ class TestRadioGroups:
         schema = derive_schema(DEV_PDF.read_bytes(), "upload_x", pdf_path="bank://x.pdf", client=client)
         checkbox = next(f for f in schema.fields if f.pdf_field_name == "Check_PreExisting")
         assert checkbox.options == [] and checkbox.option_states == {}
+
+
+class TestNamingTheInsurer:
+    """The insurer, read off the BLANK form's own printed text (2026-12-23).
+
+    Used to name the filled PDF "<insurer>_<patient>.pdf". Deterministic, no
+    model: a list of names and whole-word matching. A miss leaves it unnamed;
+    nothing is guessed.
+    """
+
+    def test_the_insurer_printed_on_the_form_is_found(self) -> None:
+        from form_intake import insurer_named_in
+
+        assert insurer_named_in("AIA  Pre-authorisation request  Step 3 of 5") == "AIA"
+        assert insurer_named_in("GREAT EASTERN LIFE - Group Hospital & Surgical claim") == "Great Eastern"
+
+    def test_a_name_inside_another_word_is_not_a_match(self) -> None:
+        from form_intake import insurer_named_in
+
+        assert insurer_named_in("Paracetamol given; MALAIAN village; maxaxa") is None
+
+    def test_the_most_often_named_insurer_wins(self) -> None:
+        from form_intake import insurer_named_in
+
+        text = "Prudential claim form. Prudential Assurance. Have you claimed from AIA?"
+        assert insurer_named_in(text) == "Prudential"
+
+    def test_nothing_named_is_nothing_guessed(self) -> None:
+        from form_intake import insurer_named_in
+
+        assert insurer_named_in("Medical report. Diagnosis. Date of admission.") is None
+        assert insurer_named_in("") is None
+
+    def test_a_scan_with_no_text_falls_back_to_its_filename(self) -> None:
+        from form_intake import insurer_for_form
+
+        assert insurer_for_form(SCANNED.read_bytes(), "henner_prior_agreement.pdf") == "Henner"
+
+    def test_a_fillable_form_is_named_from_its_text(self) -> None:
+        import io
+
+        from form_intake import insurer_for_form
+        from reportlab.pdfgen import canvas
+
+        buf = io.BytesIO()
+        c = canvas.Canvas(buf)
+        c.drawString(60, 780, "AIA Singapore - Pre-authorisation request")
+        c.acroForm.textfield(name="Diagnosis", x=60, y=700, width=200, height=20)
+        c.save()
+        assert insurer_for_form(buf.getvalue(), "form.pdf") == "AIA"
