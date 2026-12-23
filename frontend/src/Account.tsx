@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
 import {
   type Account,
-  checkoutEmail,
-  createAccount,
   getAccount,
   getSession,
   requestPasswordReset,
@@ -15,16 +13,15 @@ import {
 import { Arrow } from "./landing/Hero";
 import Logo from "./landing/Logo";
 import WindMark from "./landing/WindMark";
-import { LicenceKey, sessionOf } from "./Subscribe";
+import { LicenceKey } from "./Subscribe";
 
 /**
  * Accounts and the free trial, in the /get page's world: one sky tile, the
  * copy on the left, a white card on the right.
  *
- * Five screens, all small:
+ * Four screens, all small (/signup and /details are in Onboarding.tsx):
  *   /try      email -> emailed code -> the claim app, three free forms
  *   /signin   username or email + password, and a forgotten-password form
- *   /signup   straight after a paid checkout: username, email, password
  *   /account  who is signed in, the licence key or the trial count
  *   /reset    the new-password form the reset email links to
  *
@@ -297,124 +294,6 @@ export function SignInPage() {
 }
 
 // ---------------------------------------------------------------------------
-// /signup — straight after a paid checkout
-// ---------------------------------------------------------------------------
-
-export function SignUpPage() {
-  const session = sessionOf(window.location.search);
-  const [username, setUsername] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    if (!session) return;
-    let live = true;
-    checkoutEmail(session)
-      .then((paidWith) => live && paidWith && setEmail((current) => current || paidWith))
-      .catch((e) => live && setError(errorText(e)));
-    return () => {
-      live = false;
-    };
-  }, [session]);
-
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    if (password !== confirm) {
-      setError("The two passwords do not match.");
-      return;
-    }
-    setBusy(true);
-    setError("");
-    try {
-      await createAccount({ sessionId: session, username, email, password });
-      go("/account");
-    } catch (e) {
-      setError(errorText(e));
-      setBusy(false);
-    }
-  }
-
-  if (!session) {
-    return (
-      <Shell title="Create your account." lede={<p>Accounts are made after you subscribe.</p>}>
-        <div className="account-form">
-          <p className="get-note">This page opens from a completed checkout.</p>
-          <a className="act act-navy" href="/get">
-            Subscribe
-            <Arrow />
-          </a>
-          <p className="get-note">
-            Already have an account? <a href="/signin">Sign in</a>
-          </p>
-        </div>
-      </Shell>
-    );
-  }
-
-  return (
-    <Shell
-      title="Create your account."
-      lede={
-        <>
-          <p>Thank you — your subscription is active.</p>
-          <p>
-            One account per subscription. Sign in with it here to fill PDF forms,
-            and to find your licence key for the extension.
-          </p>
-        </>
-      }
-    >
-      <form className="account-form" onSubmit={submit}>
-        <h2>Your details</h2>
-        <Field
-          label="Username"
-          autoComplete="username"
-          required
-          minLength={3}
-          maxLength={32}
-          pattern="[A-Za-z0-9._\-]{3,32}"
-          hint="3 to 32 letters, numbers, dots, dashes or underscores."
-          value={username}
-          onChange={(e) => setUsername(e.target.value)}
-        />
-        <Field
-          label="Email"
-          type="email"
-          autoComplete="email"
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-        <Field
-          label="Password"
-          type="password"
-          autoComplete="new-password"
-          required
-          minLength={8}
-          hint="At least 8 characters."
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-        <Field
-          label="Confirm password"
-          type="password"
-          autoComplete="new-password"
-          required
-          minLength={8}
-          value={confirm}
-          onChange={(e) => setConfirm(e.target.value)}
-        />
-        {error ? <p className="get-error">{error}</p> : null}
-        <Submit busy={busy} label="Create account" busyLabel="Creating…" />
-      </form>
-    </Shell>
-  );
-}
-
-// ---------------------------------------------------------------------------
 // /account
 // ---------------------------------------------------------------------------
 
@@ -486,6 +365,10 @@ export function AccountPage() {
               Fill a PDF form
               <Arrow />
             </a>
+            <p className="get-note">
+              <a href="/details">Your clinic details and signature</a>, used on
+              PDF forms
+            </p>
             <p className="get-note">
               Need the extension? <a href="/get">Install BreezeFill</a>
             </p>
