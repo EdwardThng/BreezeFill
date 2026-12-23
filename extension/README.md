@@ -50,13 +50,13 @@ an already-injected insurer tab needs reloading too.
 
 By default the panel talks to the deployed backend. Point it at a local one
 under **Advanced → Backend URL** (in-memory for the session; the extension
-persists only the licence key, never a note).
+persists only the sign-in token, never a note).
 
 ## How it fits together
 
 | File | Role |
 |---|---|
-| `manifest.json` | MV3. No content scripts, no default host permissions, no `tabs`. Declares `storage` as of 2026-08-17, for the licence key and nothing else. Declares `icons` and `action.default_icon` from `icons/`. |
+| `manifest.json` | MV3. No content scripts, no default host permissions, no `tabs`. Declares `storage` as of 2026-08-17, for the sign-in token and nothing else. Declares `icons` and `action.default_icon` from `icons/`. |
 | `icons/` | Generated — see `assets/logo/`, never hand-edited. The toolbar icon is the doctor's access grant, not decoration. |
 | `background.js` | Opens the side panel on action click. Nothing else, deliberately. |
 | `panel/` | The doctor's surface. A fork first — *portal or PDF?* — then name → note → other notes → check details → review → fill, one step at a time. Holds the claim in memory. `STEPS` and `showStep()` move visibility only — every input stays in the DOM, so stepping back loses nothing and the panel can still be driven directly. Design: `docs/design/breezefill-panel/`. |
@@ -84,7 +84,7 @@ Three properties worth keeping:
   that matters read "Step 2 of 5". The step counter was removed entirely on the
   same day — the panel already shows position as structure, since each finished
   step collapses into a one-line summary that reopens it.
-- **The answer is not remembered.** `chrome.storage` holds the licence key and
+- **The answer is not remembered.** `chrome.storage` holds the sign-in token and
   nothing else, and a doctor who does portals on Monday and PDFs on Tuesday is
   the ordinary case rather than the awkward one.
 - **`chrome.tabs.create` needs no permission.** The `tabs` permission gates
@@ -106,7 +106,7 @@ after the doctor put that script there. The visible cost is that opening the
 panel on one tab and then switching to another means clicking the icon again.
 That is the grant working, not a bug.
 
-`chrome.storage` holds the licence key and nothing else. The claim lives in the panel's
+`chrome.storage` holds the sign-in token and nothing else. The claim lives in the panel's
 memory while it is open and nowhere else, so a clinical note cannot reach disk
 by mistake. This is also why `background.js` stays empty of state: an MV3
 service worker is evicted after ~30s idle, so anything it had to remember
