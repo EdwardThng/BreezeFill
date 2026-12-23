@@ -455,6 +455,11 @@ guessing. A box with a wrong label gets a wrong value written into it, and the \
 doctor signs the result.
 - A box asking for a signature or a date of signing is include: false. Those \
 are signed by hand, and a tool must not fill them.
+- A "date of first consultation" box on a form a doctor completes means the \
+date the patient first consulted the doctor completing this form, for this \
+condition, not the first time they ever saw anyone about it. Say so in its \
+description: "Date the patient FIRST consulted you, the doctor completing this \
+form, for this condition".
 - Keep the form's own wording for options, character for character.
 """
 
