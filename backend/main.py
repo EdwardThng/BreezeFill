@@ -46,7 +46,6 @@ from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from licence import LicenceError, mint_licence, verify_licence
 from accounts import (
     TRIAL_FORM_LIMIT,
     AccountExists,
@@ -517,7 +516,7 @@ def map_claim(
     # this one spends exactly the same money, and `curl` reaches it identically.
     # The website's gate also admits a trial session, which spends one of its
     # three forms here — and gets it back if the mapping fails.
-    access = _website_access(authorization)
+    access = _model_access(authorization)
     schema = _get_schema(request.form_id, request.schema_)
     claimed = _claim_trial(access, "map", http_request, response)
     try:
@@ -536,75 +535,26 @@ MAX_LIVE_FIELDS = 50
 
 
 # ---------------------------------------------------------------------------
-# The licence gate
+# The gate: a paid account, or the free trial
 # ---------------------------------------------------------------------------
 #
-# WHERE THE GATE HAD TO GO. The Chrome Web Store listing is public, so anyone can
-# install the extension — and gating the download is not available: Chrome blocks
-# self-hosted CRX outside enterprise policy, and an unlisted item is still
-# installable by anyone with the link. Worse, the extension is not the only
-# client: `curl` reaches this route just as well, and the CORS regex above says
-# in its own comment that it is not an access control. So the gate sits on the
-# calls that spend money on the model, which is the only place it cannot be
-# walked around.
+# On every route that spends money on the model (/map, /map-redacted, /map-live,
+# /forms/upload), because that is the only place it cannot be walked around: the
+# Chrome Web Store listing is public, and `curl` reaches these routes just as
+# well as the extension does.
 #
-# OFF BY DEFAULT, and that is not caution — it is a requirement. Every install
-# already in a doctor's browser is unlicensed by definition, and Chrome's terms
-# say you may not collect future charges from users for copies they were allowed
-# to download for free. So the flag stays unset until the paid tier exists, and
-# turning it on is a decision about grandfathering rather than a deploy step.
-
-
-def _require_licence(authorization: str | None) -> None:
-    """Refuse a request that carries no valid licence, when the gate is on.
-
-    Fails CLOSED in every direction. A missing header, a malformed token, an
-    expired one, a forged one and a deploy that forgot the signing secret all
-    reach the same 402 — because the alternative to failing closed on a
-    misconfiguration is a gate that looks installed and is not.
-    """
-    if not os.environ.get("FORMFILL_REQUIRE_LICENCE"):
-        return
-
-    token = ""
-    if authorization and authorization.lower().startswith("bearer "):
-        token = authorization[7:].strip()
-
-    try:
-        verify_licence(token, os.environ.get("FORMFILL_LICENCE_SECRET", ""))
-    except LicenceError:
-        # One sentence, no cause, and never the token. A refusal detailed enough
-        # to debug a forgery is detailed enough to guide one, and an error body
-        # is the one place a credential gets pasted into a bug report. The owner
-        # looks the subscription up in Stripe; the doctor gets a code.
-        #
-        # NOT logged, for the same reason. `logger.error("bad licence %s", token)`
-        # is the obvious line to add here and it puts a live credential in a
-        # Vercel log.
-        raise HTTPException(
-            status_code=402,
-            detail="This copy of BreezeFill has no active subscription.",
-        ) from None
-
-
-# ---------------------------------------------------------------------------
-# The website gate: a paid licence, a paid account, or a trial session
-# ---------------------------------------------------------------------------
+# The bearer is a Supabase session, from the website or from the extension's own
+# sign-in (it replaced the licence key on 2026-12-24):
 #
-# The website's model routes (/map, /forms/upload) take one of three bearers:
+#   - a paid account's. Never counted; Stripe is asked whether the subscription
+#     is live, so a cancelled one stops at once.
+#   - an account that never paid. Each form spends one of TRIAL_FORM_LIMIT.
+#   - none at all: the anonymous trial, counted per network.
+#   - one that is not a live session: 401, never a free form.
 #
-#   - a licence token, exactly as the extension sends it. Never counted.
-#   - a paid account's Supabase token. Never counted; Stripe is asked whether
-#     the subscription is live, because this path skips the licence's expiry.
-#   - a trial account's Supabase token. Each form mapped spends one of
-#     TRIAL_FORM_LIMIT, counted against the verified email in the database —
-#     which is what makes the count survive a closed tab or another day.
-#
-# OFF unless FORMFILL_REQUIRE_ACCOUNT is set, and then FAILS CLOSED: no bearer
-# is 401, Supabase unconfigured or down is 503. With it off, the routes keep the
-# licence gate they had (itself off unless FORMFILL_REQUIRE_LICENCE is set).
-# The extension never reaches this: it calls /map-redacted, whose gate is
-# unchanged.
+# OFF unless FORMFILL_REQUIRE_ACCOUNT is set (it is in production; local
+# development runs without), and then FAILS CLOSED: Supabase or Stripe
+# unconfigured or down is 503.
 
 
 class _Access(BaseModel):
@@ -630,22 +580,13 @@ def _subscription_active(subscription_id: str) -> bool:
     return subscription.get("status") in {"active", "trialing"}
 
 
-def _website_access(authorization: str | None) -> _Access:
+def _model_access(authorization: str | None) -> _Access:
     if not os.environ.get("FORMFILL_REQUIRE_ACCOUNT"):
-        _require_licence(authorization)
         return _Access()
 
     token = _bearer(authorization)
     if not token:
         return _Access(anonymous=True)
-
-    secret = os.environ.get("FORMFILL_LICENCE_SECRET", "")
-    if secret:
-        try:
-            verify_licence(token, secret)
-            return _Access()
-        except LicenceError:
-            pass  # not a licence; try it as a session
 
     store = accounts_store()
     try:
@@ -702,7 +643,7 @@ def _claim_trial(access: _Access, kind: str, http_request: Request, response: Re
 def _ip_digest(http_request: Request) -> str:
     return ip_hash(
         client_ip(http_request.headers, http_request.client.host if http_request.client else ""),
-        os.environ.get("FORMFILL_IP_SECRET") or os.environ.get("FORMFILL_LICENCE_SECRET", ""),
+        os.environ.get("FORMFILL_IP_SECRET", ""),
     )
 
 
@@ -844,7 +785,6 @@ def map_redacted(
     http_request: Request,
     response: Response,
     authorization: str | None = Header(default=None),
-    x_breezefill_trial: str | None = Header(default=None),
 ) -> MapResponse:
     """Map a note this server was never given the identifiers for.
 
@@ -865,19 +805,8 @@ def map_redacted(
     one that can turn a token back into a name, and it is in their tab.
     """
     # Before anything else, and before any model call: this is the route that
-    # spends money, so it is the route the gate is on. Inert unless
-    # FORMFILL_REQUIRE_LICENCE is set.
-    #
-    # The one exception: the free trial on breezefill.com/try runs this same
-    # panel in a web page and says so with X-BreezeFill-Trial. That request is
-    # counted against the network's TRIAL_FORM_LIMIT instead of being asked
-    # for a licence. The installed extension never sends the header, so it is
-    # neither counted nor limited by this.
-    # A real licence (a subscriber, or the owner's master key) is never
-    # counted; anything else on a trial request is.
-    trial = bool(x_breezefill_trial) and not _is_licence(_bearer(authorization))
-    if not trial:
-        _require_licence(authorization)
+    # spends money, so it is the route the gate is on.
+    access = _model_access(authorization)
 
     schema = _live_schema(request.fields)
     if not schema.fields:
@@ -891,9 +820,7 @@ def map_redacted(
     # A trial form is claimed once the request is known to be mappable and
     # before the first model call (the sweep) it pays for; every failure
     # below gives it back.
-    claimed = (
-        _claim_trial(_Access(anonymous=True), "map", http_request, response) if trial else None
-    )
+    claimed = _claim_trial(access, "map", http_request, response)
 
     # Backstop, then the sweep. The map is deliberately discarded: an entry in
     # it is an identifier the browser missed, and handing those back would put
@@ -953,7 +880,9 @@ def map_live(
     # any more — the panel moved to /map-redacted — but it is still reachable and
     # still spends the same money, which makes it the door a gate on the other
     # two would have left open.
-    _require_licence(authorization)
+    access = _model_access(authorization)
+    if access.anonymous or access.user_id:
+        raise HTTPException(status_code=402, detail="This needs an active subscription.")
 
     schema = _live_schema(request.fields)
     if not schema.fields:
@@ -1267,7 +1196,7 @@ def upload_form(
     `form_bank`'s header for why that is not a hole in the statelessness rule,
     and `intake_guard` for the check that keeps it from becoming one.
     """
-    access = _website_access(authorization)
+    access = _model_access(authorization)
 
     import base64
     import binascii
@@ -1497,25 +1426,8 @@ PUBLISHED_EXTENSION_VERSION = "0.2.1"
 
 
 # ---------------------------------------------------------------------------
-# Issuing a licence
+# Subscribing
 # ---------------------------------------------------------------------------
-#
-# `licence.py` verifies tokens and says in its own docstring that minting
-# belongs on a Stripe webhook, "not called from any request path a doctor can
-# reach". That rule is right about the danger and wrong about the only route
-# available, so it is amended here rather than quietly broken.
-#
-# A webhook fires server to server. It can mint a token; it cannot hand one to
-# the browser that just paid, so the token would have to arrive by email — a
-# mail service this project does not have, on the one flow that must not fail.
-#
-# What actually guards issuance is not *where* the call comes from but *what it
-# has to prove*. `/licence/claim` mints nothing on demand: it takes a Stripe
-# checkout session id, and the server asks STRIPE whether that session was paid
-# before it will sign anything. A `cs_…` id is minted by Stripe, names one
-# checkout, and cannot be guessed — so possessing one that Stripe confirms as
-# paid is the proof a webhook would have been standing in for. Minting on proof
-# of payment is not minting on demand.
 #
 # The success_url is built HERE from server config and never from the request.
 # A client-supplied return address on a payment flow is an open redirect with a
@@ -1580,57 +1492,6 @@ def create_checkout() -> CheckoutResponse:
     return CheckoutResponse(url=session.url)
 
 
-class ClaimRequest(BaseModel):
-    session_id: str
-
-
-class ClaimResponse(BaseModel):
-    licence: str
-
-
-@app.post("/licence/claim", response_model=ClaimResponse)
-def claim_licence(request: ClaimRequest) -> ClaimResponse:
-    """A paid checkout session, in; a licence token, out. Nothing is stored.
-
-    Idempotent by construction: the token is derived from the subscription id
-    and the signing secret, so claiming twice returns an equally valid token
-    and a doctor who loses theirs can revisit the link in their Stripe receipt.
-    """
-    secret = os.environ.get("FORMFILL_LICENCE_SECRET", "")
-    if not secret:
-        # The same refusal `verify_licence` makes. A deploy that forgot the
-        # secret must issue nothing rather than sign with the empty string,
-        # which is a valid HMAC key and would make every token forgeable.
-        raise HTTPException(status_code=503, detail="Subscriptions are not configured.")
-
-    stripe_sdk = _stripe()
-    try:
-        session = stripe_sdk.checkout.Session.retrieve(request.session_id)
-    except Exception as exc:  # noqa: BLE001
-        logger.error("stripe session lookup failed: %s", type(exc).__name__)
-        # 404 and not 502: the overwhelmingly likely cause is a session id that
-        # is not one of ours, and telling the caller the server broke sends
-        # them to support over something they mistyped.
-        raise HTTPException(status_code=404, detail="That checkout was not found.") from exc
-
-    if session.get("payment_status") not in {"paid", "no_payment_required"}:
-        # A session id exists from the moment checkout OPENS, so holding one
-        # proves somebody started paying, never that they finished.
-        raise HTTPException(status_code=402, detail="That checkout has not been paid.")
-
-    subscription = session.get("subscription")
-    if not isinstance(subscription, str):
-        subscription = getattr(subscription, "id", None) or (subscription or {}).get("id")
-    if not subscription:
-        raise HTTPException(status_code=402, detail="That checkout has no subscription.")
-
-    try:
-        return ClaimResponse(licence=mint_licence(subscription, secret))
-    except LicenceError as exc:
-        logger.error("licence mint failed: %s", type(exc).__name__)
-        raise HTTPException(status_code=503, detail="Subscriptions are not configured.") from exc
-
-
 # ---------------------------------------------------------------------------
 # Accounts: trial codes, sessions, and the account made after checkout
 # ---------------------------------------------------------------------------
@@ -1672,7 +1533,6 @@ class AccountResponse(BaseModel):
     email: str
     username: str | None
     paid: bool
-    licence: str | None
     trial_used: int
     trial_limit: int
 
@@ -1776,24 +1636,6 @@ def auth_password(request: PasswordRequest, authorization: str | None = Header(d
     return Response(status_code=204)
 
 
-def _licence_secret() -> str:
-    secret = os.environ.get("FORMFILL_LICENCE_SECRET", "")
-    if not secret:
-        raise HTTPException(status_code=503, detail="Subscriptions are not configured.")
-    return secret
-
-
-def _is_licence(token: str) -> bool:
-    secret = os.environ.get("FORMFILL_LICENCE_SECRET", "")
-    if not token or not secret:
-        return False
-    try:
-        verify_licence(token, secret)
-        return True
-    except LicenceError:
-        return False
-
-
 @app.get("/account", response_model=AccountResponse)
 def get_account(
     authorization: str | None = Header(default=None),
@@ -1805,9 +1647,7 @@ def get_account(
     address asks for HTML and carries no token, so it gets the page; the
     page's own call carries one and gets the data.
 
-    A paid account gets its licence key here, freshly minted, after Stripe has
-    confirmed the subscription is live. The website then sends that key to the
-    model routes exactly as the extension does.
+    `paid` is true only while Stripe says the subscription is live.
     """
     page = FRONTEND_DIR / "index.html"
     if authorization is None and "text/html" in (accept or "") and page.is_file():
@@ -1821,19 +1661,16 @@ def get_account(
     user = _accounts_call(store.user_for_token, token)
     profile = _accounts_call(store.profile, user.id)
 
-    licence = None
-    if profile is not None and profile.unlimited:
-        # Master access: a key for the extension, so the owner's demos are
-        # never counted there either. A year, so it is pasted once.
-        licence = mint_licence(f"owner-{user.id}", _licence_secret(), lifetime_days=365)
-    elif profile is not None and profile.subscription_id and _subscription_active(profile.subscription_id):
-        licence = mint_licence(profile.subscription_id, _licence_secret())
+    # Master access (the owner's account) has no subscription to check.
+    paid = profile is not None and (
+        profile.unlimited
+        or bool(profile.subscription_id and _subscription_active(profile.subscription_id))
+    )
 
     return AccountResponse(
         email=user.email,
         username=profile.username if profile else None,
-        paid=licence is not None,
-        licence=licence,
+        paid=paid,
         trial_used=_accounts_call(store.trial_used, user.id),
         trial_limit=TRIAL_FORM_LIMIT,
     )
@@ -1864,8 +1701,6 @@ class DoctorDetailsBody(BaseModel):
 def get_details(authorization: str | None = Header(default=None)) -> DoctorDetailsBody | None:
     """The signed-in doctor's own details, or null if they have given none.
 
-    Needs a real session. The licence key is deliberately not enough: it is
-    pasted into panels and quoted in support email, and this is personal data.
     """
     store = accounts_store()
     user = _accounts_call(store.user_for_token, _bearer(authorization))
@@ -1929,7 +1764,6 @@ def health() -> dict:
         "subscriptions": bool(
             os.environ.get("STRIPE_SECRET_KEY")
             and os.environ.get("STRIPE_PRICE_ID")
-            and os.environ.get("FORMFILL_LICENCE_SECRET")
         ),
         # Which bank this deployment has, by class name. "NullBank" means
         # nothing is kept — every upload re-derives, at a model call per page.
