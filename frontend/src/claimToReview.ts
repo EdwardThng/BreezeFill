@@ -45,7 +45,11 @@ export function claimToReview(claim: ClaimResponse, layout: FormLayout): { pages
         confident: settled(row, value),
         source: row?.source ?? null,
         spans: row?.spans,
-        tickAt: i === 0 ? tickAt : undefined,
+        // Every box, not just the first: a fillable PDF's radio group is one
+        // box per button, and a box without this prints the answer as text
+        // inside its own little circle. The tick lands at the same page spot
+        // whichever box draws it.
+        tickAt,
         comb: lf.comb ?? undefined,
         toggle,
         pick: options.length > 0,
