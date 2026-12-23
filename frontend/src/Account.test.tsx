@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { recoveryTokenOf, TrialBanner, TryPage } from "./Account";
+import { InstallPage, recoveryTokenOf, TrialBanner, TryPage } from "./Account";
+import { STORE_URL } from "./landing/config";
 import ClaimApp from "./ClaimApp";
 
 /** jsdom here has no localStorage; the session code only needs these four. */
@@ -119,5 +120,36 @@ describe("password reset", () => {
     expect(recoveryTokenOf("#access_token=abc&type=recovery&expires_in=3600")).toBe("abc");
     expect(recoveryTokenOf("#access_token=abc&type=signup")).toBe("");
     expect(recoveryTokenOf("")).toBe("");
+  });
+});
+
+describe("the install page, straight after onboarding", () => {
+  const signedIn = (account: object) => {
+    stubStorage().set(
+      "breezefill.session",
+      JSON.stringify({ access_token: "at", refresh_token: "rt", expires_at: Date.now() + 3_600_000 }),
+    );
+    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      reply(200, { email: "doc@example.com", username: "drtan", trial_used: 0, trial_limit: 3, ...account }),
+    );
+    window.history.replaceState(null, "", "/install");
+    render(<InstallPage />);
+  };
+
+  test("the Chrome Web Store and the licence key, and nothing else to do", async () => {
+    signedIn({ paid: true, licence: "bf_synthetic" });
+    expect(await screen.findByText("bf_synthetic")).toBeDefined();
+    const store = screen.getByRole("link", { name: /chrome web store/i });
+    expect(store.getAttribute("href")).toBe(STORE_URL);
+    // A new tab, so the key stays open to copy.
+    expect(store.getAttribute("target")).toBe("_blank");
+    expect(screen.queryByText(/PDF/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /sign out/i })).toBeNull();
+  });
+
+  test("an account that has not paid is not offered it", async () => {
+    signedIn({ paid: false, licence: null });
+    await waitFor(() => expect(window.location.pathname).toBe("/account"));
+    expect(screen.queryByRole("link", { name: /chrome web store/i })).toBeNull();
   });
 });
