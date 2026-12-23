@@ -17,7 +17,7 @@
      licences; the @font-face rules follow this comment.
 
   3. LABEL SIZE. The spec sets mono uppercase captions at 10px. They name
-     fields a doctor types into ("Full name", "Licence key"), so they are 11px
+     fields a doctor types into ("Full name", "Password"), so they are 11px
      here, the floor for functional text.
 
   Structure follows the spec's progressive model: one step is active, finished
@@ -633,7 +633,7 @@ button.link:hover {
 details.found,
 details.extra,
 details.advanced,
-details.licence,
+details.signin,
 details.quiet {
   background: var(--surface);
   border: 1px solid var(--line);
@@ -642,23 +642,26 @@ details.quiet {
 }
 
 details.advanced,
-details.licence {
+details.signin {
   margin: 0 16px 16px;
 }
 
-/* The subscription drawer, and the only signal it is allowed to give.
-   `set` says a key is present on this computer — never that it is valid, which
-   is a thing only the server can know and only while mapping. So this is a
-   quiet neutral mark, not a green tick. */
-details.licence[data-state="set"] > summary::after {
-  content: " · saved";
-  color: var(--muted);
-  font-weight: 400;
+#signin-form,
+#signin-done {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
 }
 
-details.licence #licence-key {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
+#signin-form[hidden],
+#signin-done[hidden] {
+  display: none;
+}
+
+#signin-form .back,
+#signin-done .back {
+  margin: 0;
 }
 
 /* The check screen's cards sit inside the drawer, so the drawer stops being a
@@ -1526,7 +1529,7 @@ button.choice:hover {
   cursor: pointer;
 }
 
-.licence-link {
+.signin-link {
   margin: 14px 0 0;
 }
 
