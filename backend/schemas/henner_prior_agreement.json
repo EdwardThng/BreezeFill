@@ -60,6 +60,7 @@
     },
     {
       "id": "attending_physician",
+      "practitioner": ["full_name", "clinic_address", "clinic_phone"],
       "label": "Attending physician",
       "type": "text",
       "source": "llm",
@@ -137,6 +138,15 @@
       "source": "llm",
       "description": "Other estimated expenses, only if stated in the notes",
       "box": { "page": 1, "x": 420, "y": 623, "w": 100, "h": 11 }
+    },
+    {
+      "id": "physician_signature",
+      "label": "Physician's seal and signature",
+      "type": "text",
+      "source": "manual",
+      "signature": true,
+      "practitioner": ["signature"],
+      "box": { "page": 1, "x": 52, "y": 692, "w": 214, "h": 42 }
     }
   ]
 }
