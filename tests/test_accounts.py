@@ -422,3 +422,16 @@ def test_a_signature_must_be_a_small_png():
     for bad in ("not base64!", base64.b64encode(b"%PDF-1.7 nope").decode(), _png((5000, 20))):
         with pytest.raises(DetailsError):
             clean_details(**{**DETAILS, "signature": bad})
+
+
+def test_signing_out_ends_this_session_only():
+    # One account may be signed in on several clinic computers.
+    accounts, transport = store((204, None))
+    accounts.sign_out("at-1")
+    assert transport.calls[0]["url"].endswith("/auth/v1/logout?scope=local")
+
+
+def test_rate_limited_is_not_signed_out():
+    accounts, _ = store((429, {"msg": "slow down"}))
+    with pytest.raises(AccountsUnavailable):
+        accounts.refresh("rt-1")
