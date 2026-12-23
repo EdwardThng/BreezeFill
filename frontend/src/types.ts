@@ -158,8 +158,9 @@ export interface FormLayout {
     /** Anything but "doctor" is greyed out, and was never sent to the model. */
     filled_by: "doctor" | "patient" | "employer";
     signature: boolean;
-    /** The doctor's own saved details this box asks for; ["signature"] to sign. */
-    practitioner: (keyof DoctorDetails)[];
+    /** The doctor's own saved details this box asks for; ["signature"] to sign,
+     *  ["sign_date"] for the date beside the signature. */
+    practitioner: (keyof DoctorDetails | "sign_date")[];
     /** That was read off an uploaded form's label, so it is held for a click. */
     practitioner_by_label: boolean;
     /** How many printed character squares the box is divided into. */
