@@ -44,6 +44,7 @@ from pypdf.generic import IndirectObject
 
 from demographics import sources_for_labels
 from mapping import FormField, FormSchema
+from overlay_fill import FieldBox
 from redaction import scrub_patterns
 
 logger = logging.getLogger("formfill.intake")
@@ -273,6 +274,7 @@ class Widget:
         rect: tuple[float, float, float, float],
         states: list[str],
         nearby: list[str],
+        on_state: str | None = None,
     ) -> None:
         self.name = name
         self.kind = kind
@@ -280,6 +282,10 @@ class Widget:
         self.rect = rect
         self.states = states
         self.nearby = nearby
+        # This button's OWN on-state. For a radio group `states` lists every
+        # option's; each button carries just one of them, and that is what
+        # makes it the "By duration" button rather than the "By date" one.
+        self.on_state = on_state
 
 
 def _positioned_text(page, page_height: float) -> list[tuple[float, float, str]]:
@@ -391,6 +397,13 @@ def read_widgets(data: bytes) -> tuple[list[Widget], dict[int, str]]:
                 str(s) for s in (declared.get("/_States_") or []) if str(s) != "/Off"
             ]
 
+            on_state = None
+            try:
+                own = [str(k) for k in obj["/AP"]["/N"].keys() if str(k) != "/Off"]
+                on_state = own[0] if len(own) == 1 else None
+            except Exception:
+                pass
+
             widgets.append(
                 Widget(
                     name=name,
@@ -399,6 +412,7 @@ def read_widgets(data: bytes) -> tuple[list[Widget], dict[int, str]]:
                     rect=(x, top, w, h),
                     states=states,
                     nearby=[scrub_patterns(run) for run in _nearby_runs(runs, x, top, w, h)],
+                    on_state=on_state,
                 )
             )
 
@@ -576,6 +590,69 @@ def _slug(label: str, taken: set[str]) -> str:
     return candidate
 
 
+def _radio_groups(
+    described: list[tuple[Widget, dict[str, Any]]],
+) -> dict[str, list[tuple[Widget, dict[str, Any]]]]:
+    """Radio groups among the described boxes, by PDF field name.
+
+    A radio group is one field whose buttons each export a DIFFERENT on-state.
+    Each button was described as its own box ("Referral letter?: Yes"), and
+    until 2026-12-23 each became its own checkbox field under the group's one
+    name — the two overwrote each other at fill time, and True ticked the
+    group's first state, so "Yes" went on the PDF as "No".
+    """
+    by_name: dict[str, list[tuple[Widget, dict[str, Any]]]] = {}
+    for widget, answer in described:
+        if widget.kind == "/Btn" and widget.on_state:
+            by_name.setdefault(widget.name, []).append((widget, answer))
+    groups: dict[str, list[tuple[Widget, dict[str, Any]]]] = {}
+    for name, members in by_name.items():
+        states = [w.on_state for w, _ in members]
+        if len(members) > 1 and len(set(states)) == len(states):
+            groups[name] = members
+    return groups
+
+
+def _radio_field(members: list[tuple[Widget, dict[str, Any]]], taken: set[str]) -> FormField:
+    """One question from a radio group's buttons.
+
+    The option wording comes from the label the model gave each button, after
+    its "Question: " prefix — the printed words beside it, as the prompt asks —
+    because export names are often "/Choice1". The PDF's own state name is the
+    fallback when the labels do not split that way.
+    """
+    labels = [str(a["label"]).strip() for _, a in members]
+    parts = [label.rsplit(":", 1) for label in labels]
+    prefixes = {p[0].strip() for p in parts if len(p) == 2}
+    split = all(len(p) == 2 and p[1].strip() for p in parts) and len(prefixes) == 1
+    if split:
+        question = prefixes.pop()
+        options = [p[1].strip() for p in parts]
+    else:
+        question = labels[0]
+        options = [str(w.on_state).lstrip("/") for w, _ in members]
+    if len(set(o.lower() for o in options)) != len(options):
+        options = [str(w.on_state).lstrip("/") for w, _ in members]
+
+    states = {opt: str(w.on_state) for opt, (w, _) in zip(options, members)}
+    boxes = {
+        opt: FieldBox(page=w.page, x=max(0.0, w.rect[0]), y=max(0.0, w.rect[1]), w=w.rect[2], h=w.rect[3])
+        for opt, (w, _) in zip(options, members)
+    }
+    first = members[0][1]
+    return FormField(
+        id=_slug(question, taken),
+        pdf_field_name=members[0][0].name,
+        type="checkbox",
+        source="llm",
+        label=question,
+        description=str(first.get("description") or "").strip() or None,
+        options=options,
+        option_states=states,
+        option_boxes=boxes,
+    )
+
+
 def derive_schema(
     data: bytes,
     form_id: str,
@@ -632,9 +709,17 @@ def derive_schema(
     # not get to decide that a box holds the patient's NRIC.
     sources = sources_for_labels([answer["label"] for _, answer in described])
 
+    radios = _radio_groups(described)
+
     taken: set[str] = set()
     fields: list[FormField] = []
     for (widget, answer), source in zip(described, sources):
+        if widget.name in radios:
+            # The group's first button stands for the whole question; the rest
+            # are already in it.
+            if widget is radios[widget.name][0][0]:
+                fields.append(_radio_field(radios[widget.name], taken))
+            continue
         kind = str(answer.get("type") or "text")
         if kind not in {"text", "date", "checkbox"}:
             kind = "text"
