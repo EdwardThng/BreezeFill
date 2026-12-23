@@ -133,6 +133,14 @@
       "signature": true,
       "practitioner": ["signature"],
       "box": { "page": 3, "x": 24, "y": 706, "w": 255, "h": 34 }
+    },
+    {
+      "id": "doctor_date",
+      "label": "Date signed",
+      "pdf_field_name": "Text32",
+      "type": "text",
+      "source": "manual",
+      "practitioner": ["sign_date"]
     }
   ]
 }
