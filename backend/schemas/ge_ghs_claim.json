@@ -117,6 +117,7 @@
     {
       "id": "doctor_details",
       "practitioner": ["full_name", "clinic_address"],
+      "hint": "Include your qualification.",
       "label": "Your name, address and qualification",
       "pdf_field_name": "Name Address and Qualification of DoctorSurgeon",
       "type": "text",
