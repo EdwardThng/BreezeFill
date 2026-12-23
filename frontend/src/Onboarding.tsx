@@ -351,6 +351,9 @@ function Questions({ checkout, saved = null }: { checkout?: string; saved?: Doct
                   step={step}
                   value={values[step]}
                   onChange={(value) => {
+                    // Answered: keys typed while it slides away or saves are
+                    // meant for the next question, not this one.
+                    if (phase === "exit" || busy) return;
                     setValues((v) => ({ ...v, [step]: value }));
                     setError(null);
                   }}
