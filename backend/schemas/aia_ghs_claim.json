@@ -180,6 +180,7 @@
     {
       "id": "doctor_name_designation",
       "practitioner": ["full_name"],
+      "hint": "Include your designation.",
       "label": "Your name and designation",
       "pdf_field_name": "Name  Designation",
       "type": "text",
