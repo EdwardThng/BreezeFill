@@ -19,10 +19,13 @@ from accounts import (  # noqa: E402
     AccountExists,
     AccountsUnavailable,
     AuthError,
+    DetailsError,
+    DoctorDetails,
     NullAccounts,
     SupabaseAccounts,
     TrialExhausted,
     build_accounts,
+    clean_details,
     client_ip,
     ip_hash,
 )
@@ -347,3 +350,75 @@ def test_client_ip_prefers_the_platform_header():
     assert client_ip({"x-real-ip": "203.0.113.7", "x-forwarded-for": "1.1.1.1"}, "10.0.0.1") == "203.0.113.7"
     assert client_ip({"x-forwarded-for": "203.0.113.9, 10.0.0.2"}, "10.0.0.1") == "203.0.113.9"
     assert client_ip({}, "10.0.0.1") == "10.0.0.1"
+
+
+# ---------------------------------------------------------------------------
+# The doctor's own details (004_doctor_details.sql)
+# ---------------------------------------------------------------------------
+
+DETAILS = {
+    "full_name": "Dr Synthetic Tan", "mcr_number": "M12345A",
+    "clinic_name": "Sample Clinic", "clinic_address": "1 Sample Road, Singapore 000001",
+    "clinic_phone": "6000 0000", "signature": None,
+}
+
+
+def _png(size=(120, 40)) -> str:
+    import base64
+    import io
+
+    from PIL import Image
+
+    out = io.BytesIO()
+    Image.new("RGBA", size, (0, 0, 0, 255)).save(out, "PNG")
+    return base64.b64encode(out.getvalue()).decode()
+
+
+def test_details_are_read_for_one_doctor_only():
+    s, t = store((200, [DETAILS]))
+    assert s.details("u1") == DoctorDetails(**DETAILS)
+    assert "doctor_details?" in t.calls[0]["url"] and "user_id=eq.u1" in t.calls[0]["url"]
+
+
+def test_a_doctor_with_no_details_yet_is_none():
+    s, _ = store((200, []))
+    assert s.details("u1") is None
+
+
+def test_saving_details_replaces_the_doctors_one_row():
+    s, t = store((201, None))
+    s.save_details("u1", DoctorDetails(**DETAILS))
+    assert t.calls[0]["body"]["user_id"] == "u1"
+    assert t.calls[0]["body"]["signature"] is None
+    assert "merge-duplicates" in t.calls[0]["headers"]["Prefer"]
+
+
+def test_a_missing_table_is_unavailable_not_a_crash():
+    # Every push deploys, so the code can be live before the SQL is applied.
+    s, _ = store((404, {"code": "PGRST205"}), (404, {"code": "PGRST205"}))
+    with pytest.raises(AccountsUnavailable):
+        s.details("u1")
+    with pytest.raises(AccountsUnavailable):
+        s.save_details("u1", DoctorDetails(**DETAILS))
+
+
+@pytest.mark.parametrize("field", ["full_name", "mcr_number", "clinic_name", "clinic_address", "clinic_phone"])
+def test_every_detail_but_the_signature_is_required(field):
+    with pytest.raises(DetailsError):
+        clean_details(**{**DETAILS, field: "  "})
+    assert clean_details(**DETAILS).signature is None
+
+
+def test_details_are_trimmed_and_capped():
+    assert clean_details(**{**DETAILS, "full_name": "  Dr  Synthetic\nTan "}).full_name == "Dr Synthetic Tan"
+    with pytest.raises(DetailsError):
+        clean_details(**{**DETAILS, "clinic_name": "x" * 500})
+
+
+def test_a_signature_must_be_a_small_png():
+    assert clean_details(**{**DETAILS, "signature": _png()}).signature == _png()
+    import base64
+
+    for bad in ("not base64!", base64.b64encode(b"%PDF-1.7 nope").decode(), _png((5000, 20))):
+        with pytest.raises(DetailsError):
+            clean_details(**{**DETAILS, "signature": bad})
