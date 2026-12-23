@@ -1143,6 +1143,10 @@ class UploadFormResponse(BaseModel):
     # shown the difference, because only one of the two needs its geometry
     # checked before anything is filled — see /forms/{id}/proof.
     fill_mode: str
+    # Who issued the form, when it says (2026-12-23). The browser names the
+    # filled PDF "<insurer>_<patient>.pdf"; a curated form carries no schema
+    # back, so this is the one place both kinds state it.
+    insurer: str | None = None
     # The whole schema, for the client to hold and hand back.
     #
     # Opaque to the browser — it renders `fields` above and never reads this —
@@ -1180,6 +1184,7 @@ def _upload_response(
         display_name=schema.display_name or display_name,
         known=known,
         fill_mode=schema.fill_mode,
+        insurer=schema.insurer or None,
         fields=[_uploaded_field(field) for field in schema.fields],
         schema_=schema if key_from_form_id(schema.form_id) else None,
     )
