@@ -625,16 +625,16 @@ describe("the closing region", () => {
 vi.mock("./api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./api")>()),
   openCheckout: vi.fn(async () => "https://checkout.stripe.com/c/pay/cs_live_x"),
-  claimLicence: vi.fn(async () => "eyJzdWIiOiJzdWJfMSJ9.sig"),
+  checkoutEmail: vi.fn(async () => "doc@example.com"),
 }));
 // eslint-disable-next-line import/first
-import { claimLicence, openCheckout } from "./api";
+import { checkoutEmail, openCheckout } from "./api";
 
 /**
  * The subscribe-then-install funnel.
  *
  * What matters here is not layout. It is where the gate actually sits — on a
- * licence the SERVER signed, never on anything the URL claims — and what the
+ * payment the SERVER confirmed, never on anything the URL claims — and what the
  * page says to a doctor who is about to hand over a card.
  */
 describe("#/get", () => {
@@ -648,14 +648,14 @@ describe("#/get", () => {
 
   beforeEach(() => {
     vi.mocked(openCheckout).mockClear();
-    vi.mocked(claimLicence).mockClear();
-    vi.mocked(claimLicence).mockResolvedValue("eyJzdWIiOiJzdWJfMSJ9.sig");
+    vi.mocked(checkoutEmail).mockClear();
+    vi.mocked(checkoutEmail).mockResolvedValue("doc@example.com");
   });
 
   test("reads a Stripe session id off the query, and only a real one", () => {
     // A `cs_…` is minted by Stripe and cannot be guessed. The old `?paid=1`
     // was a string anyone could type, which was tolerable while this page was
-    // a funnel and is not now that it hands out a credential.
+    // a funnel and is not now that it leads to an account.
     expect(sessionOf("?session_id=cs_live_abc123")).toBe("cs_live_abc123");
     expect(sessionOf("?session_id=cs_test_9")).toBe("cs_test_9");
     expect(sessionOf("")).toBe("");
@@ -678,49 +678,41 @@ describe("#/get", () => {
     expect(screen.getByText(/available once your subscription is confirmed/i)).toBeDefined();
   });
 
-  test("a session id alone does not open it — the server has to sign", async () => {
+  test("a session id alone does not open it — the server has to confirm it", async () => {
     // THE GATE, in one test. If this ever passes with a rejected claim, the
     // page is handing out the product to anyone who can type a URL.
-    vi.mocked(claimLicence).mockRejectedValue(new Error("That checkout has not been paid."));
+    vi.mocked(checkoutEmail).mockRejectedValue(new Error("That checkout has not been paid."));
     await at("/get?session_id=cs_live_forged");
 
     expect(screen.queryByRole("link", { name: /download breezefill/i })).toBeNull();
     expect(screen.getByText(/has not been paid/i)).toBeDefined();
   });
 
-  test("a confirmed payment shows the licence and opens the install", async () => {
+  test("a confirmed payment leads to the account and opens the install", async () => {
     await at("/get?session_id=cs_live_ok");
 
-    expect(claimLicence).toHaveBeenCalledWith("cs_live_ok");
-    expect(screen.getByText("eyJzdWIiOiJzdWJfMSJ9.sig")).toBeDefined();
+    expect(checkoutEmail).toHaveBeenCalledWith("cs_live_ok");
+    expect(
+      screen.getByRole("link", { name: /create your account/i }).getAttribute("href"),
+    ).toBe("/signup?session_id=cs_live_ok");
+    expect(document.body.textContent).not.toMatch(/licen[cs]e/i);
     expect(
       screen.getByRole("link", { name: /download breezefill/i }).getAttribute("href"),
     ).toBe(DOWNLOAD_URL);
   });
 
-  test("the licence is called a credential where it is handed over", async () => {
-    // It is pasted into panels and quoted in support email. The one moment a
-    // doctor is looking at it is the only chance to say what it is.
-    await at("/get?session_id=cs_live_ok");
-    expect(document.body.textContent).toMatch(/credential/i);
-  });
-
   test("a failed claim is never a dead end", async () => {
-    vi.mocked(claimLicence).mockRejectedValue(new Error("That checkout was not found."));
+    vi.mocked(checkoutEmail).mockRejectedValue(new Error("That checkout was not found."));
     await at("/get?session_id=cs_live_missing");
     expect(screen.getByRole("button", { name: /try again/i })).toBeDefined();
   });
 
-  test("it does not claim the extension is already locked", async () => {
-    // THE HONESTY TEST. FORMFILL_REQUIRE_LICENCE is off, so a copy obtained
-    // another way still works, and a page that implied otherwise would be
-    // selling something the reader could have had free. When the flag goes on,
-    // this is the test that should be revisited deliberately.
-    await at("/get?session_id=cs_live_ok");
+  test("it says what happens without a subscription", async () => {
+    // Enforced on the server since 2026-12-24 (tests/test_account_routes.py).
+    await at("/get");
     const body = document.body.textContent!;
-    expect(body).toMatch(/enforcement is being switched on/i);
-    expect(body).toMatch(/will still work/i);
-    expect(body).toMatch(/not going to backdate/i);
+    expect(body).toMatch(/three forms free and then\s+stops/i);
+    expect(body).not.toMatch(/will still work/i);
   });
 
   test("there is a way back to the page that explains the product", async () => {
