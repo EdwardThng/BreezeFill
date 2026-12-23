@@ -253,13 +253,13 @@ def _best(box: FieldBox):
 
 
 def test_most_hand_measured_answer_boxes_are_found():
-    # 65 boxes, excluding signatures and tick-answered questions. The misses
+    # 66 boxes, excluding signatures and tick-answered questions. The misses
     # are answer spaces with no printed line around them (the four columns
     # under question 10, a blank band under a question) — the model places
     # those, and its box is checked. Raise this as the detector improves.
     boxes = [f for f in SCAN.fields if not f.signature and not f.option_boxes]
     hits = [f.id for f in boxes if _iou(f.box, _best(f.box).box) >= 0.5]
-    assert len(boxes) == 65
+    assert len(boxes) == 66
     assert len(hits) >= 54, sorted(set(f.id for f in boxes) - set(hits))
 
 
