@@ -205,6 +205,9 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
   const screen = SCREENS[index];
   const last = index === SCREENS.length - 1;
   const working = reading !== null || attaching !== null;
+  // Answered: keys typed while a question slides away are meant for the next
+  // one. They once landed on the end of the answer just given.
+  const leaving = phase === "exit";
 
   useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), []);
   const later = (fn: () => void, ms: number) => {
@@ -531,6 +534,7 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
               mode={mode ?? "paste"}
               text={text}
               onText={(value) => {
+                if (leaving) return;
                 setText(value);
                 setFlag(null);
               }}
@@ -552,6 +556,7 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
               autoComplete="off"
               placeholder="Type the name here…"
               onChange={(e) => {
+                if (leaving) return;
                 setName(e.target.value);
                 setFlag(null);
               }}
@@ -570,6 +575,7 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
               autoFocus
               autoComplete="off"
               onChange={(e) => {
+                if (leaving) return;
                 setDobText(maskDmy(e.target.value));
                 setFlag(null);
               }}
