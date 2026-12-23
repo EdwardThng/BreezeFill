@@ -334,7 +334,7 @@
       const n = i + 1;
       entry.querySelector(".n").textContent = n;
       entry.querySelectorAll("[data-name]").forEach((el) => {
-        el.name = `${kind}s[${i}].${el.dataset.name}`;
+        el.name = `${kind === "diagnosis" ? "diagnoses" : "comorbidities"}[${i}].${el.dataset.name}`;
         el.id = `${kind}${n}_${el.dataset.name}`;
         const label = el.closest(".field").querySelector("label");
         if (label) label.htmlFor = el.id;
