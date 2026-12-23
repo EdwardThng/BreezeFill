@@ -196,6 +196,15 @@ class FormField(BaseModel):
     filled_by: Literal["doctor", "patient", "employer"] = "doctor"
     # A signature, a date beside one, or a stamp. Drawn, never typed into.
     signature: bool = False
+    # Which of the doctor's OWN saved details this box asks for, in the order
+    # they are written; ["signature"] for the box the doctor signs. SET BY A
+    # PERSON, like filled_by: most boxes naming a doctor mean somebody else
+    # (the referring doctor, the patient's regular one), and this doctor's name
+    # there is a false statement on a signed claim. The website's review page
+    # copies the details in, in the browser; the mapping call never reads this.
+    practitioner: list[
+        Literal["full_name", "mcr_number", "clinic_name", "clinic_address", "clinic_phone", "signature"]
+    ] = []
     # Where each option's own printed tick box is, for an overlay form whose
     # question is answered by ticking. Keys are options, verbatim.
     option_boxes: dict[str, FieldBox] = {}
@@ -229,6 +238,10 @@ class FormField(BaseModel):
         if self.source.startswith("demographics.") and (self.filled_by != "doctor" or self.signature):
             # Copied from what the doctor typed, so theirs by definition.
             raise ValueError(f"demographic field {self.id!r} cannot be someone else's box")
+        if "signature" in self.practitioner and not (self.signature and self.practitioner == ["signature"]):
+            raise ValueError(f"field {self.id!r} takes a signature but is not a signature box")
+        if self.practitioner and self.filled_by != "doctor":
+            raise ValueError(f"field {self.id!r} is someone else's box, not the doctor's own")
         stray = sorted(set(self.option_boxes) - set(self.options))
         if stray:
             raise ValueError(f"field {self.id!r} has tick boxes for undeclared options: {stray}")
