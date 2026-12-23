@@ -483,3 +483,28 @@ class TestNamingTheInsurer:
         c.acroForm.textfield(name="Diagnosis", x=60, y=700, width=200, height=20)
         c.save()
         assert insurer_for_form(buf.getvalue(), "form.pdf") == "AIA"
+
+
+class TestFirstConsultationMeansThisDoctor:
+    """2026-12-23: "Date of first consultation" came back blank on about one
+    run in six. The derived description said "first consulted for these
+    symptoms", the note said "referred from Bernard", and the mapper read that
+    as an earlier consultation it could not date. On a claim form the box means
+    the first consultation WITH THE DOCTOR COMPLETING IT, as every curated
+    schema here says ("FIRST consulted you"). Worded that way it filled 12/12.
+    """
+
+    def test_the_reader_is_told_what_a_first_consultation_box_means(self) -> None:
+        from form_intake import DERIVE_SYSTEM_PROMPT
+
+        rule = DERIVE_SYSTEM_PROMPT.lower()
+        assert "first consultation" in rule
+        assert "doctor completing this form" in rule
+
+    def test_the_curated_schemas_already_mean_this_doctor(self) -> None:
+        # The convention the rule copies, so the two cannot drift apart unseen.
+        import json
+
+        schema = json.loads((REPO_ROOT / "backend" / "schemas" / "aia_medical_report.json").read_text())
+        first = [f["description"] for f in schema["fields"] if "FIRST consulted" in (f.get("description") or "")]
+        assert first and all("you" in d for d in first)
