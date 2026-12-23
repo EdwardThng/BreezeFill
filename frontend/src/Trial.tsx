@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { hasSession } from "./Account";
-import { getAccount, getTrialStatus } from "./api";
+import { accessToken, getAccount, getTrialStatus } from "./api";
 import { DOWNLOAD_URL } from "./landing/config";
 import Logo from "./landing/Logo";
 import "./trial.css";
@@ -24,8 +24,8 @@ import "./trial.css";
  */
 
 type TrialBus = {
-  /** A paid or master account's key: the panel's mappings carry it and are not counted. */
-  licence?: string | null;
+  /** Set for a paid or master account: the panel's mappings carry it and are not counted. */
+  token?: () => Promise<string | null>;
   install: () => void;
   openUrl: (url: string | undefined) => void;
   counted: (used: number) => void;
@@ -62,7 +62,7 @@ export default function TrialPage() {
       // Only the count: "trial over" waits for the server to refuse a form.
       counted: (used) => setStatus((s) => ({ used, limit: s?.limit ?? 3 })),
       exhausted() {
-        if (window.__breezefillTrial?.licence) return;
+        if (window.__breezefillTrial?.token) return;
         setStatus((s) => (s ? { ...s, used: s.limit } : s));
         setOver(true);
       },
@@ -72,8 +72,8 @@ export default function TrialPage() {
       if (hasSession()) {
         try {
           const account = await getAccount();
-          if (account?.paid && account.licence) {
-            window.__breezefillTrial!.licence = account.licence;
+          if (account?.paid) {
+            window.__breezefillTrial!.token = () => accessToken();
             setUnlimited(account.username || account.email);
             return;
           }
@@ -144,8 +144,8 @@ export default function TrialPage() {
             <h1 id="install-title">Add BreezeFill to Chrome.</h1>
             <p className="trial-install-lede">
               On an insurer's website, BreezeFill works inside Chrome, beside the
-              claim form. Paste your licence key from your account page into
-              the panel, under <strong>Have a licence key?</strong>
+              claim form. In the panel, sign in with the email and password of
+              your account.
             </p>
             <a className="trial-install-go" href={DOWNLOAD_URL}>
               Download BreezeFill
