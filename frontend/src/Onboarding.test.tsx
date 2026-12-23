@@ -4,7 +4,7 @@
  * stops halfway has not lost what they paid for), and the signature can be
  * skipped.
  */
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { DetailsPage, SignUpPage } from "./Onboarding";
@@ -180,4 +180,19 @@ test("inkOnly keeps the ink, clears the paper and crops to it", () => {
   expect(px[3]).toBe(0);
   const blank = new Uint8ClampedArray(5 * 4 * 4).fill(255);
   expect(inkOnly(blank, 5, 4)).toBeNull();
+});
+
+test("typing while a question slides away does not change the answer just given", async () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: false })); // the slide is on
+  const user = userEvent.setup();
+  render(<SignUpPage />);
+  await waitFor(() => expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe("doc@example.com"));
+  await user.keyboard("{Enter}");
+  const email = screen.getByLabelText("Email") as HTMLInputElement; // still on screen, leaving
+  fireEvent.change(email, { target: { value: "doc@example.comdrtan" } });
+  expect(email.value).toBe("doc@example.com");
+  // The next question takes typing as usual.
+  const username = (await screen.findByLabelText("Username")) as HTMLInputElement;
+  await user.type(username, "drtan");
+  expect(username.value).toBe("drtan");
 });
