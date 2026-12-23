@@ -151,6 +151,17 @@ describe("claimToReview", () => {
     ]);
   });
 
+  test("a radio group's buttons all know where its tick goes, so none prints the answer as text", () => {
+    const yes = { page: 1, x: 160, y: 40, w: 12, h: 12 };
+    const no = { page: 1, x: 60, y: 40, w: 12, h: 12 };
+    const boxes = only(
+      claim([row({ field_id: "ref", field_type: "checkbox", value: "Yes", status: "extracted", options: ["No", "Yes"] })]),
+      layout([field("ref", { boxes: [no, yes], option_boxes: { No: no, Yes: yes } })]),
+    );
+    expect(boxes).toHaveLength(2);
+    for (const b of boxes) expect(b.tickAt?.Yes).toEqual([166, 46]);
+  });
+
   test("an extracted answer the server held stays yellow", () => {
     // The server holds an extracted answer whose quote it could not find.
     const [dx] = only(
