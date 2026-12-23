@@ -12,9 +12,8 @@
  *                      only the installed extension can reach
  *   tabs.create      -> the host page navigates (the panel's PDF route)
  *   storage.local    -> memory only; nothing about the trial reaches disk
- *   fetch            -> api.breezefill.com becomes this site, and the
- *                       mapping call says it is a trial (X-BreezeFill-Trial),
- *                       which is what the server counts
+ *   fetch            -> api.breezefill.com becomes this site, and
+ *                       a subscriber signed in on the site is not counted
  */
 (function () {
   "use strict";
@@ -28,15 +27,16 @@
     if (url.indexOf(PRODUCTION_API) === 0) url = location.origin + url.slice(PRODUCTION_API.length);
     var headers = new Headers(init.headers || (typeof input === "string" ? undefined : input.headers));
     var path = new URL(url, location.href).pathname;
+    var token = null;
     if (path === "/map-redacted") {
-      headers.set("X-BreezeFill-Trial", "1");
-      // Signed in on the site with a subscription or master access: the
-      // host hands over that key, and a real key is never counted.
-      if (bus && bus.licence && !headers.has("Authorization")) {
-        headers.set("Authorization", "Bearer " + bus.licence);
-      }
+      // Signed in on the site with a subscription or master access: the host
+      // hands over that session, and the mapping is not counted.
+      if (bus && bus.token && !headers.has("Authorization")) token = bus.token();
     }
-    return realFetch(url, Object.assign({}, init, { headers: headers })).then(function (res) {
+    return Promise.resolve(token).then(function (value) {
+      if (value) headers.set("Authorization", "Bearer " + value);
+      return realFetch(url, Object.assign({}, init, { headers: headers }));
+    }).then(function (res) {
       if (bus) {
         var used = res.headers.get("X-Trial-Used");
         if (used) bus.counted(Number(used));
