@@ -16,7 +16,7 @@ interface Props {
      * What the server will need again and has not kept: the schema it derived,
      * and the blank PDF itself. Both null for a form this repo describes.
      */
-    form: { schema: unknown | null; blankForm: File | null },
+    form: { schema: unknown | null; blankForm: File | null; insurer?: string | null },
     /** The uploaded notes as files, so step 2 can show their own pages. */
     docs?: NoteDoc[],
   ) => void;
@@ -266,7 +266,8 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
       },
       // Only what the server lacks. A curated form carries no schema back and
       // its PDF is already in the deployment, so neither is sent.
-      { schema: form.schema, blankForm: form.schema ? blankForm : null },
+      // The insurer only names the downloaded file; it is not sent anywhere.
+      { schema: form.schema, blankForm: form.schema ? blankForm : null, insurer: form.insurer ?? null },
       attached,
     );
   };
