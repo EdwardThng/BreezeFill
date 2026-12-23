@@ -1643,15 +1643,15 @@
       "id": "physician_date",
       "type": "text",
       "source": "manual",
-      "label": "Date signed",
+      "label": "Date signed (DD/MM/YY)",
+      "practitioner": ["sign_date"],
       "box": {
         "page": 2,
         "x": 329.0,
         "y": 739.4,
         "w": 203.8,
         "h": 23.3
-      },
-      "signature": true
+      }
     }
   ]
 }
