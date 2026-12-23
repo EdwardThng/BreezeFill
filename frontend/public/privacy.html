@@ -240,7 +240,7 @@
   <strong>never</strong> sent to the model that answers the form.</p>
   <p>Some things that are <em>not</em> about a patient are kept, and they are
   listed plainly under <a href="#retention">Retention</a> rather than left for
-  you to discover: your licence key, and blank insurer forms.</p>
+  you to discover: what keeps you signed in, your account, and blank insurer forms.</p>
 </div>
 
 <h2>Who this covers</h2>
@@ -502,10 +502,11 @@ export and nothing to delete, because nothing about a patient was stored.</p>
 are listed here rather than described as nothing:</p>
 
 <ul>
-  <li><strong>Your licence key</strong>, saved by the extension on your own
-  computer so that you do not have to retype it between patients. It names your
-  subscription. It does not name you, and it does not name a patient. It is the
-  only thing the extension writes to your computer.</li>
+  <li><strong>What keeps you signed in</strong>: a sign-in token, saved by the
+  extension on your own computer so that you do not have to type your password
+  between patients. It stands for your account, never a patient. Your password
+  itself is not saved. Signing out removes the token. It is the only thing the
+  extension writes to your computer.</li>
   <li><strong>Blank insurer forms.</strong> When a doctor uploads a blank claim
   form, BreezeFill may keep that empty form together with a description of where
   its boxes are, so that the next doctor to use the same form does not wait for
@@ -563,7 +564,7 @@ patient detail, is ever written to your disk or to ours.</p>
      What was removed on 2026-10-10 to make room for it: "there is no database,
      no account, and no file on disk", and "BreezeFill stores nothing". Both
      were absolute, both were about to become false, and one of them already
-     was — the extension has written a licence key to chrome.storage since
+     was — the extension had written a licence key to chrome.storage since
      2026-08-17 and blank forms have been bankable since 2026-08-18. The
      promise worth keeping is the PATIENT one, and it survives accounts
      untouched. Do not restore the absolute version. -->
@@ -582,8 +583,8 @@ history or your other tabs.</p>
   clicking again.</li>
   <li>It cannot see your browsing history, your other tabs, or their addresses.
   It does not request the permission that would allow this.</li>
-  <li>The only thing it stores on your computer is your licence key, which is
-  what <code>storage</code> is for. No part of a consultation note and no
+  <li>The only thing it stores on your computer is the token that keeps you
+  signed in, which is what <code>storage</code> is for. No part of a consultation note and no
   patient detail is ever written there — the claim lives in the panel's memory
   while it is open and is discarded when you close it.</li>
   <li><strong>It never submits a form.</strong> It writes proposed answers into
