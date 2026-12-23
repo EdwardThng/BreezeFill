@@ -10,6 +10,7 @@ import {
   signOut,
   verifyTrialCode,
 } from "./api";
+import { STORE_URL } from "./landing/config";
 import { Arrow } from "./landing/Hero";
 import Logo from "./landing/Logo";
 import WindMark from "./landing/WindMark";
@@ -19,10 +20,11 @@ import { LicenceKey } from "./Subscribe";
  * Accounts and the free trial, in the /get page's world: one sky tile, the
  * copy on the left, a white card on the right.
  *
- * Four screens, all small (/signup and /details are in Onboarding.tsx):
+ * Five screens, all small (/signup and /details are in Onboarding.tsx):
  *   /try      email -> emailed code -> the claim app, three free forms
  *   /signin   username or email + password, and a forgotten-password form
  *   /account  who is signed in, the licence key or the trial count
+ *   /install  straight after onboarding: the extension, and the key it asks for
  *   /reset    the new-password form the reset email links to
  *
  * What is stored is about the doctor, never a patient: see
@@ -397,6 +399,63 @@ export function AccountPage() {
         <button type="button" className="account-link" onClick={leave}>
           Sign out
         </button>
+      </div>
+    </Shell>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// /install — straight after onboarding
+// ---------------------------------------------------------------------------
+
+/** One thing to do next. Everything else about the account is at /account. */
+export function InstallPage() {
+  const [licence, setLicence] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let live = true;
+    getAccount()
+      .then((found) => {
+        if (!live) return;
+        if (!found) go("/signin");
+        else if (!found.licence) go("/account");
+        else setLicence(found.licence);
+      })
+      .catch((e) => live && setError(errorText(e)));
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  return (
+    <Shell
+      title="Now install BreezeFill."
+      lede={
+        <p>
+          Next, add BreezeFill to Chrome from the Chrome Web Store. It fills
+          claim forms right on the insurer's website.
+        </p>
+      }
+    >
+      <div className="account-form">
+        {licence ? (
+          <>
+            {/* A new tab, so the key stays open to copy. */}
+            <a className="act act-navy" href={STORE_URL} target="_blank" rel="noopener noreferrer">
+              Get it on the Chrome Web Store
+              <Arrow />
+            </a>
+            <p>
+              <strong>Your licence key.</strong> Paste it into the BreezeFill
+              panel when it asks. It is a credential: anyone holding it can fill
+              claims on your subscription.
+            </p>
+            <LicenceKey value={licence} />
+          </>
+        ) : (
+          <p className={error ? "get-error" : "get-note"}>{error || "Loading…"}</p>
+        )}
       </div>
     </Shell>
   );
