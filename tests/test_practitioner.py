@@ -43,16 +43,19 @@ EXPECTED = {
         "doctor_name_designation": ["full_name"],
         "clinic_name_address": ["clinic_name", "clinic_address"],
         "physician_signature": ["signature"],
+        "physician_date": ["sign_date"],
     },
-    "aia_group_hs_claim": {"physician_signature": ["signature"]},
+    "aia_group_hs_claim": {"physician_signature": ["signature"], "physician_date": ["sign_date"]},
     "aia_medical_report": {
         "attending_doctor_name": ["full_name"],
         "attending_doctor_mcr": ["mcr_number"],
         "attending_doctor_signature": ["signature"],
+        "attending_doctor_date": ["sign_date"],
     },
     "ge_ghs_claim": {
         "doctor_details": ["full_name", "clinic_address"],
         "doctor_signature": ["signature"],
+        "doctor_date": ["sign_date"],
     },
     "henner_prior_agreement": {
         "attending_physician": ["full_name", "clinic_address", "clinic_phone"],
@@ -63,6 +66,7 @@ EXPECTED = {
         "mcr_no": ["mcr_number"],
         "medical_institution": ["clinic_name"],
         "specialist_signature": ["signature"],
+        "specialist_date": ["sign_date"],
     },
 }
 
@@ -136,3 +140,19 @@ def test_a_bad_signature_is_refused_rather_than_left_off_silently():
             "values": {}, "signature": signature, "signed": ["physician_signature"],
         })
         assert response.status_code == 422
+
+
+@pytest.mark.parametrize("form_id", [f for f in EXPECTED if f != "henner_prior_agreement"])  # prints no date
+def test_the_signing_date_is_written_on_its_own_line(form_id):
+    fields = client.post(f"/forms/{form_id}/layout", json={}).json()["fields"]
+    date = next(f for f in fields if f["practitioner"] == ["sign_date"])
+    assert date["signature"] is False
+    assert date["id"] not in {f.id for f in main.FORM_SCHEMAS[form_id].llm_fields}
+    pdf = client.post(f"/forms/{form_id}/pdf", json={"values": {date["id"]: "23/12/26"}})
+    assert pdf.status_code == 200, pdf.text
+    box = date["boxes"][0]
+    with pymupdf.open(stream=pdf.content, filetype="pdf") as doc:
+        page = doc[box["page"] - 1]
+        found = page.search_for("23/12/26") or [w.rect for w in page.widgets() if w.field_value == "23/12/26"]
+    assert len(found) == 1
+    assert abs(found[0].x0 - box["x"]) < 12 and box["y"] - 4 <= found[0].y1 <= box["y"] + box["h"] + 4
