@@ -115,6 +115,51 @@ async function authedFetch(path: string, init: RequestInit = {}): Promise<Respon
   return send(await accessToken(true));
 }
 
+/**
+ * fetch with the session, never the licence: for the routes about the doctor.
+ *
+ * They ask "which doctor is this?", and a licence cannot answer that — sent
+ * here it is a 401, which reads as "signed out". getAccount used to go through
+ * authedFetch and signed a paid doctor out on its second call of a visit.
+ */
+async function sessionFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  const send = async (token: string | null) => {
+    const headers = new Headers(init.headers);
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    return fetch(`${API_BASE}${path}`, { ...init, headers });
+  };
+  const res = await send(await accessToken());
+  return res.status === 401 && getSession() ? send(await accessToken(true)) : res;
+}
+
+/** The doctor's own details, asked once and copied onto PDF forms. */
+export type DoctorDetails = {
+  full_name: string;
+  mcr_number: string;
+  clinic_name: string;
+  clinic_address: string;
+  clinic_phone: string;
+  /** A PNG in base64, no data: prefix. Null if they skipped it. */
+  signature: string | null;
+};
+
+/** The signed-in doctor's details, or null if they have given none. */
+export async function getDetails(): Promise<DoctorDetails | null> {
+  if (!getSession()) return null;
+  return (await ensureOk(await sessionFetch("/account/details"))).json();
+}
+
+/** Replace the doctor's details; a null signature removes a saved one. */
+export async function saveDetails(details: DoctorDetails): Promise<void> {
+  await ensureOk(
+    await sessionFetch("/account/details", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(details),
+    }),
+  );
+}
+
 export type Account = {
   email: string;
   username: string | null;
@@ -136,7 +181,7 @@ export async function getTrialStatus(): Promise<{ used: number; limit: number }>
 /** Who is signed in, or null. Also arms the licence for a paid account. */
 export async function getAccount(): Promise<Account | null> {
   if (!getSession()) return null;
-  const res = await authedFetch("/account");
+  const res = await sessionFetch("/account");
   if (res.status === 401) {
     clearSession();
     return null;
@@ -270,6 +315,8 @@ export async function fillPdf(
   values: Record<string, string | boolean | null>,
   schema?: unknown | null,
   blankForm?: File | null,
+  /** The signature boxes the doctor clicked, and their signature. */
+  signing?: { signed: string[]; signature: string } | null,
 ): Promise<Blob> {
   const res = await ensureOk(
     await fetch(`${API_BASE}/forms/${encodeURIComponent(formId)}/pdf`, {
@@ -277,6 +324,7 @@ export async function fillPdf(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         values,
+        ...(signing?.signed.length ? signing : {}),
         schema: schema ?? null,
         // The blank form itself, for an uploaded one. The server checks it
         // hashes to the form these answers were mapped against before it
