@@ -21,7 +21,7 @@ import re
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, PrivateAttr, model_validator
 
 from overlay_fill import FieldBox
 from redaction import PatientRecord, remerge
@@ -246,7 +246,9 @@ class FormField(BaseModel):
         return words[:1].upper() + words[1:]
 
 
+
 class FormSchema(BaseModel):
+    _confirmed_blank: bool = PrivateAttr(default=False)
     widget_inventory: list[dict] = []
     form_id: str
     # Empty for fill_mode="web": there is no PDF to write into.

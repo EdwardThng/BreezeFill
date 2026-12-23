@@ -954,6 +954,13 @@ class UploadFormResponse(BaseModel):
     known: bool
 
 
+def _request_blank(key):
+    try:
+        bank().arrive(key, blank_needed=True)
+    except Exception:
+        logger.warning("blank-copy notification could not be stored")
+
+
 def _known_form(key) -> FormSchema | None:
     return bank().get_schema(key)
 
@@ -1001,7 +1008,7 @@ def known_form(request: KnownFormRequest, filename: str = "") -> UploadFormRespo
         raise HTTPException(status_code=422, detail="not a valid form fingerprint")
 
     schema = _known_form(key)
-    if schema is None or schema.fill_mode == "overlay":
+    if schema is None:
         raise HTTPException(status_code=404, detail="this form has not been read before")
     return _upload_response(schema, display_name_for(filename), known=True)
 
@@ -1049,7 +1056,7 @@ def upload_form(
     # PDF is the same blank form that was checked when it was first banked.
     key = key_for(data)
     known = _known_form(key)
-    if known is not None and known.fill_mode != "overlay":
+    if known is not None:
         return _upload_response(known, display_name_for(request.filename), known=True)
 
     try:
@@ -1068,6 +1075,8 @@ def upload_form(
 
     refusal = refusal_for(probe, can_render=can_render)
     if refusal:
+        if not probe.fillable and probe.pages and not probe.encrypted:
+            _request_blank(key)
         raise HTTPException(status_code=422, detail=refusal)
 
     try:
@@ -1092,8 +1101,12 @@ def upload_form(
             pdf_path=f"bank://{key}.pdf",
         )
     except IntakeError as exc:
+        if not probe.fillable:
+            _request_blank(key)
         raise HTTPException(status_code=422, detail=str(exc)) from None
     except Exception as exc:
+        if not probe.fillable:
+            _request_blank(key)
         # Type only. A message or traceback from this path can quote the
         # form's own text, and the same rule applies to it as to a note.
         logger.error("form derivation failed: %s", type(exc).__name__)
@@ -1110,8 +1123,11 @@ def upload_form(
 
     # Best effort, always. The doctor already has their schema; this only
     # decides whether the next one waits for it too.
-    if probe.fillable:
+    if probe.fillable or schema._confirmed_blank:
         bank().put(key, schema, data)
+        schema = _known_form(key) or schema
+    else:
+        _request_blank(key)
     return _upload_response(schema, display_name, known=False)
 
 
@@ -1532,6 +1548,9 @@ class SiteFiles(StaticFiles):
                 del response.headers["last-modified"]
         return response
 
+
+from admin_console import install_admin
+install_admin(app, bank, FRONTEND_DIR)
 
 if FRONTEND_DIR.is_dir():
     app.mount("/", SiteFiles(directory=FRONTEND_DIR, html=True), name="frontend")

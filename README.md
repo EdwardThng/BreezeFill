@@ -86,3 +86,19 @@ BreezeFill is proprietary software. No licence is granted to copy, modify,
 distribute, or use any part of this repository without written permission
 from the copyright holder. Using the extension is governed by the terms of a
 BreezeFill subscription.
+
+### Form review console
+
+Open `/admin` on the FastAPI site. Configure `BREEZEFILL_ADMIN_PASSWORD` as a
+server-side deployment secret (at least 32 characters) and connect a **private**
+Vercel Blob store through `BLOB_READ_WRITE_TOKEN`. For local development, set
+`BREEZEFILL_FORM_BANK_DIR` to a writable directory outside the served site.
+An absent password or `BREEZEFILL_ADMIN_DISABLED=1` disables admin access.
+Changing the password invalidates existing sessions. Apply deployment-secret
+changes by redeploying.
+
+The dashboard polls for arrivals every ten seconds. Historical PDF/mapping pairs
+appear under Forms. A storage-incomplete notification can be retried by submitting
+the original form again. For a blank-copy request, upload an administrator-confirmed
+blank PDF from the notification. The doctor can continue using the mapping carried
+in their upload response while a storage or review issue is outstanding.

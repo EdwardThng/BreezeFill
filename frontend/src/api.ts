@@ -144,8 +144,8 @@ async function sha256(file: File): Promise<string> {
 }
 
 /**
- * Known fillable forms can be recognised by hash. A scan always travels to
- * intake so its occupancy reflects the selected file.
+ * Exact copies of banked blank PDFs can be recognised by hash. Other files
+ * go through intake so their occupancy reflects the selected file.
  *
  * `onPhase` says which of the two it turned out to be, as soon as that is
  * known, so the page can show a short wait for a known form and a long one for
