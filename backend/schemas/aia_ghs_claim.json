@@ -179,6 +179,7 @@
     },
     {
       "id": "doctor_name_designation",
+      "practitioner": ["full_name"],
       "label": "Your name and designation",
       "pdf_field_name": "Name  Designation",
       "type": "text",
@@ -187,11 +188,22 @@
     },
     {
       "id": "clinic_name_address",
+      "practitioner": ["clinic_name", "clinic_address"],
       "label": "Clinic name and address",
       "pdf_field_name": "Name and Address of Clinic  Hospital  Stamp",
       "type": "text",
       "source": "llm",
       "description": "Name and address of the clinic/hospital, if stated in the notes"
+    },
+    {
+      "id": "physician_signature",
+      "label": "Signature of physician / surgeon",
+      "pdf_field_name": "Signature of Physician  Surgeon",
+      "type": "text",
+      "source": "manual",
+      "signature": true,
+      "practitioner": ["signature"],
+      "box": { "page": 3, "x": 69, "y": 722, "w": 207, "h": 28 }
     }
   ]
 }
