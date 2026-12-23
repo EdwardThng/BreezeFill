@@ -45,7 +45,7 @@ between consultations, so speed matters as much as correctness.
   term; it is **not enforced** yet. Enforcing it would need per-subscription
   server state, which is an open decision for the owner.
 - The landing page's primary action goes to the `#/get` funnel (subscribe →
-  licence key → install). The store listing currently serves an outdated build,
+  account → install, then sign in to the extension). The store listing currently serves an outdated build,
   so `#/get` hands out a direct download until the new version is approved.
 - The landing page is static: no API calls, so it renders while the backend is
   asleep.
