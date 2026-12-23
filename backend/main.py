@@ -42,6 +42,7 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi import Header
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -1794,13 +1795,27 @@ def _is_licence(token: str) -> bool:
 
 
 @app.get("/account", response_model=AccountResponse)
-def get_account(authorization: str | None = Header(default=None)) -> AccountResponse:
+def get_account(
+    authorization: str | None = Header(default=None),
+    accept: str | None = Header(default=None),
+) -> AccountResponse | Response:
     """Who is signed in, whether they have paid, and how much trial is left.
+
+    /account is also one of the website's screens. A browser opening the
+    address asks for HTML and carries no token, so it gets the page; the
+    page's own call carries one and gets the data.
 
     A paid account gets its licence key here, freshly minted, after Stripe has
     confirmed the subscription is live. The website then sends that key to the
     model routes exactly as the extension does.
     """
+    page = FRONTEND_DIR / "index.html"
+    if authorization is None and "text/html" in (accept or "") and page.is_file():
+        return HTMLResponse(
+            page.read_text(encoding="utf-8"),
+            headers={"Vary": "Accept, Authorization", "Cache-Control": "no-store"},
+        )
+
     token = _bearer(authorization)
     store = accounts_store()
     user = _accounts_call(store.user_for_token, token)
