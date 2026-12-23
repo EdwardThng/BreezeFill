@@ -27,7 +27,6 @@ from accounts import (  # noqa: E402
     TrialExhausted,
     User,
 )
-from licence import mint_licence, verify_licence  # noqa: E402
 
 SECRET = "test-signing-secret"
 client = TestClient(main.app)
@@ -156,7 +155,7 @@ class FakeAccounts:
 def store(monkeypatch):
     fake = FakeAccounts()
     monkeypatch.setattr(main, "_ACCOUNTS", fake)
-    monkeypatch.setenv("FORMFILL_LICENCE_SECRET", SECRET)
+    monkeypatch.setenv("FORMFILL_IP_SECRET", SECRET)
     return fake
 
 
@@ -278,13 +277,6 @@ class TestTrialGate:
         assert gate.releases == [("u-trial", "map")]
         assert gate.trial_used("u-trial") == 0
 
-    def test_a_paid_licence_is_never_counted(self, gate, stub_rows):
-        token = mint_licence("sub_paid", SECRET)
-        response = map_form(token)
-        assert response.status_code == 200
-        assert gate.claims == []
-        assert "X-Trial-Used" not in response.headers
-
     def test_a_paid_account_token_is_not_counted_either(self, gate, stub_rows, stripe):
         assert map_form("at-paid").status_code == 200
         assert gate.claims == []
@@ -305,13 +297,12 @@ class TestTrialGate:
 
     def test_gate_on_without_supabase_fails_closed(self, monkeypatch, stub_rows):
         monkeypatch.setenv("FORMFILL_REQUIRE_ACCOUNT", "1")
-        monkeypatch.setenv("FORMFILL_LICENCE_SECRET", SECRET)
+        monkeypatch.setenv("FORMFILL_IP_SECRET", SECRET)
         monkeypatch.setattr(main, "_ACCOUNTS", main.NullAccounts())
         assert map_form("at-trial").status_code == 503
 
     def test_gate_off_behaves_as_before(self, store, stub_rows, monkeypatch):
         monkeypatch.delenv("FORMFILL_REQUIRE_ACCOUNT", raising=False)
-        monkeypatch.delenv("FORMFILL_REQUIRE_LICENCE", raising=False)
         assert map_form().status_code == 200
         assert store.claims == []
 
@@ -352,9 +343,8 @@ class TestUploadGate:
 
 
 # ---------------------------------------------------------------------------
-# The /try page's panel: /map-redacted counted only when it says it is a trial
+# /map-redacted, the extension's route: the same gate as the website's
 # ---------------------------------------------------------------------------
-
 
 LIVE = {"fields": [{"label": "Diagnosis", "type": "text"}], "redacted_text": "Dx: URTI."}
 
@@ -373,36 +363,81 @@ def stub_live(monkeypatch):
     return calls
 
 
-class TestTrialPanel:
-    def test_the_installed_extension_is_never_counted(self, store, stub_live):
-        for _ in range(TRIAL_FORM_LIMIT + 2):
-            assert client.post("/map-redacted", json=LIVE).status_code == 200
-        assert store.claims == []
+def map_live(token=None):
+    return client.post("/map-redacted", json=LIVE, headers=bearer(token) if token else {})
 
-    def test_the_trial_panel_gets_three_forms_then_402(self, store, stub_live):
-        headers = {"X-BreezeFill-Trial": "1"}
+
+class TestExtensionGate:
+    """Payment is enforced HERE (2026-12-24). The store listing is public and
+    curl reaches this route, so nothing the panel does or omits may matter."""
+
+    def test_signed_out_gets_three_forms_then_402(self, gate, stub_live):
         for n in range(1, TRIAL_FORM_LIMIT + 1):
-            response = client.post("/map-redacted", json=LIVE, headers=headers)
+            response = map_live()
             assert response.status_code == 200
             assert response.headers["X-Trial-Used"] == str(n)
-        refused = client.post("/map-redacted", json=LIVE, headers=headers)
+        refused = map_live()
         assert refused.status_code == 402
         assert refused.json()["detail"]["code"] == "trial_exhausted"
         assert len(stub_live) == TRIAL_FORM_LIMIT
 
-    def test_a_failed_trial_mapping_is_given_back(self, store, stub_live, monkeypatch):
+    def test_a_subscriber_is_never_counted(self, gate, stub_live, stripe):
+        for _ in range(TRIAL_FORM_LIMIT + 2):
+            assert map_live("at-paid").status_code == 200
+        assert gate.claims == []
+
+    def test_a_cancelled_subscription_stops_at_once(self, gate, stub_live, stripe):
+        stripe.subs["sub_paid"] = {"status": "canceled"}
+        response = map_live("at-paid")
+        assert response.status_code == 402
+        assert response.json()["detail"]["code"] == "subscription_inactive"
+        assert stub_live == []
+
+    def test_an_account_that_never_paid_is_counted(self, gate, stub_live):
+        for _ in range(TRIAL_FORM_LIMIT):
+            assert map_live("at-trial").status_code == 200
+        assert map_live("at-trial").status_code == 402
+
+    def test_the_owner_is_never_counted(self, gate, stub_live):
+        for _ in range(TRIAL_FORM_LIMIT + 2):
+            assert map_live("at-owner").status_code == 200
+        assert gate.claims == []
+
+    def test_a_made_up_or_ended_session_is_401_not_a_free_form(self, gate, stub_live):
+        assert map_live("not-a-session").status_code == 401
+        assert (stub_live, gate.claims) == ([], [])
+
+    def test_accounts_down_fails_closed(self, gate, stub_live):
+        gate.unavailable = True
+        assert map_live("at-paid").status_code == 503
+        assert map_live().status_code == 503
+        assert stub_live == []
+
+    def test_a_failed_mapping_gives_the_form_back(self, gate, stub_live, monkeypatch):
         def boom(schema, text):
             raise RuntimeError("model down")
 
         monkeypatch.setattr(main, "map_fields", boom)
-        response = client.post("/map-redacted", json=LIVE, headers={"X-BreezeFill-Trial": "1"})
-        assert response.status_code in (502, 503)
+        assert map_live().status_code in (502, 503)
         assert client.get("/trial/status").json()["used"] == 0
 
-    def test_the_trial_and_the_website_share_one_count(self, gate, stub_live, stub_rows):
-        client.post("/map-redacted", json=LIVE, headers={"X-BreezeFill-Trial": "1"})
+    def test_the_extension_and_the_website_share_one_count(self, gate, stub_live, stub_rows):
+        map_live()
         map_form()
         assert client.get("/trial/status").json()["used"] == 2
+
+    def test_map_live_is_for_subscribers_only(self, gate, stub_rows, stripe):
+        # No client calls it, and it spends the same money.
+        body = {"fields": LIVE["fields"], "patient": PATIENT}
+        for headers in ({}, bearer("at-trial")):
+            assert client.post("/map-live", json=body, headers=headers).status_code == 402
+        assert client.post("/map-live", json=body, headers=bearer("nope")).status_code == 401
+        assert stub_rows == []
+        assert client.post("/map-live", json=body, headers=bearer("at-paid")).status_code == 200
+
+    def test_what_spends_nothing_is_open(self, gate):
+        assert client.get("/health").status_code == 200
+        assert client.get("/forms").status_code == 200
 
 
 # ---------------------------------------------------------------------------
@@ -462,21 +497,21 @@ class TestSessions:
 
 
 class TestAccount:
-    def test_a_trial_user_sees_their_count_and_no_licence(self, store):
+    def test_a_trial_user_sees_their_count(self, store):
         store.uses[("u-trial", "map")] = 2
         body = client.get("/account", headers=bearer("at-trial")).json()
         assert body == {"email": "trial@example.com", "username": None, "paid": False,
-                        "licence": None, "trial_used": 2, "trial_limit": TRIAL_FORM_LIMIT}
+                        "trial_used": 2, "trial_limit": TRIAL_FORM_LIMIT}
 
-    def test_a_paid_user_gets_a_working_licence(self, store, stripe):
+    def test_a_paid_user_is_paid_and_gets_no_key(self, store, stripe):
         body = client.get("/account", headers=bearer("at-paid")).json()
         assert body["paid"] is True and body["username"] == "drtan"
-        assert verify_licence(body["licence"], SECRET)["sub"] == "sub_paid"
+        assert "licence" not in body
 
-    def test_a_cancelled_subscription_gets_no_licence(self, store, stripe):
+    def test_a_cancelled_subscription_is_not_paid(self, store, stripe):
         stripe.subs["sub_paid"] = {"status": "canceled"}
         body = client.get("/account", headers=bearer("at-paid")).json()
-        assert body["paid"] is False and body["licence"] is None
+        assert body["paid"] is False
 
     def test_no_token_is_401(self, store):
         assert client.get("/account").status_code == 401
@@ -530,28 +565,14 @@ class TestMasterAccess:
             assert "X-Trial-Used" not in response.headers
         assert gate.claims == []
 
-    def test_the_owner_account_is_paid_and_carries_a_licence(self, store):
+    def test_the_owner_account_is_paid(self, store):
         body = client.get("/account", headers=bearer("at-owner")).json()
         assert body["paid"] is True
-        assert verify_licence(body["licence"], SECRET)
 
     def test_a_trial_account_is_still_counted(self, gate, stub_rows):
         for _ in range(TRIAL_FORM_LIMIT):
             assert map_form("at-trial").status_code == 200
         assert map_form("at-trial").status_code == 402
-
-    def test_the_owners_licence_skips_the_trial_panel_count(self, store, stub_live):
-        key = client.get("/account", headers=bearer("at-owner")).json()["licence"]
-        headers = {"X-BreezeFill-Trial": "1", "Authorization": f"Bearer {key}"}
-        for _ in range(TRIAL_FORM_LIMIT + 2):
-            assert client.post("/map-redacted", json=LIVE, headers=headers).status_code == 200
-        assert store.claims == []
-
-    def test_a_made_up_bearer_does_not_skip_the_trial_count(self, store, stub_live):
-        headers = {"X-BreezeFill-Trial": "1", "Authorization": "Bearer not-a-licence"}
-        for _ in range(TRIAL_FORM_LIMIT):
-            assert client.post("/map-redacted", json=LIVE, headers=headers).status_code == 200
-        assert client.post("/map-redacted", json=LIVE, headers=headers).status_code == 402
 
 
 # ---------------------------------------------------------------------------
@@ -571,10 +592,8 @@ def test_details_are_saved_and_read_back(store):
     assert client.get("/account/details", headers=bearer("at-paid")).json() == DETAILS
 
 
-def test_details_need_a_session_and_a_licence_key_is_not_one(store):
-    # A licence is quoted in support email; it must not open personal data.
-    licence = mint_licence("sub_paid", SECRET)
-    for headers in ({}, bearer(licence)):
+def test_details_need_a_session(store):
+    for headers in ({}, bearer("not-a-session")):
         assert client.get("/account/details", headers=headers).status_code == 401
         assert client.put("/account/details", json=DETAILS, headers=headers).status_code == 401
 
