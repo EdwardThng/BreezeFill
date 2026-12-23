@@ -95,7 +95,7 @@ test("one question at a time, each with a reason, and the signature can be skipp
   expect(puts()).toEqual([{ ...FULL, signature: null }]);
   expect(screen.getByText(/^Optional/)).toBeDefined();
   await user.click(screen.getByRole("button", { name: "Skip for now" }));
-  await waitFor(() => expect(window.location.pathname).toBe("/account"));
+  await waitFor(() => expect(window.location.pathname).toBe("/install"));
   expect(puts()).toHaveLength(1);
 });
 
@@ -107,7 +107,7 @@ test("an uploaded signature is shown, then saved with the rest", async () => {
   expect((await screen.findByAltText("Your signature")).getAttribute("src")).toBe("data:image/png;base64,UE5H");
   expect(screen.queryByRole("button", { name: "Skip for now" })).toBeNull();
   await user.click(screen.getAllByRole("button", { name: "Finish" })[0]);
-  await waitFor(() => expect(window.location.pathname).toBe("/account"));
+  await waitFor(() => expect(window.location.pathname).toBe("/install"));
   expect(puts().slice(-1)[0]).toEqual({ ...FULL, signature: "UE5H" });
 });
 
@@ -140,13 +140,13 @@ test("an empty answer is refused in place", async () => {
   expect(heading()).toMatch(/username/i);
 });
 
-test("if the details cannot be saved the doctor can retry or go on to their account", async () => {
+test("if the details cannot be saved the doctor can retry or go on to the install page", async () => {
   const user = userEvent.setup();
   detailsStatus = 503;
   render(<SignUpPage />);
   await toSignature(user).catch(() => undefined);
   expect((await screen.findByRole("alert")).textContent).toMatch(/unavailable/);
-  expect(screen.getByRole("link", { name: /my account/i }).getAttribute("href")).toBe("/account");
+  expect(screen.getByRole("link", { name: "Continue" }).getAttribute("href")).toBe("/install");
 });
 
 test("/details opens on what was saved, and a saved signature can be removed", async () => {
