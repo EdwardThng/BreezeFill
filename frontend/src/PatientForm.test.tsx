@@ -72,7 +72,7 @@ async function toFormScreen(user: User) {
   await user.click(ok());
   await user.type(await screen.findByLabelText(/patient name/i), "Synthetic Patient");
   await user.click(ok());
-  await user.type(await screen.findByLabelText(/date of birth/i), "1978-03-14");
+  await user.type(await screen.findByLabelText(/date of birth/i), "14/03/1978");
   await user.click(ok());
   await title(/blank insurance form/i);
 }
@@ -332,7 +332,7 @@ describe("an uploaded document's own pages", () => {
     await uploadThenName(user, onSubmit);
     await user.type(screen.getByLabelText(/patient name/i), "Synthetic Patient");
     await user.click(ok());
-    await user.type(await screen.findByLabelText(/date of birth/i), "1978-03-14");
+    await user.type(await screen.findByLabelText(/date of birth/i), "14/03/1978");
     await user.click(ok());
     await title(/blank insurance form/i);
     await sendForm(user);
@@ -405,7 +405,7 @@ describe("name and date of birth, beside the notes", () => {
   test("a year with a digit missing does not pass", async () => {
     const user = userEvent.setup();
     render(<PatientForm onSubmit={vi.fn()} />);
-    await typeDob(user, "0197-09-21");
+    await typeDob(user, "21/09/0197");
     expect(screen.getByRole("alert").textContent).toMatch(/check the year/i);
     expect(screen.queryByRole("heading", { name: /blank insurance form/i })).toBeNull();
   });
@@ -413,15 +413,43 @@ describe("name and date of birth, beside the notes", () => {
   test("a date of birth in the future does not pass", async () => {
     const user = userEvent.setup();
     render(<PatientForm onSubmit={vi.fn()} />);
-    await typeDob(user, "2999-01-01");
+    await typeDob(user, "01/01/2999");
     expect(screen.getByRole("alert").textContent).toMatch(/future/i);
   });
 
   test("a real date of birth passes", async () => {
     const user = userEvent.setup();
     render(<PatientForm onSubmit={vi.fn()} />);
-    await typeDob(user, "1987-09-21");
+    await typeDob(user, "21/09/1987");
     expect(await title(/blank insurance form/i)).toBeTruthy();
+  });
+
+  test("the date of birth is typed day first, and the slashes come by themselves", async () => {
+    const user = userEvent.setup();
+    render(<PatientForm onSubmit={vi.fn()} />);
+    await pasteNotes(user);
+    await user.click(ok());
+    await user.type(await screen.findByLabelText(/patient name/i), "Synthetic Patient");
+    await user.click(ok());
+    const box = (await screen.findByLabelText(/date of birth/i)) as HTMLInputElement;
+    expect(box.type).toBe("text");
+    expect(box.placeholder).toBe("DD/MM/YYYY");
+    await user.type(box, "21091987");
+    expect(box.value).toBe("21/09/1987");
+  });
+
+  test("a day that does not exist does not pass", async () => {
+    const user = userEvent.setup();
+    render(<PatientForm onSubmit={vi.fn()} />);
+    await typeDob(user, "31/02/1987");
+    expect(screen.getByRole("alert").textContent).toMatch(/isn't a real date/i);
+  });
+
+  test("a date with digits missing does not pass", async () => {
+    const user = userEvent.setup();
+    render(<PatientForm onSubmit={vi.fn()} />);
+    await typeDob(user, "21/09/19");
+    expect(screen.getByRole("alert").textContent).toMatch(/DD\/MM\/YYYY/);
   });
 
   test("nothing else about the patient is asked for", async () => {
