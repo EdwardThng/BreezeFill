@@ -3,12 +3,11 @@ import {
   type Account,
   getAccount,
   getSession,
+  openDemo,
   requestPasswordReset,
-  sendTrialCode,
   setNewPassword,
   signIn,
   signOut,
-  verifyTrialCode,
 } from "./api";
 import { STORE_URL } from "./landing/config";
 import { Arrow } from "./landing/Hero";
@@ -16,13 +15,13 @@ import Logo from "./landing/Logo";
 import WindMark from "./landing/WindMark";
 
 /**
- * Accounts and the free trial, in the /get page's world: one sky tile, the
+ * Accounts and the demo code, in the /get page's world: one sky tile, the
  * copy on the left, a white card on the right.
  *
  * Five screens, all small (/signup and /details are in Onboarding.tsx):
- *   /try      email -> emailed code -> the claim app, three free forms
+ *   /try      a demo code -> the demo (Trial.tsx shows this until one works)
  *   /signin   username or email + password, and a forgotten-password form
- *   /account  who is signed in, and the trial count
+ *   /account  who is signed in, and whether they have paid
  *   /install  straight after onboarding: the extension
  *   /reset    the new-password form the reset email links to
  *
@@ -94,37 +93,22 @@ function Submit({ busy, label, busyLabel }: { busy: boolean; label: string; busy
 }
 
 // ---------------------------------------------------------------------------
-// /try — the free trial
+// /try — the demo's gate
 // ---------------------------------------------------------------------------
 
-export function TryPage() {
-  const [email, setEmail] = useState("");
+/** Asks for the code the owner hands out. `notice` says why a saved one stopped. */
+export function DemoGate({ notice = "", onOpen }: { notice?: string; onOpen: () => void }) {
   const [code, setCode] = useState("");
-  const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(notice);
 
-  async function send(event: React.FormEvent) {
+  async function submit(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError("");
     try {
-      await sendTrialCode(email);
-      setSent(true);
-    } catch (e) {
-      setError(errorText(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function verify(event: React.FormEvent) {
-    event.preventDefault();
-    setBusy(true);
-    setError("");
-    try {
-      await verifyTrialCode(email, code);
-      go("/app");
+      await openDemo(code);
+      onOpen();
     } catch (e) {
       setError(errorText(e));
       setBusy(false);
@@ -133,63 +117,39 @@ export function TryPage() {
 
   return (
     <Shell
-      title="Try it free."
+      title="Try it out."
       lede={
-        <>
-          <p>
-            Fill <strong>three insurance forms</strong> with BreezeFill, free, on
-            this site. No card.
-          </p>
-          <p>
-            We send a code to your email so the three forms stay yours: close the
-            tab and come back another day, and the count picks up where you left
-            it.
-          </p>
-        </>
+        <p>
+          Enter the code we gave you and BreezeFill opens right here. No account,
+          and nothing to pay.
+        </p>
       }
     >
-      {sent ? (
-        <form className="account-form" onSubmit={verify}>
-          <h2>Check your email</h2>
-          <p className="get-note">
-            We sent a code to <strong>{email}</strong>.
+      <form className="account-form" onSubmit={submit}>
+        <h2>Your demo code</h2>
+        <Field
+          label="Demo code"
+          hint="Eight letters and numbers."
+          className="account-code"
+          autoComplete="off"
+          autoCapitalize="characters"
+          spellCheck={false}
+          autoFocus
+          maxLength={20}
+          required
+          value={code}
+          onChange={(e) => setCode(e.target.value.toUpperCase())}
+        />
+        {error ? (
+          <p className="get-error" role="alert">
+            {error}
           </p>
-          <Field
-            label="Code"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            /* Supabase's email code length is a dashboard setting (6 to 10,
-               default 8); accept any of them rather than trust it was set. */
-            pattern="[0-9]{6,10}"
-            maxLength={10}
-            required
-            value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-          />
-          {error ? <p className="get-error">{error}</p> : null}
-          <Submit busy={busy} label="Start my free trial" busyLabel="Checking…" />
-          <button type="button" className="account-link" onClick={() => setSent(false)}>
-            Use a different email
-          </button>
-        </form>
-      ) : (
-        <form className="account-form" onSubmit={send}>
-          <h2>Your email</h2>
-          <Field
-            label="Email"
-            type="email"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-          {error ? <p className="get-error">{error}</p> : null}
-          <Submit busy={busy} label="Send my code" busyLabel="Sending…" />
-          <p className="get-note">
-            Already subscribed? <a href="/signin">Sign in</a>
-          </p>
-        </form>
-      )}
+        ) : null}
+        <Submit busy={busy} label="Open the demo" busyLabel="Checking…" />
+        <p className="get-note">
+          Already subscribed? <a href="/signin">Sign in</a>
+        </p>
+      </form>
     </Shell>
   );
 }
@@ -285,8 +245,8 @@ export function SignInPage() {
             Forgot your password?
           </button>
           <p className="get-note">
-            New here? <a href="/try">Try three forms free</a> or{" "}
-            <a href="/get">subscribe</a>.
+            New here? <a href="/get">Subscribe</a> or{" "}
+            <a href="/try">use a demo code</a>.
           </p>
         </form>
       )}
@@ -345,8 +305,6 @@ export function AccountPage() {
     );
   }
 
-  const left = Math.max(0, account.trial_limit - account.trial_used);
-
   return (
     <Shell
       title={account.username ? `Hello, ${account.username}.` : "Your account."}
@@ -374,23 +332,15 @@ export function AccountPage() {
           </>
         ) : (
           <>
-            <h2>Free trial</h2>
-            <p className="account-count">
-              <strong>
-                {left} of {account.trial_limit}
-              </strong>{" "}
-              free forms left
-            </p>
-            {left > 0 ? (
-              <a className="act act-navy" href="/app">
-                Fill a form
-                <Arrow />
-              </a>
-            ) : null}
-            <a className={left > 0 ? "account-link" : "act act-navy"} href="/get">
-              Subscribe for unlimited forms
-              {left > 0 ? null : <Arrow />}
+            <h2>No active subscription</h2>
+            <p>Subscribe to use BreezeFill here and in the Chrome extension.</p>
+            <a className="act act-navy" href="/get">
+              Subscribe
+              <Arrow />
             </a>
+            <p className="get-note">
+              Have a demo code? <a href="/try">Open the demo</a>
+            </p>
           </>
         )}
         <button type="button" className="account-link" onClick={leave}>
@@ -543,62 +493,31 @@ export function ResetPage() {
 }
 
 // ---------------------------------------------------------------------------
-// The claim app's door, and its trial counter
+// The claim app's door
 // ---------------------------------------------------------------------------
 
-/** Shown at /app to a visitor who is not signed in. */
-export function AccessGate() {
+/** Shown at /app to a visitor with neither a subscription nor a working code. */
+export function AccessGate({ notice = "" }: { notice?: string }) {
   return (
     <Shell
       title="Fill a PDF claim."
-      lede={<p>Upload the insurer's form and paste the consultation.</p>}
+      lede={<p>Upload the insurer's form and add the consultation notes.</p>}
     >
       <div className="account-form">
         <h2>Start here</h2>
-        <a className="act act-navy" href="/try">
-          Try three forms free
+        {notice ? <p className="get-error">{notice}</p> : null}
+        <a className="act act-navy" href="/signin">
+          Sign in
           <Arrow />
         </a>
         <p className="get-note">
-          Subscribed? <a href="/signin">Sign in</a>
+          Have a demo code? <a href="/try">Enter it here</a>
         </p>
-      </div>
-    </Shell>
-  );
-}
-
-/** Shown at /app once the trial's forms are used up. */
-export function TrialOver({ limit }: { limit: number }) {
-  return (
-    <Shell
-      title="That was your free trial."
-      lede={<p>You have filled your {limit} free forms.</p>}
-    >
-      <div className="account-form">
-        <h2>Keep going</h2>
-        <p>Subscribe for unlimited forms, here and in the Chrome extension.</p>
-        <a className="act act-navy" href="/get">
-          Subscribe
-          <Arrow />
-        </a>
         <p className="get-note">
-          Already subscribed? <a href="/signin">Sign in</a>
+          New here? <a href="/get">Subscribe</a>
         </p>
       </div>
     </Shell>
-  );
-}
-
-/** One line above the claim app during a trial. */
-export function TrialBanner({ used, limit }: { used: number; limit: number }) {
-  const left = Math.max(0, limit - used);
-  return (
-    <div className="trial-banner" role="status">
-      <span>
-        Free trial: <strong>{left}</strong> of {limit} forms left
-      </span>
-      <a href="/get">Subscribe</a>
-    </div>
   );
 }
 
