@@ -1,16 +1,14 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
-import { hasSession, TrialBanner, TrialOver } from "./Account";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { AccessGate, hasSession } from "./Account";
 import {
-  type Account,
+  DemoCodeError,
+  demoIsOpen,
   type DoctorDetails,
   fillPdf,
   getAccount,
   getDetails,
   getLayout,
-  getTrialStatus,
   mapClaim,
-  SignInRequiredError,
-  TrialExhaustedError,
 } from "./api";
 import { downloadName } from "./downloadName";
 import { claimToReview, reviewToValues } from "./claimToReview";
@@ -48,73 +46,60 @@ const STEP_OF: Record<Stage["name"], number> = { input: 1, form: 2, review: 2, d
  * is not advertised.
  */
 /**
- * The door to the claim flow (2026-12-21): a subscriber signed in, or anyone
- * at all on the free trial — no sign-up. A visitor with no session sees how
- * many of the network's free forms are left; the server is what enforces it.
+ * The door to the claim flow (2026-12-24): a subscriber signed in, or a doctor
+ * with a demo code. Anyone else is shown where to sign in or enter one. The
+ * server is what enforces it, on every form.
  *
- * An older email-verified trial account still sees its own count. Preview
- * mode skips all of it because it runs on sample data and calls nothing.
+ * Decided once, on arrival: a session or code that ends mid-claim is reported
+ * by the form that failed, and never closes the claim being typed.
+ *
+ * Preview mode skips all of it because it runs on sample data and calls nothing.
  */
 export default function ClaimApp() {
   const preview = isPreview();
-  const [signedIn, setSignedIn] = useState(() => !preview && hasSession());
-  const [account, setAccount] = useState<Account | null>(null);
+  const [door, setDoor] = useState<"checking" | "open" | "shut">(preview ? "open" : "checking");
+  const [notice, setNotice] = useState("");
   // The doctor's own name, clinic and signature, for the boxes that ask.
   const [details, setDetails] = useState<DoctorDetails | null>(null);
-  const [anonymous, setAnonymous] = useState<{ used: number; limit: number } | null>(null);
-  const [checked, setChecked] = useState(preview);
-
-  const refresh = useCallback(async () => {
-    try {
-      const found = hasSession() ? await getAccount() : null;
-      setAccount(found);
-      setSignedIn(Boolean(found));
-      // Without them the form is still filled; those boxes are just left as
-      // the notes had them.
-      setDetails(found ? await getDetails().catch(() => null) : null);
-      setAnonymous(found ? null : await getTrialStatus());
-    } catch {
-      // Unreachable: let the server's answer to the next request decide.
-    } finally {
-      setChecked(true);
-    }
-  }, []);
 
   useEffect(() => {
-    if (!preview) void refresh();
-  }, [preview, refresh]);
+    if (preview) return;
+    let live = true;
+    (async () => {
+      try {
+        if (hasSession()) {
+          const account = await getAccount();
+          // Without them the form is still filled; those boxes are just left
+          // as the notes had them.
+          const found = account ? await getDetails().catch(() => null) : null;
+          if (!live) return;
+          setDetails(found);
+          if (account?.paid) return setDoor("open");
+        }
+        const open = await demoIsOpen();
+        if (live) setDoor(open ? "open" : "shut");
+      } catch (e) {
+        if (!live) return;
+        if (e instanceof DemoCodeError) {
+          setNotice(e.message);
+          setDoor("shut");
+        } else {
+          // Unreachable: let the server's answer to the next request decide.
+          setDoor("open");
+        }
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [preview]);
 
-  if (!checked) return null;
-
-  const trial = signedIn
-    ? account && !account.paid
-      ? { used: account.trial_used, limit: account.trial_limit }
-      : null
-    : anonymous;
-  return (
-    <ClaimFlow
-      trial={preview ? null : trial}
-      details={details}
-      onCounted={refresh}
-      onSignedOut={() => {
-        setSignedIn(false);
-        void refresh();
-      }}
-    />
-  );
+  if (door === "checking") return null;
+  if (door === "shut") return <AccessGate notice={notice} />;
+  return <ClaimFlow details={details} />;
 }
 
-function ClaimFlow({
-  trial,
-  details,
-  onCounted,
-  onSignedOut,
-}: {
-  trial: { used: number; limit: number } | null;
-  details: DoctorDetails | null;
-  onCounted: () => void;
-  onSignedOut: () => void;
-}) {
+function ClaimFlow({ details }: { details: DoctorDetails | null }) {
   /**
    * The uploaded form, held for as long as the claim is being worked on.
    *
@@ -168,10 +153,7 @@ function ClaimFlow({
           : { name: "review", claim },
       );
       window.scrollTo({ top: 0 });
-      if (trial) onCounted();
     } catch (e) {
-      if (e instanceof SignInRequiredError) onSignedOut();
-      if (e instanceof TrialExhaustedError) onCounted();
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
@@ -273,12 +255,8 @@ function ClaimFlow({
   }
 
   if (stage.name === "input") {
-    // Only here, at the start of a new form: a doctor reviewing their third
-    // form is not thrown out of it because the count reached three.
-    if (trial && trial.used >= trial.limit) return <TrialOver limit={trial.limit} />;
     return (
       <>
-        {trial ? <TrialBanner used={trial.used} limit={trial.limit} /> : null}
         <PatientForm onSubmit={handleCreate} busy={busy} error={error} />
         {previewBar}
       </>
