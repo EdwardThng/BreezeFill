@@ -1,4 +1,4 @@
-"""The account store: what it sends to Supabase, and the trial's hard rules.
+"""The account store: what it sends to Supabase, and the demo code's limits.
 
 Supabase is replaced by a fake transport, so nothing here needs a project, a
 key or a network call. The routes that use this are in test_account_routes.py.
@@ -19,15 +19,14 @@ from accounts import (  # noqa: E402
     AccountExists,
     AccountsUnavailable,
     AuthError,
+    DemoRefused,
     DetailsError,
     DoctorDetails,
     NullAccounts,
     SupabaseAccounts,
-    TrialExhausted,
     build_accounts,
     clean_details,
-    client_ip,
-    ip_hash,
+    demo_code,
 )
 
 URL = "https://proj.supabase.co"
@@ -60,116 +59,89 @@ SESSION = {"access_token": "at", "refresh_token": "rt", "expires_in": 3600,
 
 
 # ---------------------------------------------------------------------------
-# The hard rule
+# Demo codes: 100 forms and 30 days (the owner's rule, 2026-12-24)
 # ---------------------------------------------------------------------------
 
-
-def test_the_trial_is_three_forms():
-    # The owner's rule, 2026-12-19: three forms per doctor, for every doctor.
-    assert accounts.TRIAL_FORM_LIMIT == 3
+SQL = (Path(__file__).resolve().parent.parent / "backend/sql/005_demo_codes.sql").read_text()
 
 
-def test_the_ip_cap_is_looser_than_one_doctor_but_still_a_cap():
-    # Two doctors at one clinic share an IP and must both get their three.
-    assert accounts.TRIAL_IP_FORM_LIMIT >= 2 * accounts.TRIAL_FORM_LIMIT
-    assert accounts.TRIAL_IP_FORM_LIMIT < 100
+def test_a_code_is_a_hundred_forms_and_thirty_days():
+    assert accounts.DEMO_FORM_LIMIT == 100
+    assert "interval '30 days'" in SQL
 
 
-def test_claim_sends_the_limits_and_the_user_to_the_database():
-    s, t = store((200, [{"ok": True, "used": 2, "reason": None}]))
-    assert s.claim_trial("u1", "iphash", "map") == 2
-    call = t.calls[0]
-    assert call["url"] == f"{URL}/rest/v1/rpc/claim_trial_use"
-    assert call["body"] == {
-        "p_user": "u1", "p_ip_hash": "iphash", "p_kind": "map",
-        "p_user_limit": 3, "p_ip_limit": accounts.TRIAL_IP_FORM_LIMIT,
-        "p_ip_window_days": accounts.TRIAL_IP_WINDOW_DAYS,
+def test_claiming_sends_the_code_and_the_limit_to_the_database():
+    s, t = store((200, [{"ok": True, "reason": None}]))
+    s.claim_demo("7k4m q2xp", "map")
+    assert t.calls[0]["url"] == f"{URL}/rest/v1/rpc/use_demo_code"
+    assert t.calls[0]["body"] == {
+        "p_code": "7K4M-Q2XP", "p_kind": "map", "p_limit": 100, "p_spend": True,
     }
 
 
-def test_a_fourth_form_is_refused_and_says_why():
-    s, _ = store((200, [{"ok": False, "used": 3, "reason": "user"}]))
-    with pytest.raises(TrialExhausted) as err:
-        s.claim_trial("u1", "iphash", "map")
-    assert err.value.reason == "user"
-    assert err.value.used == 3
+def test_checking_a_code_does_not_spend_it():
+    s, t = store((200, [{"ok": True, "reason": None}]))
+    s.check_demo("7K4M-Q2XP")
+    assert t.calls[0]["body"]["p_spend"] is False
 
 
-def test_the_ip_cap_is_reported_as_the_ip():
-    s, _ = store((200, [{"ok": False, "used": 1, "reason": "ip"}]))
-    with pytest.raises(TrialExhausted) as err:
-        s.claim_trial("u1", "iphash", "map")
-    assert err.value.reason == "ip"
+@pytest.mark.parametrize("reason", ["unknown", "off", "expired", "used"])
+def test_a_refusal_carries_its_reason(reason):
+    s, _ = store((200, [{"ok": False, "reason": reason}]))
+    with pytest.raises(DemoRefused) as err:
+        s.claim_demo("7K4M-Q2XP", "map")
+    assert err.value.reason == reason
 
 
-def test_uploads_are_capped_separately_from_forms():
-    s, t = store((200, [{"ok": True, "used": 1, "reason": None}]))
-    s.claim_trial("u1", "iphash", "upload")
-    assert t.calls[0]["body"]["p_kind"] == "upload"
-    assert t.calls[0]["body"]["p_user_limit"] == accounts.TRIAL_UPLOAD_LIMIT
+@pytest.mark.parametrize("bad", ["", "7K4M", "7K4M-Q2XP-9", "7K4M-Q2X!", "x" * 5000])
+def test_what_cannot_be_a_code_never_reaches_the_database(bad):
+    s, t = store()
+    with pytest.raises(DemoRefused):
+        s.check_demo(bad)
+    assert t.calls == []
+
+
+def test_a_code_is_read_however_it_is_typed():
+    assert demo_code(" 7k4m\u2013q2xp ") == "7K4M-Q2XP"  # a phone's long dash
+
+
+def test_reading_blank_forms_is_capped_separately():
+    s, t = store((200, [{"ok": True, "reason": None}]))
+    s.claim_demo("7K4M-Q2XP", "upload")
+    assert t.calls[0]["body"]["p_limit"] == accounts.DEMO_UPLOAD_LIMIT
 
 
 def test_an_unknown_kind_is_refused_before_any_call():
     s, t = store()
     with pytest.raises(ValueError):
-        s.claim_trial("u1", "iphash", "anything")
+        s.claim_demo("7K4M-Q2XP", "anything")
     assert t.calls == []
 
 
-def test_trial_used_counts_forms_from_the_database():
-    # The count lives against the user, not the browser: coming back another
-    # day reads the same rows.
-    s, t = store((200, [{"id": 1}, {"id": 2}]))
-    assert s.trial_used("u1") == 2
-    assert "user_id=eq.u1" in t.calls[0]["url"]
-    assert "kind=eq.map" in t.calls[0]["url"]
+def test_the_sql_not_applied_yet_is_unavailable_not_a_wrong_code():
+    # Every push deploys, so the code can be live before the SQL is applied.
+    s, _ = store((404, {"code": "PGRST202"}))
+    with pytest.raises(AccountsUnavailable):
+        s.check_demo("7K4M-Q2XP")
 
 
 def test_release_gives_back_one_use():
     s, t = store((204, None))
-    s.release_trial("u1", "map")
-    assert t.calls[0]["url"] == f"{URL}/rest/v1/rpc/release_trial_use"
-    assert t.calls[0]["body"] == {"p_user": "u1", "p_kind": "map"}
+    s.release_demo("7K4M-Q2XP", "map")
+    assert t.calls[0]["url"] == f"{URL}/rest/v1/rpc/release_demo_code"
+    assert t.calls[0]["body"] == {"p_code": "7K4M-Q2XP", "p_kind": "map"}
 
 
 def test_every_call_carries_the_service_key():
-    s, t = store((200, [{"ok": True, "used": 1, "reason": None}]))
-    s.claim_trial("u1", "h", "map")
+    s, t = store((200, [{"ok": True, "reason": None}]))
+    s.check_demo("7K4M-Q2XP")
     assert t.calls[0]["headers"]["apikey"] == KEY
     assert t.calls[0]["headers"]["Authorization"] == f"Bearer {KEY}"
 
 
 # ---------------------------------------------------------------------------
-# Email codes and sessions
+# Sessions
 # ---------------------------------------------------------------------------
-
-
-def test_send_code_creates_the_user_if_new():
-    s, t = store((200, {}))
-    s.send_code("Doc@Example.com ")
-    assert t.calls[0]["url"] == f"{URL}/auth/v1/otp"
-    assert t.calls[0]["body"] == {"email": "doc@example.com", "create_user": True}
-
-
-@pytest.mark.parametrize("bad", ["", "not-an-email", "a@b", "x" * 300 + "@example.com"])
-def test_a_malformed_email_is_refused_without_a_call(bad):
-    s, t = store()
-    with pytest.raises(AuthError):
-        s.send_code(bad)
-    assert t.calls == []
-
-
-def test_verify_code_returns_a_session():
-    s, t = store((200, SESSION))
-    session = s.verify_code("doc@example.com", "123456")
-    assert session.access_token == "at" and session.refresh_token == "rt"
-    assert t.calls[0]["body"] == {"type": "email", "email": "doc@example.com", "token": "123456"}
-
-
-def test_a_wrong_code_is_an_auth_error():
-    s, _ = store((403, {"msg": "Token has expired or is invalid"}))
-    with pytest.raises(AuthError):
-        s.verify_code("doc@example.com", "000000")
 
 
 def test_sign_in_by_email():
@@ -276,10 +248,10 @@ def test_create_account_makes_a_confirmed_user_and_a_profile():
     assert profile["body"] == {"user_id": "u9", "username": "drtan", "subscription_id": "sub_1"}
 
 
-def test_a_trial_user_who_pays_keeps_their_account():
-    # The usual path: try it, like it, pay with the same email.
+def test_an_unpaid_user_who_pays_keeps_their_account():
+    # Left from the old trial, which made an auth user before any payment.
     s, t = store(
-        (200, "u1"),          # email lookup: the trial user
+        (200, "u1"),          # email lookup: already a user
         (200, []),            # no profile yet
         (200, {"id": "u1"}),  # admin update sets the password
         (201, None),          # profile insert
@@ -331,25 +303,6 @@ def test_with_configuration_it_is_supabase(monkeypatch):
     monkeypatch.setenv("SUPABASE_URL", URL + "/")
     monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", KEY)
     assert isinstance(build_accounts(), SupabaseAccounts)
-
-
-def test_ip_hash_is_stable_keyed_and_not_the_ip():
-    a = ip_hash("203.0.113.7", "secret")
-    assert a == ip_hash("203.0.113.7", "secret")
-    assert a != ip_hash("203.0.113.7", "other-secret")
-    assert a != ip_hash("203.0.113.8", "secret")
-    assert "203.0.113.7" not in a
-
-
-def test_ip_hash_refuses_an_empty_secret():
-    with pytest.raises(AccountsUnavailable):
-        ip_hash("203.0.113.7", "")
-
-
-def test_client_ip_prefers_the_platform_header():
-    assert client_ip({"x-real-ip": "203.0.113.7", "x-forwarded-for": "1.1.1.1"}, "10.0.0.1") == "203.0.113.7"
-    assert client_ip({"x-forwarded-for": "203.0.113.9, 10.0.0.2"}, "10.0.0.1") == "203.0.113.9"
-    assert client_ip({}, "10.0.0.1") == "10.0.0.1"
 
 
 # ---------------------------------------------------------------------------
