@@ -26,7 +26,7 @@ test("a paid doctor stays signed in when the account is read again", async () =>
     }
     const body = String(input).endsWith("/account/details")
       ? null
-      : { email: "d@example.com", username: "drtan", paid: true, trial_used: 0, trial_limit: 3 };
+      : { email: "d@example.com", username: "drtan", paid: true };
     return new Response(JSON.stringify(body), { status: 200 });
   });
   expect((await getAccount())?.paid).toBe(true);
