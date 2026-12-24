@@ -1,35 +1,33 @@
 import { useEffect, useState } from "react";
-import { hasSession } from "./Account";
-import { accessToken, getAccount, getTrialStatus } from "./api";
+import { DemoGate, hasSession } from "./Account";
+import { accessToken, DemoCodeError, demoIsOpen, getAccount } from "./api";
 import { DOWNLOAD_URL } from "./landing/config";
 import Logo from "./landing/Logo";
 import "./trial.css";
 
 /**
- * The free trial (2026-12-21, the owner's call): three forms per network, no
- * sign-up, starting exactly where a doctor starts — the BreezeFill extension
- * panel, and nothing else.
+ * The demo at /try (2026-12-24, the owner's call): a code the owner gives a
+ * doctor opens it, with no account and no payment. It replaced the public free
+ * trial. A signed-in subscriber needs no code.
  *
- * The panel here is the REAL one, copied into the site at build time
- * (vite.config.ts) and run with a small stand-in for Chrome
- * (public/trial/shim-panel.js). It opens on its own question: where is the
- * form?
+ * Past the gate it starts exactly where a doctor starts — the BreezeFill
+ * extension panel, and nothing else. The panel is the REAL one, copied into the
+ * site at build time (vite.config.ts) and run with a small stand-in for Chrome
+ * (public/trial/shim-panel.js). It opens on its own question: where is the form?
  *
- *   - "It's a PDF" goes to the website's PDF flow (/app), on the same trial.
- *   - "On the insurer's website" is not part of the free trial (owner,
- *     2026-12-21): it says so and points to subscribing. A signed-in
- *     subscriber (or the owner) sees how to add BreezeFill to Chrome instead.
+ *   - "It's a PDF" goes to the website's PDF flow (/app), on the same code.
+ *   - "On the insurer's website" needs the installed extension, which takes an
+ *     account, so the demo says so. A subscriber sees how to add it to Chrome.
  *
- * Subscribe after three forms; an account comes only after paying.
+ * The code's limit is never shown: a countdown is the pressure the owner
+ * removed the free trial to avoid.
  */
 
 type TrialBus = {
-  /** Set for a paid or master account: the panel's mappings carry it and are not counted. */
+  /** Set for a paid or master account: the panel's mappings carry it. */
   token?: () => Promise<string | null>;
   install: () => void;
   openUrl: (url: string | undefined) => void;
-  counted: (used: number) => void;
-  exhausted: () => void;
 };
 
 declare global {
@@ -39,12 +37,11 @@ declare global {
 }
 
 export default function TrialPage() {
-  const [status, setStatus] = useState<{ used: number; limit: number } | null>(null);
-  const [over, setOver] = useState(false);
+  const [door, setDoor] = useState<"checking" | "shut" | "open">("checking");
+  const [notice, setNotice] = useState("");
   const [installing, setInstalling] = useState(false);
-  const [ready, setReady] = useState(false);
-  // Signed in with a subscription or master access: no count, never stopped.
-  const [unlimited, setUnlimited] = useState<string | null>(null);
+  // Who is signed in, with a subscription or master access. Null in the demo.
+  const [subscriber, setSubscriber] = useState<string | null>(null);
 
   useEffect(() => {
     window.__breezefillTrial = {
@@ -59,34 +56,26 @@ export default function TrialPage() {
         }
         window.location.assign(path);
       },
-      // Only the count: "trial over" waits for the server to refuse a form.
-      counted: (used) => setStatus((s) => ({ used, limit: s?.limit ?? 3 })),
-      exhausted() {
-        if (window.__breezefillTrial?.token) return;
-        setStatus((s) => (s ? { ...s, used: s.limit } : s));
-        setOver(true);
-      },
     };
-    setReady(true);
     (async () => {
       if (hasSession()) {
         try {
           const account = await getAccount();
           if (account?.paid) {
             window.__breezefillTrial!.token = () => accessToken();
-            setUnlimited(account.username || account.email);
+            setSubscriber(account.username || account.email);
+            setDoor("open");
             return;
           }
         } catch {
-          /* fall through to the trial */
+          /* fall through to the code */
         }
       }
       try {
-        const s = await getTrialStatus();
-        setStatus(s);
-        if (s.used >= s.limit) setOver(true);
-      } catch {
-        /* the server's answer to the next form decides */
+        setDoor((await demoIsOpen()) ? "open" : "shut");
+      } catch (e) {
+        if (e instanceof DemoCodeError) setNotice(e.message);
+        setDoor("shut");
       }
     })();
     return () => {
@@ -94,8 +83,8 @@ export default function TrialPage() {
     };
   }, []);
 
-  const left = status ? Math.max(0, status.limit - status.used) : null;
-  const limit = status?.limit ?? 3;
+  if (door === "checking") return null;
+  if (door === "shut") return <DemoGate notice={notice} onOpen={() => setDoor("open")} />;
 
   return (
     <div className="trial">
@@ -105,36 +94,25 @@ export default function TrialPage() {
           <span>BreezeFill</span>
         </a>
         <p className="trial-count" role="status">
-          {unlimited ? (
+          {subscriber ? (
             <>
-              <strong>Unlimited</strong> · signed in as {unlimited}
+              <strong>Unlimited</strong> · signed in as {subscriber}
             </>
-          ) : left === null ? (
-            "Free trial"
           ) : (
-            <>
-              Free trial · <strong>{left}</strong> of {limit} forms left
-            </>
+            "Demo"
           )}
         </p>
-        <a className="trial-subscribe" href="/get">
-          Subscribe
-        </a>
       </header>
 
       <main className="trial-stage">
-        {installing && !unlimited ? (
-          // The free trial covers the PDF route only (owner, 2026-12-21): the
-          // insurer-website route is for subscribers.
+        {installing && !subscriber ? (
           <section className="trial-install" aria-labelledby="install-title">
-            <h1 id="install-title">Available after you subscribe.</h1>
+            <h1 id="install-title">This one happens in Chrome.</h1>
             <p className="trial-install-lede">
-              Filling forms on an insurer's website is not part of the free trial.
-              Subscribe to BreezeFill to use it.
+              On an insurer's website, BreezeFill works beside the claim form, as
+              a Chrome extension. That part needs an account, so this demo covers
+              PDF forms: go back and choose the PDF option.
             </p>
-            <a className="trial-install-go" href="/get">
-              Subscribe
-            </a>
             <button type="button" className="trial-install-back" onClick={() => setInstalling(false)}>
               Back to the panel
             </button>
@@ -180,29 +158,9 @@ export default function TrialPage() {
             <span>BreezeFill</span>
             <span className="trial-side-tag">Chrome extension</span>
           </div>
-          {ready ? (
-            <iframe className="trial-frame" src="/ext/panel/panel.html" title="BreezeFill panel" />
-          ) : null}
+          <iframe className="trial-frame" src="/ext/panel/panel.html" title="BreezeFill panel" />
         </section>
       </main>
-
-      {over && !unlimited ? (
-        <div className="trial-over" role="dialog" aria-modal="true" aria-labelledby="trial-over-title">
-          <div className="trial-over-card">
-            <h2 id="trial-over-title">That was your free trial.</h2>
-            <p>
-              You have filled {limit} forms with BreezeFill. Subscribe to keep
-              going, then create your account.
-            </p>
-            <a className="trial-over-go" href="/get">
-              Subscribe
-            </a>
-            <a className="trial-over-home" href="/">
-              Back to the home page
-            </a>
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 }
