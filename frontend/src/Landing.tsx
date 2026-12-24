@@ -27,6 +27,7 @@ import Pricing from "./landing/Pricing";
 import Privacy from "./landing/Privacy";
 import Problem from "./landing/Problem";
 import ScrollDemo from "./landing/ScrollDemo";
+import TryIt from "./landing/TryIt";
 import VideoDemo from "./landing/VideoDemo";
 
 export {
@@ -38,7 +39,6 @@ export {
   PRICE,
   STORE_ID,
   STORE_URL,
-  subscribeUrl,
 } from "./landing/config";
 
 export default function Landing() {
@@ -53,6 +53,7 @@ export default function Landing() {
       </div>
       <Privacy />
       <VideoDemo />
+      <TryIt />
       <Pricing />
       <Faq />
       <Closing />
