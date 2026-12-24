@@ -3551,7 +3551,7 @@ describe("signing in", () => {
   });
 
   test("signed out, a mapping carries no credential at all", async () => {
-    // No empty `Bearer `: the server reads no header as the free trial.
+    // No empty `Bearer `: the server would read it as a session that ended.
     const panel = loadPanel();
     await settleLoad();
     claim();
@@ -3561,7 +3561,7 @@ describe("signing in", () => {
   });
 
   test("a session the server has ended asks for the password, and sends no note", async () => {
-    // Never quietly on to the free trial: the doctor pays, and should be told.
+    // The doctor pays, and should be told.
     storageBacking.session = "rt-dead";
     routes["/auth/refresh"] = () => respond({}, false, 401);
     const panel = loadPanel();
@@ -3610,24 +3610,16 @@ describe("signing in", () => {
     expect($("signin-form").hidden).toBe(false);
   });
 
-  test("the free forms left are shown after a trial mapping", async () => {
-    routes["/map-redacted"] = () =>
-      respond({ form_id: "__live__", fields: [] }, true, 200, { "x-trial-used": "1", "x-trial-limit": "3" });
+  test("signed out, a refusal asks for the sign-in rather than saying one ended", async () => {
+    // There are no free forms (2026-12-24): the server answers 401.
+    routes["/map-redacted"] = () => respond({}, false, 401);
     const panel = loadPanel();
     await settleLoad();
     claim();
     await panel.onMap();
-    expect($("map-status").textContent).toMatch(/2 of 3 free forms left/i);
-  });
-
-  test("a used-up trial points to subscribing and brings the sign-in out", async () => {
-    routes["/map-redacted"] = () => respond({}, false, 402);
-    const panel = loadPanel();
-    await settleLoad();
-    claim();
-    await panel.onMap();
-    expect($("map-status").textContent).toMatch(/3 free forms/i);
+    expect($("map-status").textContent).toMatch(/sign in below/i);
     expect($("map-status").textContent).toMatch(/breezefill\.com\/get/i);
+    expect($("map-status").textContent).not.toMatch(/ended|free/i);
     expect($("signin-box").hidden).toBe(false);
     expect($("signin-box").open).toBe(true);
   });
