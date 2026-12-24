@@ -8,8 +8,8 @@ const API_BASE: string =
   (import.meta.env.VITE_API_URL as string | undefined) ??
   (import.meta.env.DEV ? "http://localhost:8000" : "");
 
-/** The free trial is used up (402 trial_exhausted). */
-export class TrialExhaustedError extends Error {}
+/** A demo code that does not work: wrong, expired, used up or switched off (403). */
+export class DemoCodeError extends Error {}
 /** No credential, or one that no longer works (401). */
 export class SignInRequiredError extends Error {}
 
@@ -32,7 +32,7 @@ async function ensureOk(res: Response): Promise<Response> {
     } catch {
       // non-JSON error body; keep the status line
     }
-    if (code === "trial_exhausted") throw new TrialExhaustedError(detail);
+    if (code === "demo_code") throw new DemoCodeError(detail);
     if (res.status === 401) throw new SignInRequiredError(detail);
     throw new Error(detail);
   }
@@ -75,6 +75,56 @@ export function clearSession(): void {
   window.localStorage.removeItem(SESSION_KEY);
 }
 
+// ---------------------------------------------------------------------------
+// The demo code
+// ---------------------------------------------------------------------------
+//
+// Given to a doctor by the owner; it opens BreezeFill here with no account.
+// Kept in this browser so they can come back to it. It names nobody, and the
+// server checks it again on every form.
+
+const DEMO_KEY = "breezefill.demo";
+
+export function getDemoCode(): string {
+  try {
+    return window.localStorage.getItem(DEMO_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+/** Check a code with the server and keep it. DemoCodeError if it does not work. */
+export async function openDemo(typed: string): Promise<void> {
+  // Plain letters and digits only: it travels in a header, which refuses the
+  // long dash a phone keyboard may type.
+  const code = typed.toUpperCase().replace(/[^A-Z0-9]+/g, "").replace(/^(.{4})(.+)$/, "$1-$2");
+  await ensureOk(await postJson("/demo/check", { code }));
+  try {
+    window.localStorage.setItem(DEMO_KEY, code);
+  } catch {
+    throw new Error("This browser is blocking storage, which the demo needs. Try a normal window.");
+  }
+}
+
+/**
+ * Whether this browser's saved code still opens the demo. One the server
+ * refuses is forgotten and thrown; a server that cannot be reached counts as
+ * yes, because the next form is checked anyway.
+ */
+export async function demoIsOpen(): Promise<boolean> {
+  const code = getDemoCode();
+  if (!code) return false;
+  try {
+    await ensureOk(await postJson("/demo/check", { code }));
+  } catch (error) {
+    if (error instanceof DemoCodeError) {
+      window.localStorage.removeItem(DEMO_KEY);
+      throw error;
+    }
+  }
+  return true;
+}
+
 async function postJson(path: string, body: unknown, token?: string): Promise<Response> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -97,13 +147,15 @@ export async function accessToken(force = false): Promise<string | null> {
 }
 
 /**
- * fetch with the doctor's session, if there is one. One retry after a refresh,
+ * fetch with the doctor's session and demo code, if there are any. One retry after a refresh,
  * for a token that expired in flight.
  */
 async function sessionFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const send = async (token: string | null) => {
     const headers = new Headers(init.headers);
     if (token) headers.set("Authorization", `Bearer ${token}`);
+    const demo = getDemoCode();
+    if (demo) headers.set("X-Demo-Code", demo);
     return fetch(`${API_BASE}${path}`, { ...init, headers });
   };
   const res = await send(await accessToken());
@@ -142,18 +194,7 @@ export type Account = {
   email: string;
   username: string | null;
   paid: boolean;
-  trial_used: number;
-  trial_limit: number;
 };
-
-/**
- * The anonymous free trial: how many of the free forms this network has used.
- * No account and no sign-up — the server counts by a keyed hash of the IP.
- */
-export async function getTrialStatus(): Promise<{ used: number; limit: number }> {
-  const res = await ensureOk(await fetch(`${API_BASE}/trial/status`));
-  return res.json();
-}
 
 /** Who is signed in, or null. */
 export async function getAccount(): Promise<Account | null> {
@@ -164,17 +205,6 @@ export async function getAccount(): Promise<Account | null> {
     return null;
   }
   return (await ensureOk(res)).json();
-}
-
-/** Step one of the trial: email a six-digit code. */
-export async function sendTrialCode(email: string): Promise<void> {
-  await ensureOk(await postJson("/trial/code", { email }));
-}
-
-/** Step two: the code, for a signed-in trial session. */
-export async function verifyTrialCode(email: string, code: string): Promise<void> {
-  const res = await ensureOk(await postJson("/auth/verify", { email, code }));
-  saveSession(await res.json());
 }
 
 export async function signIn(login: string, password: string): Promise<void> {
