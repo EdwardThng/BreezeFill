@@ -1573,20 +1573,22 @@ html:has(.home) {
 
 .home .pricing {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  align-items: center;
-  gap: clamp(40px, 6vw, 96px);
+  gap: clamp(32px, 4vw, 56px);
 }
 
 .home .pricing-copy {
   display: grid;
-  gap: 24px;
+  gap: 20px;
+}
+
+.home .price-plans {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
 }
 
 .home .price-caveat {
-  max-width: 52ch;
-  padding-top: 24px;
-  border-top: 1px solid var(--line);
+  max-width: 72ch;
   color: var(--ink-2);
 }
 
@@ -1594,8 +1596,9 @@ html:has(.home) {
   position: relative;
   display: grid;
   gap: 26px;
+  align-content: start;
   justify-items: start;
-  padding: clamp(32px, 4vw, 52px);
+  padding: clamp(28px, 3.4vw, 44px);
   border-radius: var(--radius-tile);
   background:
     radial-gradient(100% 80% at 0% 0%, rgba(255, 255, 255, 0.32), transparent 60%),
@@ -1603,6 +1606,47 @@ html:has(.home) {
   color: var(--ink-on-sky);
   overflow: hidden;
   isolation: isolate;
+}
+
+.home .price-card.is-clinic {
+  background: linear-gradient(160deg, var(--navy-2), var(--navy) 70%);
+  color: var(--on-navy);
+}
+
+.home .price-card.is-clinic :focus-visible {
+  outline-color: var(--sky);
+}
+
+.home .price-head {
+  display: grid;
+  gap: 6px;
+}
+
+.home .price-head h3 {
+  font-size: clamp(1.6rem, 2.2vw, 2rem);
+}
+
+.home .price-list {
+  display: grid;
+  gap: 16px;
+  width: 100%;
+  padding-top: 24px;
+  border-top: 1px solid rgba(10, 34, 56, 0.2);
+}
+
+.home .is-clinic .price-list {
+  border-top-color: rgba(234, 244, 252, 0.2);
+}
+
+.home .price-list h4 {
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+/* styles.css (the claim UI's, global) colours headings and paragraphs. */
+.home .price-card :is(h3, h4, p) {
+  margin: 0;
+  color: inherit;
 }
 
 .home .price-mark {
@@ -1631,7 +1675,7 @@ html:has(.home) {
 .home .price-amount {
   font-family: var(--display);
   font-weight: 800;
-  font-size: clamp(4.5rem, 9vw, 6rem);
+  font-size: clamp(3.4rem, 6vw, 5rem);
   line-height: 0.9;
   letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
@@ -1665,11 +1709,38 @@ html:has(.home) {
     center / 13px no-repeat;
 }
 
-.home .price-pending,
-.home .price-note {
-  max-width: 46ch;
-  font-size: 0.95rem;
-  color: var(--ink-on-sky);
+.home .is-clinic .price-included li::before {
+  background-color: var(--sky-lo);
+}
+
+/* --- the way into the demo ---------------------------------------------- */
+
+.home .try-it {
+  padding-bottom: 0;
+}
+
+.home .try-it-tile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(24px, 5vw, 72px);
+  padding: clamp(32px, 5vw, 64px);
+  border-radius: var(--radius-tile);
+  background: var(--sky-tint);
+}
+
+.home .try-it-copy {
+  display: grid;
+  justify-items: start;
+  gap: 24px;
+}
+
+.home .try-it-copy p {
+  margin: 0;
+  max-width: 48ch;
+  font-size: clamp(1.05rem, 1.3vw, 1.2rem);
+  line-height: 1.55;
+  color: var(--ink-2);
 }
 
 /* --- FAQ ---------------------------------------------------------------- */
@@ -1952,7 +2023,8 @@ html:has(.home) {
   .home .problem-head,
   .home .privacy-head,
   .home .problem-pair,
-  .home .pricing {
+  .home .try-it-tile,
+  .home .price-plans {
     grid-template-columns: 1fr;
   }
 
