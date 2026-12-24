@@ -39,6 +39,12 @@ PATIENT = {  # synthetic, as in test_api.py
 }
 
 
+@pytest.fixture(autouse=True)
+def sample_form(monkeypatch):
+    schema = main.load_form_schema(Path(__file__).parent / "fixtures/schemas/dev_sample.json")
+    monkeypatch.setitem(main.FORM_SCHEMAS, schema.form_id, schema)
+
+
 class FakeAccounts:
     def __init__(self):
         # "at-unpaid" is an account with no subscription, left from the old trial.
@@ -286,6 +292,47 @@ class TestDemoGate:
     ])
     def test_the_old_trial_routes_are_gone(self, store, path, method):
         assert getattr(client, method)(path).status_code in (404, 405)
+
+
+class TestWebsiteRedactedGate:
+    """/forms/{id}/map-redacted, the route the website maps through."""
+
+    def go(self, token=None, code=None):
+        headers = {**(bearer(token) if token else {}), **(demo(code) if code else {})}
+        return client.post(f"/forms/{FORM}/map-redacted", json={"redacted_text": "[PATIENT_1] has a cough."},
+                           headers=headers)
+
+    @pytest.fixture
+    def answered(self, monkeypatch):
+        calls = []
+        monkeypatch.setenv("FORMFILL_DISABLE_SWEEP", "1")
+        monkeypatch.setattr(main, "map_fields", lambda schema, text: calls.append(text) or {})
+        return calls
+
+    def test_a_demo_code_is_counted_and_nothing_else_is_free(self, gate, answered):
+        assert self.go().status_code == 401
+        assert answered == []
+        gate.demo[CODE]["map"] = DEMO_FORM_LIMIT - 1
+        assert self.go(code=CODE).status_code == 200
+        refused = self.go(code=CODE)
+        assert refused.status_code == 403
+        assert refused.json()["detail"]["code"] == "demo_code"
+        assert len(answered) == 1
+
+    def test_a_subscriber_is_not_counted_and_a_dead_session_is_401(self, gate, answered, stripe):
+        assert self.go("at-paid").status_code == 200
+        assert gate.claims == []
+        assert self.go("nope").status_code == 401
+
+    def test_a_failed_mapping_gives_the_form_back(self, gate, monkeypatch):
+        monkeypatch.setenv("FORMFILL_DISABLE_SWEEP", "1")
+
+        def boom(schema, text):
+            raise RuntimeError("model down")
+
+        monkeypatch.setattr(main, "map_fields", boom)
+        assert self.go(code=CODE).status_code in (502, 503)
+        assert gate.releases == [(CODE, "map")]
 
 
 class TestUploadGate:

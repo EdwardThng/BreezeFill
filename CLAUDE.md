@@ -61,6 +61,13 @@ constrain what you may do. The history and the reasoning behind them live in
   nothing about a patient survives the request that carried it in, and that is
   unchanged.
 
+  **Partly filled SCANS are accepted since 2026-12-24 (Claudia's product
+  decision, confirmed by the owner):** boxes already written in are marked
+  `already_filled`, never sent to be answered and never written over. The page
+  images, handwriting included, do reach Claude unredacted; the upload screen
+  and `privacy.html` say so. Such a scan is never banked: only a byte-identical
+  copy of a published blank, or one confirmed in `/admin`, is.
+
   `form_bank.intake_guard` is what holds the line: a PDF with values already in
   its fields is somebody's completed claim, and it is refused for banking
   outright. `tests/test_upload_route.py` asserts that such an upload reaches
@@ -157,6 +164,8 @@ backend/
   note_intake.py      Uploaded note PDF -> text. HANDLES PHI, unlike
                       form_intake beside it. Extracts and stops: no redaction,
                       no parse, no model
+  doctor_boxes.py     Lays the hand-checked doctor's boxes over a derived form
+  admin_console.py    /admin: review derived forms. Off without its password
   vision_intake.py    Uploaded SCANNED form -> overlay FormSchema, by
                       rendering each page and asking the model where the boxes
                       are. The only path whose geometry rests on the model's
@@ -264,9 +273,12 @@ is acceptable. See **Working style** at the end of this file.
 - Edit `extension/privacy/patterns.json`, never a regex in `redact.js` or
   `redaction.py` — both languages read that file, and a shape changed in one
   place only is a leak whose tests all still pass.
-- Check which surface you are reasoning about before citing the privacy model:
-  the extension redacts in the tab, the website's `#/app` still posts raw notes
-  to `POST /map`.
+- Both surfaces redact in the tab now: the website posts to
+  `/forms/{id}/map-redacted` (`patientPrivacy.ts`) and fills the PDF in the
+  browser (`localPdf.ts`). Nothing of ours posts raw notes to `POST /map`.
+- Insurer forms are derived per upload; the old hand-written schemas live in
+  `tests/fixtures/schemas/`. `backend/doctor_boxes.json` marks the signing
+  doctor's boxes on those exact PDFs, by content hash. Set by a person only.
 - `frontend/src/styles.css` is the claim UI's and is **globally scoped**; it
   already collides with the landing on `.step` and `.pill`. Scope new landing
   rules under `.landing`, and set `display` explicitly rather than inheriting

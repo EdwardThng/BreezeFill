@@ -1,4 +1,5 @@
-import type { ClaimResponse, FormInfo, FormLayout, PatientInput, UploadedForm } from "./types";
+import { loadPdfJs } from "./pdfReader";
+import type { ClaimResponse, FormInfo, FormLayout, UploadedForm } from "./types";
 
 // Empty means "same origin", which is right when the backend serves this
 // bundle. Set VITE_API_URL at build time when the site is hosted separately —
@@ -259,7 +260,7 @@ export async function getForms(): Promise<FormInfo[]> {
 }
 
 /**
- * Redact the note and map it onto the form's fields.
+ * Map an already redacted note onto the form's fields.
  *
  * Returns the review rows and nothing else — no id, because the server keeps
  * no copy. From here until the PDF is generated, the only place these values
@@ -267,17 +268,17 @@ export async function getForms(): Promise<FormInfo[]> {
  */
 export async function mapClaim(
   formId: string,
-  patient: PatientInput,
+  redactedText: string,
   schema?: unknown | null,
 ): Promise<ClaimResponse> {
   const res = await ensureOk(
-    await sessionFetch("/map", {
+    await sessionFetch(`/forms/${encodeURIComponent(formId)}/map-redacted`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       // The schema goes back with the claim for an uploaded form. The server
       // keeps no copy between requests unless a bank is provisioned, and a
       // doctor should not lose a typed-in claim to a storage decision.
-      body: JSON.stringify({ form_id: formId, patient, schema: schema ?? null }),
+      body: JSON.stringify({ redacted_text: redactedText, schema: schema ?? null }),
     }),
   );
   return res.json();
@@ -288,7 +289,7 @@ export async function mapClaim(
  *
  * Carries no patient data and makes no model call, so it runs beside mapClaim
  * rather than after it. An uploaded form needs its schema and file sent back,
- * exactly as fillPdf does; a form this repo describes needs neither.
+ * while a form this repo describes needs neither.
  */
 export async function getLayout(
   formId: string,
@@ -306,39 +307,6 @@ export async function getLayout(
     }),
   );
   return res.json();
-}
-
-/**
- * Final values in, filled PDF out.
- *
- * Send every field: the server has nothing to fall back on, so anything
- * omitted comes back blank. Discarding a claim needs no call at all now —
- * dropping the values on this side is the whole of it.
- */
-export async function fillPdf(
-  formId: string,
-  values: Record<string, string | boolean | null>,
-  schema?: unknown | null,
-  blankForm?: File | null,
-  /** The signature boxes the doctor clicked, and their signature. */
-  signing?: { signed: string[]; signature: string } | null,
-): Promise<Blob> {
-  const res = await ensureOk(
-    await fetch(`${API_BASE}/forms/${encodeURIComponent(formId)}/pdf`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        values,
-        ...(signing?.signed.length ? signing : {}),
-        schema: schema ?? null,
-        // The blank form itself, for an uploaded one. The server checks it
-        // hashes to the form these answers were mapped against before it
-        // writes a single value into it.
-        pdf_base64: blankForm ? await fileToBase64(blankForm) : null,
-      }),
-    }),
-  );
-  return res.blob();
 }
 
 /**
@@ -388,18 +356,8 @@ async function sha256(file: File): Promise<string> {
 }
 
 /**
- * A blank insurer form, read into a mappable schema.
- *
- * **Asks before it uploads.** Reading a form nobody has sent in before costs a
- * model call per page and takes a while; reading one that has been sent in
- * before costs nothing and should feel like nothing. So the file is hashed
- * here and the server is asked whether it already knows it — a few hundred
- * bytes — and the PDF itself only travels on a miss. A doctor re-using the
- * same insurer's form, which is the normal case, never uploads it twice.
- *
- * The PDF must be BLANK. The server refuses one that already has answers in
- * it — that is a patient's completed claim, and this is the one route in the
- * product that keeps what it is given.
+ * Exact copies of banked blank PDFs can be recognised by hash. Other files
+ * go through intake so their occupancy reflects the selected file.
  *
  * `onPhase` says which of the two it turned out to be, as soon as that is
  * known, so the page can show a short wait for a known form and a long one for
@@ -415,7 +373,7 @@ export async function uploadForm(
   onPhase?.("checking");
   try {
     const known = await fetch(
-      `${API_BASE}/forms/known?filename=${encodeURIComponent(file.name)}`,
+      `${API_BASE}/forms/known?filename=blank.pdf`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -440,7 +398,7 @@ export async function uploadForm(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         pdf_base64: await fileToBase64(file),
-        filename: file.name,
+        filename: "blank.pdf",
         insurer: insurer.trim() || null,
       }),
     }),
@@ -456,14 +414,25 @@ export async function uploadForm(
  * that box is what redaction searches through.
  */
 export async function extractNote(file: File): Promise<string> {
-  const res = await ensureOk(
-    await fetch(`${API_BASE}/notes/extract`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pdf_base64: await fileToBase64(file) }),
-    }),
-  );
-  return (await res.json()).text as string;
+  const pdfjs = await loadPdfJs();
+  const doc = await pdfjs.getDocument({
+    data: await file.arrayBuffer(),
+    isEvalSupported: false,
+    verbosity: 0,
+  }).promise;
+  try {
+    const pages = [];
+    for (let n = 1; n <= doc.numPages; n++) {
+      const page = await doc.getPage(n);
+      const content = await page.getTextContent();
+      const text = content.items.map(item => "str" in item ? item.str + (item.hasEOL ? "\n" : " ") : "").join("").trim();
+      if (!text) throw new Error("This page has no readable text. Paste the clinical note instead.");
+      pages.push(text);
+    }
+    return pages.join("\n\n");
+  } finally {
+    await doc.destroy();
+  }
 }
 
 /**

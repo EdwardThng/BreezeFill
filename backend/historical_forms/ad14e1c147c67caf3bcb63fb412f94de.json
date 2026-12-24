@@ -1,0 +1,4449 @@
+{
+  "widget_inventory": [
+    {
+      "id": "p2-b0",
+      "page": 2,
+      "rect": [
+        36.84,
+        127.43999999999994,
+        421.20000000000005,
+        20.399999999999977
+      ],
+      "name": "Company Name Policyholder",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b0",
+        "label": "Company Name (Policyholder)",
+        "description": "Name of the employer company that holds the group policy.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "policyholder_company",
+        "owner": "patient",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b1",
+      "page": 2,
+      "rect": [
+        460.32,
+        126.3599999999999,
+        91.56,
+        21.480000000000018
+      ],
+      "name": "Policy No",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b1",
+        "label": "Policy No",
+        "description": "The AIA group policy number shown on the policy documents.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "policy_no",
+        "owner": "patient",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b2",
+      "page": 2,
+      "rect": [
+        36.84,
+        156.4799999999999,
+        316.32000000000005,
+        22.200000000000045
+      ],
+      "name": "1 Name of Employee",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b2",
+        "label": "Name of Employee",
+        "description": "Full name of the insured employee as per NRIC/FIN/Passport.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "employee_name",
+        "owner": "patient",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b3",
+      "page": 2,
+      "rect": [
+        355.44,
+        156.4799999999999,
+        102.60000000000002,
+        22.200000000000045
+      ],
+      "name": "NRIC  FIN  Passport No",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b3",
+        "label": "Employee's NRIC / FIN / Passport No.",
+        "description": "Identity document number of the employee.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "employee_id_no",
+        "owner": "patient",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b4",
+      "page": 2,
+      "rect": [
+        460.32,
+        156.4799999999999,
+        91.56,
+        22.200000000000045
+      ],
+      "name": "Date of Birth DDMMYY",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b4",
+        "label": "Employee's Date of Birth (DD/MM/YY)",
+        "description": "Employee's date of birth in DD/MM/YY format.",
+        "type": "date",
+        "options": [],
+        "include": true,
+        "question": "employee_dob",
+        "owner": "patient",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b5",
+      "page": 2,
+      "rect": [
+        36.84,
+        187.31999999999994,
+        103.91999999999999,
+        20.039999999999964
+      ],
+      "name": "Occupation",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b5",
+        "label": "Employee's Occupation",
+        "description": "The employee's job or occupation.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "employee_occupation",
+        "owner": "patient",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b6",
+      "page": 2,
+      "rect": [
+        143.04,
+        187.31999999999994,
+        117.72,
+        20.039999999999964
+      ],
+      "name": "Date of Employment DDMMYY",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b6",
+        "label": "Date of Employment (DD/MM/YY)",
+        "description": "Date the employee commenced employment with the policyholder, in DD/MM/YY format.",
+        "type": "date",
+        "options": [],
+        "include": true,
+        "question": "employment_date",
+        "owner": "patient",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b7",
+      "page": 2,
+      "rect": [
+        263.04,
+        187.31999999999994,
+        90.12,
+        20.039999999999964
+      ],
+      "name": "Employee ID  No",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b7",
+        "label": "Employee ID / No.",
+        "description": "The employee's staff identification number with the company.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "employee_id",
+        "owner": "patient",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b8",
+      "page": 2,
+      "rect": [
+        355.44,
+        187.31999999999994,
+        102.60000000000002,
+        20.039999999999964
+      ],
+      "name": "Plan Type",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b8",
+        "label": "Plan Type",
+        "description": "The group insurance plan type or category under which the employee is covered.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "plan_type",
+        "owner": "patient",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b9",
+      "page": 2,
+      "rect": [
+        36.84,
+        215.88,
+        223.92,
+        20.039999999999964
+      ],
+      "name": "Contact No",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b9",
+        "label": "Contact No.",
+        "description": "Telephone number at which the employee can be contacted.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "contact_no",
+        "owner": "patient",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b10",
+      "page": 2,
+      "rect": [
+        263.04,
+        215.88,
+        288.84,
+        20.039999999999964
+      ],
+      "name": "Email Address",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b10",
+        "label": "Email Address",
+        "description": "Email address of the employee.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "email",
+        "owner": "patient",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b11",
+      "page": 2,
+      "rect": [
+        36.84,
+        244.55999999999995,
+        316.32000000000005,
+        19.91999999999996
+      ],
+      "name": "2 Name of Patient if patient is dependant",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b11",
+        "label": "Name of Patient (if patient is dependant)",
+        "description": "Full name of the patient when the claim is for a dependant rather than the employee.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "patient_name",
+        "owner": "patient",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b12",
+      "page": 2,
+      "rect": [
+        355.44,
+        244.55999999999995,
+        102.60000000000002,
+        19.91999999999996
+      ],
+      "name": "NRIC  FIN  Passport No_2",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b12",
+        "label": "Patient's NRIC / FIN / Passport No.",
+        "description": "Identity document number of the dependant patient.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "patient_id_no",
+        "owner": "patient",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b13",
+      "page": 2,
+      "rect": [
+        460.32,
+        244.55999999999995,
+        91.56,
+        19.91999999999996
+      ],
+      "name": "Date of Birth DDMMYY_2",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b13",
+        "label": "Patient's Date of Birth (DD/MM/YY)",
+        "description": "Dependant patient's date of birth in DD/MM/YY format.",
+        "type": "date",
+        "options": [],
+        "include": true,
+        "question": "patient_dob",
+        "owner": "patient",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b14",
+      "page": 2,
+      "rect": [
+        36.84,
+        273.12,
+        223.92,
+        19.91999999999996
+      ],
+      "name": "Occupation_2",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b14",
+        "label": "Patient's Occupation",
+        "description": "Occupation of the dependant patient.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "patient_occupation",
+        "owner": "patient",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b15",
+      "page": 2,
+      "rect": [
+        297.24,
+        275.52,
+        7.680000000000007,
+        7.67999999999995
+      ],
+      "name": "Relationship",
+      "type": "/Btn",
+      "states": [],
+      "interpretation": {
+        "ref": "b15",
+        "label": "Relationship to Employee: Spouse",
+        "description": "Tick if the patient is the employee's spouse.",
+        "type": "checkbox",
+        "options": [
+          "Spouse",
+          "Child"
+        ],
+        "include": true,
+        "question": "relationship_to_employee",
+        "owner": "patient",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b16",
+      "page": 2,
+      "rect": [
+        380.28,
+        275.52,
+        7.680000000000007,
+        7.67999999999995
+      ],
+      "name": "Relationship",
+      "type": "/Btn",
+      "states": [],
+      "interpretation": {
+        "ref": "b16",
+        "label": "Relationship to Employee: Child",
+        "description": "Tick if the patient is the employee's child.",
+        "type": "checkbox",
+        "options": [
+          "Spouse",
+          "Child"
+        ],
+        "include": true,
+        "question": "relationship_to_employee",
+        "owner": "patient",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b17",
+      "page": 2,
+      "rect": [
+        496.32,
+        275.52,
+        7.680000000000007,
+        7.67999999999995
+      ],
+      "name": "Gender2",
+      "type": "/Btn",
+      "states": [],
+      "interpretation": {
+        "ref": "b17",
+        "label": "Patient's Gender: Female",
+        "description": "Tick if the patient is female.",
+        "type": "checkbox",
+        "options": [
+          "Female",
+          "Male"
+        ],
+        "include": true,
+        "question": "patient_gender",
+        "owner": "patient",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b18",
+      "page": 2,
+      "rect": [
+        531.84,
+        275.52,
+        7.67999999999995,
+        7.67999999999995
+      ],
+      "name": "Gender2",
+      "type": "/Btn",
+      "states": [],
+      "interpretation": {
+        "ref": "b18",
+        "label": "Patient's Gender: Male",
+        "description": "Tick if the patient is male.",
+        "type": "checkbox",
+        "options": [
+          "Female",
+          "Male"
+        ],
+        "include": true,
+        "question": "patient_gender",
+        "owner": "patient",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b19",
+      "page": 2,
+      "rect": [
+        36.84,
+        312.12,
+        223.92,
+        19.91999999999996
+      ],
+      "name": "1 Nature of Illness  Final Diagnosis",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b19",
+        "label": "Nature of Illness / Final Diagnosis",
+        "description": "State the illness suffered and the final diagnosis made.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "diagnosis",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b20",
+      "page": 2,
+      "rect": [
+        263.04,
+        312.12,
+        137.03999999999996,
+        19.91999999999996
+      ],
+      "name": "Symptoms Experienced",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b20",
+        "label": "Symptoms Experienced",
+        "description": "Describe the symptoms the patient experienced.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "symptoms",
+        "owner": "patient",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b21",
+      "page": 2,
+      "rect": [
+        402.36,
+        312.12,
+        149.51999999999998,
+        19.91999999999996
+      ],
+      "name": "Date Symptoms First Started DDMMYY",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b21",
+        "label": "Date Symptoms First Started (DD/MM/YY)",
+        "description": "Date the symptoms were first noticed, in DD/MM/YY format.",
+        "type": "date",
+        "options": [],
+        "include": true,
+        "question": "symptom_onset_date",
+        "owner": "patient",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b22",
+      "page": 2,
+      "rect": [
+        36.48,
+        347.63999999999993,
+        104.64000000000001,
+        10.680000000000007
+      ],
+      "name": "Date First Treated DDMMYY",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b22",
+        "label": "Date First Treated (DD/MM/YY)",
+        "description": "Date the patient first received treatment for this condition, in DD/MM/YY format.",
+        "type": "date",
+        "options": [],
+        "include": true,
+        "question": "first_treated_date",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b23",
+      "page": 2,
+      "rect": [
+        142.92,
+        340.55999999999995,
+        117.96000000000001,
+        17.75999999999999
+      ],
+      "name": "Date of Admission DDMMYY",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b23",
+        "label": "Date of Admission (DD/MM/YY)",
+        "description": "Date the patient was admitted to hospital, in DD/MM/YY format.",
+        "type": "date",
+        "options": [],
+        "include": true,
+        "question": "admission_date",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b24",
+      "page": 2,
+      "rect": [
+        262.92,
+        340.55999999999995,
+        137.27999999999997,
+        17.75999999999999
+      ],
+      "name": "Date of Discharge DDMMYY",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b24",
+        "label": "Date of Discharge (DD/MM/YY)",
+        "description": "Date the patient was discharged from hospital, in DD/MM/YY format.",
+        "type": "date",
+        "options": [],
+        "include": true,
+        "question": "discharge_date",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b25",
+      "page": 2,
+      "rect": [
+        402.24,
+        340.55999999999995,
+        149.76,
+        17.75999999999999
+      ],
+      "name": "Nature of Treatment  Operation Done",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b25",
+        "label": "Nature of Treatment / Operation Done",
+        "description": "Describe the treatment given or the operation performed.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "treatment",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b26",
+      "page": 2,
+      "rect": [
+        36.72,
+        366.84,
+        224.16,
+        15.479999999999961
+      ],
+      "name": "2 Accident Date DDMMYY  Time HHMM",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b26",
+        "label": "Accident Date (DD/MM/YY) & Time (HH/MM)",
+        "description": "Date and time the accident occurred, given as DD/MM/YY and HH/MM.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "accident_datetime",
+        "owner": "patient",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b27",
+      "page": 2,
+      "rect": [
+        262.92,
+        366.84,
+        289.08,
+        15.479999999999961
+      ],
+      "name": "Describe How Accident Happened  Nature of Injury",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b27",
+        "label": "Describe How Accident Happened & Nature of Injury",
+        "description": "Narrative of how the accident occurred and the injuries sustained.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "accident_description",
+        "owner": "patient",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b28",
+      "page": 2,
+      "rect": [
+        36.6,
+        392.15999999999997,
+        224.4,
+        13.079999999999984
+      ],
+      "name": "3 Are you claiming from other insurers Yes No",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b28",
+        "label": "Unlabelled field in the 'claiming from other insurers' row",
+        "description": "",
+        "type": "text",
+        "options": [],
+        "include": false,
+        "question": "other_insurers_stray",
+        "owner": "unknown",
+        "understood": false
+      }
+    },
+    {
+      "id": "p2-b29",
+      "page": 2,
+      "rect": [
+        202.08,
+        384.11999999999995,
+        7.679999999999978,
+        7.680000000000007
+      ],
+      "name": "undefined_5",
+      "type": "/Btn",
+      "states": [
+        "/On"
+      ],
+      "interpretation": {
+        "ref": "b29",
+        "label": "Are you claiming from other insurers? Yes",
+        "description": "Tick if a claim is also being made against another insurer.",
+        "type": "checkbox",
+        "options": [
+          "Yes",
+          "No"
+        ],
+        "include": true,
+        "question": "other_insurers",
+        "owner": "patient",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b30",
+      "page": 2,
+      "rect": [
+        234.84,
+        384.11999999999995,
+        7.680000000000007,
+        7.680000000000007
+      ],
+      "name": "undefined_6",
+      "type": "/Btn",
+      "states": [
+        "/On"
+      ],
+      "interpretation": {
+        "ref": "b30",
+        "label": "Are you claiming from other insurers? No",
+        "description": "Tick if no claim is being made against another insurer.",
+        "type": "checkbox",
+        "options": [
+          "Yes",
+          "No"
+        ],
+        "include": true,
+        "question": "other_insurers",
+        "owner": "patient",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b31",
+      "page": 2,
+      "rect": [
+        262.8,
+        390.71999999999997,
+        137.51999999999998,
+        14.519999999999982
+      ],
+      "name": "If yes insurers name",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b31",
+        "label": "If yes, insurer's name",
+        "description": "Name of the other insurer the claim is also submitted to.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "other_insurer_name",
+        "owner": "patient",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b32",
+      "page": 2,
+      "rect": [
+        402.12,
+        390.71999999999997,
+        150.0,
+        14.519999999999982
+      ],
+      "name": "Policy No_2",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b32",
+        "label": "Other insurer's Policy No.",
+        "description": "Policy number held with the other insurer.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "other_insurer_policy_no",
+        "owner": "patient",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b33",
+      "page": 2,
+      "rect": [
+        198.6,
+        429.38499999999993,
+        63.23999999999998,
+        19.41500000000002
+      ],
+      "name": "Branch code",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b33",
+        "label": "Branch Code",
+        "description": "Branch code of the employee's bank account for claim payment.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "bank_branch_code",
+        "owner": "patient",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b34",
+      "page": 2,
+      "rect": [
+        303.96,
+        427.45699999999994,
+        248.50000000000006,
+        21.343000000000018
+      ],
+      "name": "Bank AC",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b34",
+        "label": "Bank A/C No.",
+        "description": "The employee's bank account number into which payment is to be made, one digit per box.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "bank_account_no",
+        "owner": "patient",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b35",
+      "page": 2,
+      "rect": [
+        42.36,
+        457.43999999999994,
+        4.799999999999997,
+        4.920000000000016
+      ],
+      "name": "undefined_7",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b35",
+        "label": "Payment to be made to Employer",
+        "description": "Tick if payment is to be made to the Employer, in which case no bank information is to be keyed in above.",
+        "type": "checkbox",
+        "options": [
+          "Please tick here if payment is to be made to Employer"
+        ],
+        "include": true,
+        "question": "pay_to_employer",
+        "owner": "patient",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b36",
+      "page": 2,
+      "rect": [
+        47.28,
+        672.3599999999999,
+        160.44,
+        28.799999999999983
+      ],
+      "name": "Signature of Employee",
+      "type": "/Sig",
+      "states": [],
+      "interpretation": {
+        "ref": "b36",
+        "label": "Signature of Employee",
+        "description": "Hand-signed by the employee.",
+        "type": "text",
+        "options": [],
+        "include": false,
+        "question": "sig_employee",
+        "owner": "patient",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b37",
+      "page": 2,
+      "rect": [
+        219.84,
+        672.3599999999999,
+        161.16,
+        28.799999999999983
+      ],
+      "name": "Signature of Patient if is a dependant",
+      "type": "/Sig",
+      "states": [],
+      "interpretation": {
+        "ref": "b37",
+        "label": "Signature of Patient (if is a dependant)",
+        "description": "Hand-signed by the dependant patient or their parent/legal guardian.",
+        "type": "text",
+        "options": [],
+        "include": false,
+        "question": "sig_patient",
+        "owner": "patient",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b38",
+      "page": 2,
+      "rect": [
+        392.64,
+        672.3599999999999,
+        147.60000000000002,
+        28.799999999999983
+      ],
+      "name": "Date DDMMYY",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b38",
+        "label": "Date of signing by employee/patient (DD/MM/YY)",
+        "description": "Date the declaration is signed.",
+        "type": "text",
+        "options": [],
+        "include": false,
+        "question": "sig_date_claimant",
+        "owner": "patient",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b39",
+      "page": 2,
+      "rect": [
+        47.28,
+        737.04,
+        160.44,
+        28.799999999999997
+      ],
+      "name": "Signature of Employer",
+      "type": "/Sig",
+      "states": [],
+      "interpretation": {
+        "ref": "b39",
+        "label": "Signature of Employer",
+        "description": "Hand-signed by an authorised representative of the employer.",
+        "type": "text",
+        "options": [],
+        "include": false,
+        "question": "sig_employer",
+        "owner": "employer",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b40",
+      "page": 2,
+      "rect": [
+        223.476,
+        737.04,
+        157.524,
+        28.799999999999997
+      ],
+      "name": "Company's Name  Stamp",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b40",
+        "label": "Company's Name & Stamp",
+        "description": "Employer's company name with official stamp applied.",
+        "type": "text",
+        "options": [],
+        "include": false,
+        "question": "employer_stamp",
+        "owner": "employer",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b41",
+      "page": 2,
+      "rect": [
+        392.64,
+        737.04,
+        147.60000000000002,
+        28.799999999999997
+      ],
+      "name": "Date DDMMYY_2",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b41",
+        "label": "Date of signing by employer (DD/MM/YY)",
+        "description": "Date the employer signs this section.",
+        "type": "text",
+        "options": [],
+        "include": false,
+        "question": "sig_date_employer",
+        "owner": "employer",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b42",
+      "page": 2,
+      "rect": [
+        92.5563,
+        429.61499999999995,
+        47.627700000000004,
+        19.697000000000003
+      ],
+      "name": "Bank Name",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b42",
+        "label": "Bank Name",
+        "description": "Name of the bank holding the employee's account for claim payment.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "bank_name",
+        "owner": "patient",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b43",
+      "page": 2,
+      "rect": [
+        495.493,
+        189.81899999999996,
+        8.40100000000001,
+        9.989000000000033
+      ],
+      "name": "Gender",
+      "type": "/Btn",
+      "states": [],
+      "interpretation": {
+        "ref": "b43",
+        "label": "Employee's Gender: Female",
+        "description": "Tick if the employee is female.",
+        "type": "checkbox",
+        "options": [
+          "Female",
+          "Male"
+        ],
+        "include": true,
+        "question": "employee_gender",
+        "owner": "patient",
+        "understood": true
+      }
+    },
+    {
+      "id": "p2-b44",
+      "page": 2,
+      "rect": [
+        531.493,
+        189.164,
+        11.018999999999892,
+        11.298000000000002
+      ],
+      "name": "Gender",
+      "type": "/Btn",
+      "states": [],
+      "interpretation": {
+        "ref": "b44",
+        "label": "Employee's Gender: Male",
+        "description": "Tick if the employee is male.",
+        "type": "checkbox",
+        "options": [
+          "Female",
+          "Male"
+        ],
+        "include": true,
+        "question": "employee_gender",
+        "owner": "patient",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b0",
+      "page": 3,
+      "rect": [
+        51.48,
+        161.15999999999997,
+        399.0,
+        22.319999999999936
+      ],
+      "name": "1 Name of Patient",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b0",
+        "label": "Name of Patient",
+        "description": "Full name of the patient as per NRIC / FIN / Passport.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "patient_name",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b1",
+      "page": 3,
+      "rect": [
+        452.76,
+        161.15999999999997,
+        114.84000000000003,
+        22.319999999999936
+      ],
+      "name": "NRIC  FIN  Passport No_3",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b1",
+        "label": "NRIC / FIN / Passport No.",
+        "description": "The patient's NRIC, FIN or passport number.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "patient_id",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b2",
+      "page": 3,
+      "rect": [
+        51.72,
+        192.12,
+        245.52,
+        28.799999999999955
+      ],
+      "name": "2 Final Diagnosis of illness or extent of injury",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b2",
+        "label": "Final Diagnosis of illness or extent of injury",
+        "description": "State the final diagnosis of the illness or the extent of the injury.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "final_diagnosis",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b3",
+      "page": 3,
+      "rect": [
+        304.08,
+        201.7199999999999,
+        78.48000000000002,
+        15.840000000000032
+      ],
+      "name": "ICD Code",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b3",
+        "label": "ICD Code (1st)",
+        "description": "ICD code corresponding to the first final diagnosis, one character per box.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "icd_code_1",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b4",
+      "page": 3,
+      "rect": [
+        394.44,
+        201.7199999999999,
+        79.68,
+        15.840000000000032
+      ],
+      "name": "ICD Code_2",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b4",
+        "label": "ICD Code (2nd)",
+        "description": "ICD code corresponding to the second final diagnosis, one character per box.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "icd_code_2",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b5",
+      "page": 3,
+      "rect": [
+        487.68,
+        201.7199999999999,
+        76.44,
+        15.840000000000032
+      ],
+      "name": "ICD Code_3",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b5",
+        "label": "ICD Code (3rd)",
+        "description": "ICD code corresponding to the third final diagnosis, one character per box.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "icd_code_3",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b6",
+      "page": 3,
+      "rect": [
+        51.72,
+        229.91999999999996,
+        245.52,
+        28.799999999999955
+      ],
+      "name": "3 What is the cause of illness  injury",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b6",
+        "label": "What is the cause of illness / injury?",
+        "description": "Describe the cause or origin of the illness or injury.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "cause_of_illness",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b7",
+      "page": 3,
+      "rect": [
+        299.76,
+        238.67999999999995,
+        267.84000000000003,
+        20.039999999999964
+      ],
+      "name": "4 Please specify the approximate date of discovery of the illness or injury",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b7",
+        "label": "Approximate date of discovery of the illness or injury",
+        "description": "Approximate date when the illness or injury was first discovered.",
+        "type": "date",
+        "options": [],
+        "include": true,
+        "question": "date_of_discovery",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b8",
+      "page": 3,
+      "rect": [
+        51.72,
+        279.7199999999999,
+        245.52,
+        28.800000000000068
+      ],
+      "name": "5 How long has the illness  injury been existing prior to consulting you",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b8",
+        "label": "How long has the illness / injury been existing prior to consulting you?",
+        "description": "Duration the illness or injury had existed before the patient consulted you.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "duration_before_consult",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b9",
+      "page": 3,
+      "rect": [
+        299.76,
+        288.4799999999999,
+        267.84000000000003,
+        20.040000000000077
+      ],
+      "name": "6 Did the patient have any symptoms prior to consulting you Yes No If Yes please indicate the nature of Symptoms and date Symptoms first started",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b9",
+        "label": "Nature of Symptoms and date Symptoms first started",
+        "description": "If the patient had symptoms prior to consulting you, describe the nature of the symptoms and the date they first started.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "prior_symptoms_details",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b10",
+      "page": 3,
+      "rect": [
+        316.56,
+        271.79999999999995,
+        8.879999999999995,
+        6.960000000000036
+      ],
+      "name": "undefined_8",
+      "type": "/Btn",
+      "states": [
+        "/On"
+      ],
+      "interpretation": {
+        "ref": "b10",
+        "label": "Did the patient have any symptoms prior to consulting you? Yes",
+        "description": "Tick if the patient had symptoms before consulting you.",
+        "type": "checkbox",
+        "options": [
+          "Yes"
+        ],
+        "include": true,
+        "question": "prior_symptoms",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b11",
+      "page": 3,
+      "rect": [
+        345.0,
+        271.79999999999995,
+        8.879999999999995,
+        6.960000000000036
+      ],
+      "name": "undefined_9",
+      "type": "/Btn",
+      "states": [
+        "/On"
+      ],
+      "interpretation": {
+        "ref": "b11",
+        "label": "Did the patient have any symptoms prior to consulting you? No",
+        "description": "Tick if the patient had no symptoms before consulting you.",
+        "type": "checkbox",
+        "options": [
+          "No"
+        ],
+        "include": true,
+        "question": "prior_symptoms",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b12",
+      "page": 3,
+      "rect": [
+        51.48,
+        317.15999999999997,
+        246.00000000000003,
+        19.91999999999996
+      ],
+      "name": "7 When did the patient first consult you for this condition",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b12",
+        "label": "When did the patient first consult you for this condition?",
+        "description": "Date of the patient's first consultation with you for this condition.",
+        "type": "date",
+        "options": [],
+        "include": true,
+        "question": "first_consult_date",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b13",
+      "page": 3,
+      "rect": [
+        299.76,
+        317.15999999999997,
+        267.84000000000003,
+        19.91999999999996
+      ],
+      "name": "8 Nature and Date of Treatment rendered",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b13",
+        "label": "Nature and Date of Treatment rendered",
+        "description": "Describe the nature of the treatment given and the date it was rendered.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "treatment_nature_date",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b14",
+      "page": 3,
+      "rect": [
+        51.48,
+        356.87999999999994,
+        516.12,
+        19.920000000000016
+      ],
+      "name": "9 Has the patient ever had the same or similar condition  symptom Yes No Not to my knowledge If Yes please indicate when and describe",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b14",
+        "label": "Same or similar condition / symptom - if \"Yes\", when and describe",
+        "description": "If the patient has had the same or similar condition before, state when it occurred and describe it.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "similar_condition_details",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b15",
+      "page": 3,
+      "rect": [
+        308.28,
+        340.0799999999999,
+        8.880000000000052,
+        6.960000000000036
+      ],
+      "name": "undefined_10",
+      "type": "/Btn",
+      "states": [
+        "/On"
+      ],
+      "interpretation": {
+        "ref": "b15",
+        "label": "Has the patient ever had the same or similar condition / symptom? Yes",
+        "description": "",
+        "type": "checkbox",
+        "options": [
+          "Yes"
+        ],
+        "include": true,
+        "question": "similar_condition",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b16",
+      "page": 3,
+      "rect": [
+        344.76,
+        340.0799999999999,
+        8.879999999999995,
+        6.960000000000036
+      ],
+      "name": "undefined_11",
+      "type": "/Btn",
+      "states": [
+        "/On"
+      ],
+      "interpretation": {
+        "ref": "b16",
+        "label": "Has the patient ever had the same or similar condition / symptom? No",
+        "description": "",
+        "type": "checkbox",
+        "options": [
+          "No"
+        ],
+        "include": true,
+        "question": "similar_condition",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b17",
+      "page": 3,
+      "rect": [
+        378.36,
+        340.0799999999999,
+        8.879999999999995,
+        6.960000000000036
+      ],
+      "name": "undefined_12",
+      "type": "/Btn",
+      "states": [
+        "/On"
+      ],
+      "interpretation": {
+        "ref": "b17",
+        "label": "Has the patient ever had the same or similar condition / symptom? Not to my knowledge",
+        "description": "",
+        "type": "checkbox",
+        "options": [
+          "Not to my knowledge"
+        ],
+        "include": true,
+        "question": "similar_condition",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b18",
+      "page": 3,
+      "rect": [
+        51.6,
+        410.15999999999997,
+        515.88,
+        23.519999999999982
+      ],
+      "name": "10 Has the patient had any prior treatment for this condition Yes No Not to my knowledge If Yes please state the following  Name of Doctor First Consultation Date Name of Clinic Address",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b18",
+        "label": "Prior treatment details: Name of Doctor, First Consultation Date, Name of Clinic, Address",
+        "description": "If the patient had prior treatment for this condition, give the doctor's name, first consultation date, clinic name and address.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "prior_treatment_details",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b19",
+      "page": 3,
+      "rect": [
+        277.32,
+        380.15999999999997,
+        10.680000000000007,
+        8.399999999999977
+      ],
+      "name": "undefined_13",
+      "type": "/Btn",
+      "states": [
+        "/On"
+      ],
+      "interpretation": {
+        "ref": "b19",
+        "label": "Has the patient had any prior treatment for this condition? Yes",
+        "description": "",
+        "type": "checkbox",
+        "options": [
+          "Yes"
+        ],
+        "include": true,
+        "question": "prior_treatment",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b20",
+      "page": 3,
+      "rect": [
+        315.48,
+        380.15999999999997,
+        10.680000000000007,
+        8.399999999999977
+      ],
+      "name": "undefined_14",
+      "type": "/Btn",
+      "states": [
+        "/On"
+      ],
+      "interpretation": {
+        "ref": "b20",
+        "label": "Has the patient had any prior treatment for this condition? No",
+        "description": "",
+        "type": "checkbox",
+        "options": [
+          "No"
+        ],
+        "include": true,
+        "question": "prior_treatment",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b21",
+      "page": 3,
+      "rect": [
+        350.88,
+        380.15999999999997,
+        10.680000000000007,
+        8.399999999999977
+      ],
+      "name": "undefined_15",
+      "type": "/Btn",
+      "states": [
+        "/On"
+      ],
+      "interpretation": {
+        "ref": "b21",
+        "label": "Has the patient had any prior treatment for this condition? Not to my knowledge",
+        "description": "",
+        "type": "checkbox",
+        "options": [
+          "Not to my knowledge"
+        ],
+        "include": true,
+        "question": "prior_treatment",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b22",
+      "page": 3,
+      "rect": [
+        51.48,
+        442.31999999999994,
+        246.00000000000003,
+        19.920000000000016
+      ],
+      "name": "11 Admission Period",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b22",
+        "label": "Admission Period",
+        "description": "Dates of admission and discharge for this hospitalisation.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "admission_period",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b23",
+      "page": 3,
+      "rect": [
+        299.88,
+        442.31999999999994,
+        267.72,
+        19.920000000000016
+      ],
+      "name": "12 Name of Hospital",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b23",
+        "label": "Name of Hospital",
+        "description": "Name of the hospital where the patient was admitted.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "hospital_name",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b24",
+      "page": 3,
+      "rect": [
+        51.72,
+        471.23999999999995,
+        245.52,
+        28.80000000000001
+      ],
+      "name": "13 Date of surgical procedures or treatment rendered",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b24",
+        "label": "Date of surgical procedures or treatment rendered",
+        "description": "Date on which the surgical procedure or treatment was performed.",
+        "type": "date",
+        "options": [],
+        "include": true,
+        "question": "surgery_date",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b25",
+      "page": 3,
+      "rect": [
+        299.88,
+        480.11999999999995,
+        267.72,
+        19.920000000000016
+      ],
+      "name": "14 If excision was performed please indicate the size of the lesion  tumor Please attach a copy of the histology report",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b25",
+        "label": "Size of lesion / tumor if excision was performed",
+        "description": "If an excision was performed, state the size of the lesion or tumor (histology report to be attached).",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "lesion_size",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b26",
+      "page": 3,
+      "rect": [
+        51.72,
+        532.0799999999999,
+        245.52,
+        28.80000000000001
+      ],
+      "name": "15 Describe the surgical procedures or treatment rendered If no surgery was performed please state treatment  medication given",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b26",
+        "label": "Describe the surgical procedures or treatment rendered",
+        "description": "Describe the surgical procedures performed, or if no surgery was performed, the treatment / medication given.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "procedure_description",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b27",
+      "page": 3,
+      "rect": [
+        323.28,
+        520.68,
+        115.80000000000001,
+        15.839999999999975
+      ],
+      "name": "Operation Code",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b27",
+        "label": "Operation Code",
+        "description": "The operation code for the procedure performed, one character per box.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "operation_code",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b28",
+      "page": 3,
+      "rect": [
+        477.84,
+        520.68,
+        38.64000000000004,
+        15.839999999999975
+      ],
+      "name": "Operation Table",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b28",
+        "label": "Operation Table",
+        "description": "The operation table (table classification) for the procedure performed.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "operation_table",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b29",
+      "page": 3,
+      "rect": [
+        154.56,
+        573.48,
+        10.680000000000007,
+        8.399999999999977
+      ],
+      "name": "undefined_16",
+      "type": "/Btn",
+      "states": [
+        "/On"
+      ],
+      "interpretation": {
+        "ref": "b29",
+        "label": "Were the above surgical procedures approached through the same incision / orifice? Yes",
+        "description": "",
+        "type": "checkbox",
+        "options": [
+          "Yes"
+        ],
+        "include": true,
+        "question": "same_incision",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b30",
+      "page": 3,
+      "rect": [
+        192.6,
+        573.48,
+        10.680000000000007,
+        8.399999999999977
+      ],
+      "name": "undefined_17",
+      "type": "/Btn",
+      "states": [
+        "/On"
+      ],
+      "interpretation": {
+        "ref": "b30",
+        "label": "Were the above surgical procedures approached through the same incision / orifice? No",
+        "description": "",
+        "type": "checkbox",
+        "options": [
+          "No"
+        ],
+        "include": true,
+        "question": "same_incision",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b31",
+      "page": 3,
+      "rect": [
+        316.56,
+        573.48,
+        10.680000000000007,
+        8.399999999999977
+      ],
+      "name": "undefined_18",
+      "type": "/Btn",
+      "states": [
+        "/On"
+      ],
+      "interpretation": {
+        "ref": "b31",
+        "label": "Was the surgery performed for cosmetic purposes? Yes",
+        "description": "",
+        "type": "checkbox",
+        "options": [
+          "Yes"
+        ],
+        "include": true,
+        "question": "cosmetic_surgery",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b32",
+      "page": 3,
+      "rect": [
+        354.72,
+        573.48,
+        10.67999999999995,
+        8.399999999999977
+      ],
+      "name": "undefined_19",
+      "type": "/Btn",
+      "states": [
+        "/On"
+      ],
+      "interpretation": {
+        "ref": "b32",
+        "label": "Was the surgery performed for cosmetic purposes? No",
+        "description": "",
+        "type": "checkbox",
+        "options": [
+          "No"
+        ],
+        "include": true,
+        "question": "cosmetic_surgery",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b33",
+      "page": 3,
+      "rect": [
+        370.56,
+        606.3599999999999,
+        144.11999999999995,
+        12.47999999999999
+      ],
+      "name": "If Yes please elaborate 1",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b33",
+        "label": "Congenital Anomaly / Genetic / Chromosomal Disorder - if \"Yes\", please elaborate",
+        "description": "Elaboration if the condition / treatment is related to a congenital anomaly, genetic or chromosomal disorder.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "related_congenital_detail",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b34",
+      "page": 3,
+      "rect": [
+        370.56,
+        620.04,
+        144.11999999999995,
+        12.47999999999999
+      ],
+      "name": "If Yes please elaborate 2",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b34",
+        "label": "Psychological / Mental / Emotional Disorder - if \"Yes\", please elaborate",
+        "description": "Elaboration if the condition / treatment is related to a psychological, mental or emotional disorder.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "related_psychological_detail",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b35",
+      "page": 3,
+      "rect": [
+        370.56,
+        633.7199999999999,
+        144.11999999999995,
+        12.480000000000018
+      ],
+      "name": "If Yes please elaborate 3",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b35",
+        "label": "Dental / Gum Treatment / Oral Mucosal - if \"Yes\", please elaborate",
+        "description": "Elaboration if the condition / treatment is related to dental, gum or oral mucosal treatment.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "related_dental_detail",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b36",
+      "page": 3,
+      "rect": [
+        370.56,
+        647.28,
+        144.11999999999995,
+        12.480000000000018
+      ],
+      "name": "If Yes please elaborate 4",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b36",
+        "label": "Pregnancy / Childbirth / Infertility / Sub-fertility Condition - if \"Yes\", please elaborate",
+        "description": "Elaboration if the condition / treatment is related to pregnancy, childbirth, infertility or sub-fertility.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "related_pregnancy_detail",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b37",
+      "page": 3,
+      "rect": [
+        370.56,
+        660.8399999999999,
+        144.11999999999995,
+        11.400000000000006
+      ],
+      "name": "undefined_20",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b37",
+        "label": "Self-inflicted Injury / Drug Addiction / Alcoholism - if \"Yes\", please elaborate",
+        "description": "Elaboration if the condition / treatment is related to self-inflicted injury, drug addiction or alcoholism.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "related_selfinflicted_detail",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b38",
+      "page": 3,
+      "rect": [
+        51.48,
+        697.92,
+        516.12,
+        21.11999999999999
+      ],
+      "name": "19  Is the patient still under your care for this condition Yes No If No please give date service was terminated and furnished name and address of doctor if the patient has been referred to another doctor for followup",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b38",
+        "label": "If \"No\", date service was terminated and name/address of doctor referred to",
+        "description": "If the patient is no longer under your care, give the date service was terminated and the name and address of the doctor the patient was referred to for follow-up.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "care_termination_details",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b39",
+      "page": 3,
+      "rect": [
+        256.68,
+        679.3199999999999,
+        10.680000000000007,
+        8.400000000000006
+      ],
+      "name": "undefined_21",
+      "type": "/Btn",
+      "states": [
+        "/On"
+      ],
+      "interpretation": {
+        "ref": "b39",
+        "label": "Is the patient still under your care for this condition? Yes",
+        "description": "",
+        "type": "checkbox",
+        "options": [
+          "Yes"
+        ],
+        "include": true,
+        "question": "still_under_care",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b40",
+      "page": 3,
+      "rect": [
+        294.6,
+        679.3199999999999,
+        10.67999999999995,
+        8.400000000000006
+      ],
+      "name": "undefined_22",
+      "type": "/Btn",
+      "states": [
+        "/On"
+      ],
+      "interpretation": {
+        "ref": "b40",
+        "label": "Is the patient still under your care for this condition? No",
+        "description": "",
+        "type": "checkbox",
+        "options": [
+          "No"
+        ],
+        "include": true,
+        "question": "still_under_care",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b41",
+      "page": 3,
+      "rect": [
+        69.12,
+        738.5999999999999,
+        207.12,
+        12.480000000000004
+      ],
+      "name": "Signature of Physician  Surgeon",
+      "type": "/Sig",
+      "states": [],
+      "interpretation": {
+        "ref": "b41",
+        "label": "Signature of Physician / Surgeon",
+        "description": "Signed by hand by the attending physician or surgeon.",
+        "type": "text",
+        "options": [],
+        "include": false,
+        "question": "physician_signature",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b42",
+      "page": 3,
+      "rect": [
+        339.12,
+        738.5999999999999,
+        216.12,
+        12.480000000000004
+      ],
+      "name": "Date DDMMYY_3",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b42",
+        "label": "Date (DD/MM/YY)",
+        "description": "Date the physician signs the medical report, in DD/MM/YY format.",
+        "type": "date",
+        "options": [],
+        "include": false,
+        "question": "physician_signature_date",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b43",
+      "page": 3,
+      "rect": [
+        69.12,
+        770.64,
+        207.12,
+        12.480000000000004
+      ],
+      "name": "Name  Designation",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b43",
+        "label": "Name / Designation",
+        "description": "Printed name and designation of the physician / surgeon signing the report.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "physician_name_designation",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b44",
+      "page": 3,
+      "rect": [
+        339.12,
+        770.64,
+        216.12,
+        12.480000000000004
+      ],
+      "name": "Name and Address of Clinic  Hospital  Stamp",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b44",
+        "label": "Name and Address of Clinic / Hospital & Stamp",
+        "description": "Name and address of the clinic or hospital, with official stamp.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "clinic_name_address",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b45",
+      "page": 3,
+      "rect": [
+        50.9059,
+        134.97799999999995,
+        400.4991,
+        15.840000000000032
+      ],
+      "name": "Company Name",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b45",
+        "label": "Company Name (Policyholder)",
+        "description": "Name of the company that holds the group policy.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "policyholder_company",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b46",
+      "page": 3,
+      "rect": [
+        453.526,
+        134.59199999999998,
+        113.95999999999998,
+        15.839999999999918
+      ],
+      "name": "Policy No",
+      "type": "/Tx",
+      "states": [],
+      "interpretation": {
+        "ref": "b46",
+        "label": "Policy No",
+        "description": "The group policy number.",
+        "type": "text",
+        "options": [],
+        "include": true,
+        "question": "policy_no",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b47",
+      "page": 3,
+      "rect": [
+        330.889,
+        605.087,
+        26.72800000000001,
+        14.569999999999993
+      ],
+      "name": "Check Box4",
+      "type": "/Btn",
+      "states": [
+        "/Yes"
+      ],
+      "interpretation": {
+        "ref": "b47",
+        "label": "Related to Congenital Anomaly / Genetic / Chromosomal Disorder: Yes",
+        "description": "",
+        "type": "checkbox",
+        "options": [
+          "Yes"
+        ],
+        "include": true,
+        "question": "related_congenital",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b48",
+      "page": 3,
+      "rect": [
+        330.503,
+        618.199,
+        26.72800000000001,
+        14.569999999999993
+      ],
+      "name": "Check Box5",
+      "type": "/Btn",
+      "states": [
+        "/Yes"
+      ],
+      "interpretation": {
+        "ref": "b48",
+        "label": "Related to Psychological / Mental / Emotional Disorder: Yes",
+        "description": "",
+        "type": "checkbox",
+        "options": [
+          "Yes"
+        ],
+        "include": true,
+        "question": "related_psychological",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b49",
+      "page": 3,
+      "rect": [
+        330.889,
+        631.6959999999999,
+        26.72800000000001,
+        14.570999999999998
+      ],
+      "name": "Check Box6",
+      "type": "/Btn",
+      "states": [
+        "/Yes"
+      ],
+      "interpretation": {
+        "ref": "b49",
+        "label": "Related to Dental / Gum Treatment / Oral Mucosal: Yes",
+        "description": "",
+        "type": "checkbox",
+        "options": [
+          "Yes"
+        ],
+        "include": true,
+        "question": "related_dental",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b50",
+      "page": 3,
+      "rect": [
+        330.889,
+        645.9659999999999,
+        26.72800000000001,
+        14.569999999999993
+      ],
+      "name": "Check Box7",
+      "type": "/Btn",
+      "states": [
+        "/Yes"
+      ],
+      "interpretation": {
+        "ref": "b50",
+        "label": "Related to Pregnancy / Childbirth / Infertility / Sub-fertility Condition: Yes",
+        "description": "",
+        "type": "checkbox",
+        "options": [
+          "Yes"
+        ],
+        "include": true,
+        "question": "related_pregnancy",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b51",
+      "page": 3,
+      "rect": [
+        330.889,
+        659.463,
+        26.72800000000001,
+        14.571000000000026
+      ],
+      "name": "Check Box8",
+      "type": "/Btn",
+      "states": [
+        "/Yes"
+      ],
+      "interpretation": {
+        "ref": "b51",
+        "label": "Related to Self-inflicted Injury / Drug Addiction / Alcoholism: Yes",
+        "description": "",
+        "type": "checkbox",
+        "options": [
+          "Yes"
+        ],
+        "include": true,
+        "question": "related_selfinflicted",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b52",
+      "page": 3,
+      "rect": [
+        528.728,
+        605.858,
+        26.728000000000065,
+        14.569999999999993
+      ],
+      "name": "Check Box9",
+      "type": "/Btn",
+      "states": [
+        "/Yes"
+      ],
+      "interpretation": {
+        "ref": "b52",
+        "label": "Related to Congenital Anomaly / Genetic / Chromosomal Disorder: No",
+        "description": "",
+        "type": "checkbox",
+        "options": [
+          "No"
+        ],
+        "include": true,
+        "question": "related_congenital",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b53",
+      "page": 3,
+      "rect": [
+        528.728,
+        618.9699999999999,
+        26.728000000000065,
+        14.570000000000022
+      ],
+      "name": "Check Box10",
+      "type": "/Btn",
+      "states": [
+        "/Yes"
+      ],
+      "interpretation": {
+        "ref": "b53",
+        "label": "Related to Psychological / Mental / Emotional Disorder: No",
+        "description": "",
+        "type": "checkbox",
+        "options": [
+          "No"
+        ],
+        "include": true,
+        "question": "related_psychological",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b54",
+      "page": 3,
+      "rect": [
+        528.728,
+        633.2389999999999,
+        26.728000000000065,
+        14.570999999999998
+      ],
+      "name": "Check Box11",
+      "type": "/Btn",
+      "states": [
+        "/Yes"
+      ],
+      "interpretation": {
+        "ref": "b54",
+        "label": "Related to Dental / Gum Treatment / Oral Mucosal: No",
+        "description": "",
+        "type": "checkbox",
+        "options": [
+          "No"
+        ],
+        "include": true,
+        "question": "related_dental",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b55",
+      "page": 3,
+      "rect": [
+        528.342,
+        646.737,
+        26.728000000000065,
+        14.570000000000022
+      ],
+      "name": "Check Box12",
+      "type": "/Btn",
+      "states": [
+        "/Yes"
+      ],
+      "interpretation": {
+        "ref": "b55",
+        "label": "Related to Pregnancy / Childbirth / Infertility / Sub-fertility Condition: No",
+        "description": "",
+        "type": "checkbox",
+        "options": [
+          "No"
+        ],
+        "include": true,
+        "question": "related_pregnancy",
+        "owner": "clinician",
+        "understood": true
+      }
+    },
+    {
+      "id": "p3-b56",
+      "page": 3,
+      "rect": [
+        528.342,
+        659.463,
+        26.728000000000065,
+        14.571000000000026
+      ],
+      "name": "Check Box13",
+      "type": "/Btn",
+      "states": [
+        "/Yes"
+      ],
+      "interpretation": {
+        "ref": "b56",
+        "label": "Related to Self-inflicted Injury / Drug Addiction / Alcoholism: No",
+        "description": "",
+        "type": "checkbox",
+        "options": [
+          "No"
+        ],
+        "include": true,
+        "question": "related_selfinflicted",
+        "owner": "clinician",
+        "understood": true
+      }
+    }
+  ],
+  "form_id": "upload_ad14e1c147c67caf3bcb63fb412f94de",
+  "pdf_path": "bank://ad14e1c147c67caf3bcb63fb412f94de.pdf",
+  "fields": [
+    {
+      "already_filled": false,
+      "id": "company_name_policyholder",
+      "pdf_field_name": "Company Name Policyholder",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "Name of the employer company that holds the group policy.",
+      "label": "Company Name (Policyholder)",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "policy_no",
+      "pdf_field_name": "Policy No",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "The AIA group policy number shown on the policy documents.",
+      "label": "Policy No",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "name_of_employee",
+      "pdf_field_name": "1 Name of Employee",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "Full name of the insured employee as per NRIC/FIN/Passport.",
+      "label": "Name of Employee",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "employee_s_nric_fin_passport_no",
+      "pdf_field_name": "NRIC  FIN  Passport No",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "Identity document number of the employee.",
+      "label": "Employee's NRIC / FIN / Passport No.",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "employee_s_date_of_birth_dd_mm_yy",
+      "pdf_field_name": "Date of Birth DDMMYY",
+      "box": null,
+      "type": "date",
+      "source": "llm",
+      "description": "Employee's date of birth in DD/MM/YY format.",
+      "label": "Employee's Date of Birth (DD/MM/YY)",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "employee_s_occupation",
+      "pdf_field_name": "Occupation",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "The employee's job or occupation.",
+      "label": "Employee's Occupation",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "date_of_employment_dd_mm_yy",
+      "pdf_field_name": "Date of Employment DDMMYY",
+      "box": null,
+      "type": "date",
+      "source": "llm",
+      "description": "Date the employee commenced employment with the policyholder, in DD/MM/YY format.",
+      "label": "Date of Employment (DD/MM/YY)",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "employee_id_no",
+      "pdf_field_name": "Employee ID  No",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "The employee's staff identification number with the company.",
+      "label": "Employee ID / No.",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "plan_type",
+      "pdf_field_name": "Plan Type",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "The group insurance plan type or category under which the employee is covered.",
+      "label": "Plan Type",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "contact_no",
+      "pdf_field_name": "Contact No",
+      "box": null,
+      "type": "text",
+      "source": "demographics.phone",
+      "description": "Telephone number at which the employee can be contacted.",
+      "label": "Contact No.",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "email_address",
+      "pdf_field_name": "Email Address",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "Email address of the employee.",
+      "label": "Email Address",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "name_of_patient_if_patient_is_dependant",
+      "pdf_field_name": "2 Name of Patient if patient is dependant",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "Full name of the patient when the claim is for a dependant rather than the employee.",
+      "label": "Name of Patient (if patient is dependant)",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "patient_s_nric_fin_passport_no",
+      "pdf_field_name": "NRIC  FIN  Passport No_2",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "Identity document number of the dependant patient.",
+      "label": "Patient's NRIC / FIN / Passport No.",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "patient_s_date_of_birth_dd_mm_yy",
+      "pdf_field_name": "Date of Birth DDMMYY_2",
+      "box": null,
+      "type": "date",
+      "source": "llm",
+      "description": "Dependant patient's date of birth in DD/MM/YY format.",
+      "label": "Patient's Date of Birth (DD/MM/YY)",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "patient_s_occupation",
+      "pdf_field_name": "Occupation_2",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "Occupation of the dependant patient.",
+      "label": "Patient's Occupation",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "relationship_to_employee_spouse",
+      "pdf_field_name": "Relationship",
+      "box": null,
+      "type": "checkbox",
+      "source": "llm",
+      "description": "Tick if the patient is the employee's spouse.",
+      "label": "Relationship to Employee: Spouse",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "relationship_to_employee_child",
+      "pdf_field_name": "Relationship",
+      "box": null,
+      "type": "checkbox",
+      "source": "llm",
+      "description": "Tick if the patient is the employee's child.",
+      "label": "Relationship to Employee: Child",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "patient_s_gender_female",
+      "pdf_field_name": "Gender2",
+      "box": null,
+      "type": "checkbox",
+      "source": "llm",
+      "description": "Tick if the patient is female.",
+      "label": "Patient's Gender: Female",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "patient_s_gender_male",
+      "pdf_field_name": "Gender2",
+      "box": null,
+      "type": "checkbox",
+      "source": "llm",
+      "description": "Tick if the patient is male.",
+      "label": "Patient's Gender: Male",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "nature_of_illness_final_diagnosis",
+      "pdf_field_name": "1 Nature of Illness  Final Diagnosis",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "State the illness suffered and the final diagnosis made.",
+      "label": "Nature of Illness / Final Diagnosis",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "symptoms_experienced",
+      "pdf_field_name": "Symptoms Experienced",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "Describe the symptoms the patient experienced.",
+      "label": "Symptoms Experienced",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "date_symptoms_first_started_dd_mm_yy",
+      "pdf_field_name": "Date Symptoms First Started DDMMYY",
+      "box": null,
+      "type": "date",
+      "source": "llm",
+      "description": "Date the symptoms were first noticed, in DD/MM/YY format.",
+      "label": "Date Symptoms First Started (DD/MM/YY)",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "date_first_treated_dd_mm_yy",
+      "pdf_field_name": "Date First Treated DDMMYY",
+      "box": null,
+      "type": "date",
+      "source": "llm",
+      "description": "Date the patient first received treatment for this condition, in DD/MM/YY format.",
+      "label": "Date First Treated (DD/MM/YY)",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "date_of_admission_dd_mm_yy",
+      "pdf_field_name": "Date of Admission DDMMYY",
+      "box": null,
+      "type": "date",
+      "source": "llm",
+      "description": "Date the patient was admitted to hospital, in DD/MM/YY format.",
+      "label": "Date of Admission (DD/MM/YY)",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "date_of_discharge_dd_mm_yy",
+      "pdf_field_name": "Date of Discharge DDMMYY",
+      "box": null,
+      "type": "date",
+      "source": "llm",
+      "description": "Date the patient was discharged from hospital, in DD/MM/YY format.",
+      "label": "Date of Discharge (DD/MM/YY)",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "nature_of_treatment_operation_done",
+      "pdf_field_name": "Nature of Treatment  Operation Done",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "Describe the treatment given or the operation performed.",
+      "label": "Nature of Treatment / Operation Done",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "accident_date_dd_mm_yy_time_hh_mm",
+      "pdf_field_name": "2 Accident Date DDMMYY  Time HHMM",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "Date and time the accident occurred, given as DD/MM/YY and HH/MM.",
+      "label": "Accident Date (DD/MM/YY) & Time (HH/MM)",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "describe_how_accident_happened_nature_of",
+      "pdf_field_name": "Describe How Accident Happened  Nature of Injury",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "Narrative of how the accident occurred and the injuries sustained.",
+      "label": "Describe How Accident Happened & Nature of Injury",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "are_you_claiming_from_other_insurers_yes",
+      "pdf_field_name": "undefined_5",
+      "box": null,
+      "type": "checkbox",
+      "source": "llm",
+      "description": "Tick if a claim is also being made against another insurer.",
+      "label": "Are you claiming from other insurers? Yes",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "are_you_claiming_from_other_insurers_no",
+      "pdf_field_name": "undefined_6",
+      "box": null,
+      "type": "checkbox",
+      "source": "llm",
+      "description": "Tick if no claim is being made against another insurer.",
+      "label": "Are you claiming from other insurers? No",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "if_yes_insurer_s_name",
+      "pdf_field_name": "If yes insurers name",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "Name of the other insurer the claim is also submitted to.",
+      "label": "If yes, insurer's name",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "other_insurer_s_policy_no",
+      "pdf_field_name": "Policy No_2",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "Policy number held with the other insurer.",
+      "label": "Other insurer's Policy No.",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "branch_code",
+      "pdf_field_name": "Branch code",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "Branch code of the employee's bank account for claim payment.",
+      "label": "Branch Code",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "bank_a_c_no",
+      "pdf_field_name": "Bank AC",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "The employee's bank account number into which payment is to be made, one digit per box.",
+      "label": "Bank A/C No.",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "payment_to_be_made_to_employer",
+      "pdf_field_name": "undefined_7",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "Tick if payment is to be made to the Employer, in which case no bank information is to be keyed in above.",
+      "label": "Payment to be made to Employer",
+      "options": [
+        "Please tick here if payment is to be made to Employer"
+      ],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "bank_name",
+      "pdf_field_name": "Bank Name",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "Name of the bank holding the employee's account for claim payment.",
+      "label": "Bank Name",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "employee_s_gender_female",
+      "pdf_field_name": "Gender",
+      "box": null,
+      "type": "checkbox",
+      "source": "llm",
+      "description": "Tick if the employee is female.",
+      "label": "Employee's Gender: Female",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "employee_s_gender_male",
+      "pdf_field_name": "Gender",
+      "box": null,
+      "type": "checkbox",
+      "source": "llm",
+      "description": "Tick if the employee is male.",
+      "label": "Employee's Gender: Male",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "name_of_patient",
+      "pdf_field_name": "1 Name of Patient",
+      "box": null,
+      "type": "text",
+      "source": "demographics.full_name",
+      "description": "Full name of the patient as per NRIC / FIN / Passport.",
+      "label": "Name of Patient",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "nric_fin_passport_no",
+      "pdf_field_name": "NRIC  FIN  Passport No_3",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "The patient's NRIC, FIN or passport number.",
+      "label": "NRIC / FIN / Passport No.",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "final_diagnosis_of_illness_or_extent_of_",
+      "pdf_field_name": "2 Final Diagnosis of illness or extent of injury",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "State the final diagnosis of the illness or the extent of the injury.",
+      "label": "Final Diagnosis of illness or extent of injury",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "icd_code_1st",
+      "pdf_field_name": "ICD Code",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "ICD code corresponding to the first final diagnosis, one character per box.",
+      "label": "ICD Code (1st)",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "icd_code_2nd",
+      "pdf_field_name": "ICD Code_2",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "ICD code corresponding to the second final diagnosis, one character per box.",
+      "label": "ICD Code (2nd)",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "icd_code_3rd",
+      "pdf_field_name": "ICD Code_3",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "ICD code corresponding to the third final diagnosis, one character per box.",
+      "label": "ICD Code (3rd)",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "what_is_the_cause_of_illness_injury",
+      "pdf_field_name": "3 What is the cause of illness  injury",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "Describe the cause or origin of the illness or injury.",
+      "label": "What is the cause of illness / injury?",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "approximate_date_of_discovery_of_the_ill",
+      "pdf_field_name": "4 Please specify the approximate date of discovery of the illness or injury",
+      "box": null,
+      "type": "date",
+      "source": "llm",
+      "description": "Approximate date when the illness or injury was first discovered.",
+      "label": "Approximate date of discovery of the illness or injury",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "how_long_has_the_illness_injury_been_exi",
+      "pdf_field_name": "5 How long has the illness  injury been existing prior to consulting you",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "Duration the illness or injury had existed before the patient consulted you.",
+      "label": "How long has the illness / injury been existing prior to consulting you?",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "nature_of_symptoms_and_date_symptoms_fir",
+      "pdf_field_name": "6 Did the patient have any symptoms prior to consulting you Yes No If Yes please indicate the nature of Symptoms and date Symptoms first started",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "If the patient had symptoms prior to consulting you, describe the nature of the symptoms and the date they first started.",
+      "label": "Nature of Symptoms and date Symptoms first started",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "did_the_patient_have_any_symptoms_prior_",
+      "pdf_field_name": "undefined_8",
+      "box": null,
+      "type": "checkbox",
+      "source": "llm",
+      "description": "Tick if the patient had symptoms before consulting you.",
+      "label": "Did the patient have any symptoms prior to consulting you? Yes",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "did_the_patient_have_any_symptoms_prior__2",
+      "pdf_field_name": "undefined_9",
+      "box": null,
+      "type": "checkbox",
+      "source": "llm",
+      "description": "Tick if the patient had no symptoms before consulting you.",
+      "label": "Did the patient have any symptoms prior to consulting you? No",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "when_did_the_patient_first_consult_you_f",
+      "pdf_field_name": "7 When did the patient first consult you for this condition",
+      "box": null,
+      "type": "date",
+      "source": "llm",
+      "description": "Date of the patient's first consultation with you for this condition.",
+      "label": "When did the patient first consult you for this condition?",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "nature_and_date_of_treatment_rendered",
+      "pdf_field_name": "8 Nature and Date of Treatment rendered",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "Describe the nature of the treatment given and the date it was rendered.",
+      "label": "Nature and Date of Treatment rendered",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "same_or_similar_condition_symptom_if_yes",
+      "pdf_field_name": "9 Has the patient ever had the same or similar condition  symptom Yes No Not to my knowledge If Yes please indicate when and describe",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "If the patient has had the same or similar condition before, state when it occurred and describe it.",
+      "label": "Same or similar condition / symptom - if \"Yes\", when and describe",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "has_the_patient_ever_had_the_same_or_sim",
+      "pdf_field_name": "undefined_10",
+      "box": null,
+      "type": "checkbox",
+      "source": "llm",
+      "description": null,
+      "label": "Has the patient ever had the same or similar condition / symptom? Yes",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "has_the_patient_ever_had_the_same_or_sim_2",
+      "pdf_field_name": "undefined_11",
+      "box": null,
+      "type": "checkbox",
+      "source": "llm",
+      "description": null,
+      "label": "Has the patient ever had the same or similar condition / symptom? No",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "has_the_patient_ever_had_the_same_or_sim_3",
+      "pdf_field_name": "undefined_12",
+      "box": null,
+      "type": "checkbox",
+      "source": "llm",
+      "description": null,
+      "label": "Has the patient ever had the same or similar condition / symptom? Not to my knowledge",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "prior_treatment_details_name_of_doctor_f",
+      "pdf_field_name": "10 Has the patient had any prior treatment for this condition Yes No Not to my knowledge If Yes please state the following  Name of Doctor First Consultation Date Name of Clinic Address",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "If the patient had prior treatment for this condition, give the doctor's name, first consultation date, clinic name and address.",
+      "label": "Prior treatment details: Name of Doctor, First Consultation Date, Name of Clinic, Address",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "has_the_patient_had_any_prior_treatment_",
+      "pdf_field_name": "undefined_13",
+      "box": null,
+      "type": "checkbox",
+      "source": "llm",
+      "description": null,
+      "label": "Has the patient had any prior treatment for this condition? Yes",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "has_the_patient_had_any_prior_treatment__2",
+      "pdf_field_name": "undefined_14",
+      "box": null,
+      "type": "checkbox",
+      "source": "llm",
+      "description": null,
+      "label": "Has the patient had any prior treatment for this condition? No",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "has_the_patient_had_any_prior_treatment__3",
+      "pdf_field_name": "undefined_15",
+      "box": null,
+      "type": "checkbox",
+      "source": "llm",
+      "description": null,
+      "label": "Has the patient had any prior treatment for this condition? Not to my knowledge",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "admission_period",
+      "pdf_field_name": "11 Admission Period",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "Dates of admission and discharge for this hospitalisation.",
+      "label": "Admission Period",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "name_of_hospital",
+      "pdf_field_name": "12 Name of Hospital",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "Name of the hospital where the patient was admitted.",
+      "label": "Name of Hospital",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "date_of_surgical_procedures_or_treatment",
+      "pdf_field_name": "13 Date of surgical procedures or treatment rendered",
+      "box": null,
+      "type": "date",
+      "source": "llm",
+      "description": "Date on which the surgical procedure or treatment was performed.",
+      "label": "Date of surgical procedures or treatment rendered",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "size_of_lesion_tumor_if_excision_was_per",
+      "pdf_field_name": "14 If excision was performed please indicate the size of the lesion  tumor Please attach a copy of the histology report",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "If an excision was performed, state the size of the lesion or tumor (histology report to be attached).",
+      "label": "Size of lesion / tumor if excision was performed",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "describe_the_surgical_procedures_or_trea",
+      "pdf_field_name": "15 Describe the surgical procedures or treatment rendered If no surgery was performed please state treatment  medication given",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "Describe the surgical procedures performed, or if no surgery was performed, the treatment / medication given.",
+      "label": "Describe the surgical procedures or treatment rendered",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "operation_code",
+      "pdf_field_name": "Operation Code",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "The operation code for the procedure performed, one character per box.",
+      "label": "Operation Code",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "operation_table",
+      "pdf_field_name": "Operation Table",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "The operation table (table classification) for the procedure performed.",
+      "label": "Operation Table",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "were_the_above_surgical_procedures_appro",
+      "pdf_field_name": "undefined_16",
+      "box": null,
+      "type": "checkbox",
+      "source": "llm",
+      "description": null,
+      "label": "Were the above surgical procedures approached through the same incision / orifice? Yes",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "were_the_above_surgical_procedures_appro_2",
+      "pdf_field_name": "undefined_17",
+      "box": null,
+      "type": "checkbox",
+      "source": "llm",
+      "description": null,
+      "label": "Were the above surgical procedures approached through the same incision / orifice? No",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "was_the_surgery_performed_for_cosmetic_p",
+      "pdf_field_name": "undefined_18",
+      "box": null,
+      "type": "checkbox",
+      "source": "llm",
+      "description": null,
+      "label": "Was the surgery performed for cosmetic purposes? Yes",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "was_the_surgery_performed_for_cosmetic_p_2",
+      "pdf_field_name": "undefined_19",
+      "box": null,
+      "type": "checkbox",
+      "source": "llm",
+      "description": null,
+      "label": "Was the surgery performed for cosmetic purposes? No",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "congenital_anomaly_genetic_chromosomal_d",
+      "pdf_field_name": "If Yes please elaborate 1",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "Elaboration if the condition / treatment is related to a congenital anomaly, genetic or chromosomal disorder.",
+      "label": "Congenital Anomaly / Genetic / Chromosomal Disorder - if \"Yes\", please elaborate",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "psychological_mental_emotional_disorder_",
+      "pdf_field_name": "If Yes please elaborate 2",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "Elaboration if the condition / treatment is related to a psychological, mental or emotional disorder.",
+      "label": "Psychological / Mental / Emotional Disorder - if \"Yes\", please elaborate",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "dental_gum_treatment_oral_mucosal_if_yes",
+      "pdf_field_name": "If Yes please elaborate 3",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "Elaboration if the condition / treatment is related to dental, gum or oral mucosal treatment.",
+      "label": "Dental / Gum Treatment / Oral Mucosal - if \"Yes\", please elaborate",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "pregnancy_childbirth_infertility_sub_fer",
+      "pdf_field_name": "If Yes please elaborate 4",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "Elaboration if the condition / treatment is related to pregnancy, childbirth, infertility or sub-fertility.",
+      "label": "Pregnancy / Childbirth / Infertility / Sub-fertility Condition - if \"Yes\", please elaborate",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "self_inflicted_injury_drug_addiction_alc",
+      "pdf_field_name": "undefined_20",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "Elaboration if the condition / treatment is related to self-inflicted injury, drug addiction or alcoholism.",
+      "label": "Self-inflicted Injury / Drug Addiction / Alcoholism - if \"Yes\", please elaborate",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "if_no_date_service_was_terminated_and_na",
+      "pdf_field_name": "19  Is the patient still under your care for this condition Yes No If No please give date service was terminated and furnished name and address of doctor if the patient has been referred to another doctor for followup",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "If the patient is no longer under your care, give the date service was terminated and the name and address of the doctor the patient was referred to for follow-up.",
+      "label": "If \"No\", date service was terminated and name/address of doctor referred to",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "is_the_patient_still_under_your_care_for",
+      "pdf_field_name": "undefined_21",
+      "box": null,
+      "type": "checkbox",
+      "source": "llm",
+      "description": null,
+      "label": "Is the patient still under your care for this condition? Yes",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "is_the_patient_still_under_your_care_for_2",
+      "pdf_field_name": "undefined_22",
+      "box": null,
+      "type": "checkbox",
+      "source": "llm",
+      "description": null,
+      "label": "Is the patient still under your care for this condition? No",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "name_designation",
+      "pdf_field_name": "Name  Designation",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "Printed name and designation of the physician / surgeon signing the report.",
+      "label": "Name / Designation",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "name_and_address_of_clinic_hospital_stam",
+      "pdf_field_name": "Name and Address of Clinic  Hospital  Stamp",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "Name and address of the clinic or hospital, with official stamp.",
+      "label": "Name and Address of Clinic / Hospital & Stamp",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "company_name_policyholder_2",
+      "pdf_field_name": "Company Name",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "Name of the company that holds the group policy.",
+      "label": "Company Name (Policyholder)",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "policy_no_2",
+      "pdf_field_name": "Policy No",
+      "box": null,
+      "type": "text",
+      "source": "llm",
+      "description": "The group policy number.",
+      "label": "Policy No",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "related_to_congenital_anomaly_genetic_ch",
+      "pdf_field_name": "Check Box4",
+      "box": null,
+      "type": "checkbox",
+      "source": "llm",
+      "description": null,
+      "label": "Related to Congenital Anomaly / Genetic / Chromosomal Disorder: Yes",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "related_to_psychological_mental_emotiona",
+      "pdf_field_name": "Check Box5",
+      "box": null,
+      "type": "checkbox",
+      "source": "llm",
+      "description": null,
+      "label": "Related to Psychological / Mental / Emotional Disorder: Yes",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "related_to_dental_gum_treatment_oral_muc",
+      "pdf_field_name": "Check Box6",
+      "box": null,
+      "type": "checkbox",
+      "source": "llm",
+      "description": null,
+      "label": "Related to Dental / Gum Treatment / Oral Mucosal: Yes",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "related_to_pregnancy_childbirth_infertil",
+      "pdf_field_name": "Check Box7",
+      "box": null,
+      "type": "checkbox",
+      "source": "llm",
+      "description": null,
+      "label": "Related to Pregnancy / Childbirth / Infertility / Sub-fertility Condition: Yes",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "related_to_self_inflicted_injury_drug_ad",
+      "pdf_field_name": "Check Box8",
+      "box": null,
+      "type": "checkbox",
+      "source": "llm",
+      "description": null,
+      "label": "Related to Self-inflicted Injury / Drug Addiction / Alcoholism: Yes",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "related_to_congenital_anomaly_genetic_ch_2",
+      "pdf_field_name": "Check Box9",
+      "box": null,
+      "type": "checkbox",
+      "source": "llm",
+      "description": null,
+      "label": "Related to Congenital Anomaly / Genetic / Chromosomal Disorder: No",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "related_to_psychological_mental_emotiona_2",
+      "pdf_field_name": "Check Box10",
+      "box": null,
+      "type": "checkbox",
+      "source": "llm",
+      "description": null,
+      "label": "Related to Psychological / Mental / Emotional Disorder: No",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "related_to_dental_gum_treatment_oral_muc_2",
+      "pdf_field_name": "Check Box11",
+      "box": null,
+      "type": "checkbox",
+      "source": "llm",
+      "description": null,
+      "label": "Related to Dental / Gum Treatment / Oral Mucosal: No",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "related_to_pregnancy_childbirth_infertil_2",
+      "pdf_field_name": "Check Box12",
+      "box": null,
+      "type": "checkbox",
+      "source": "llm",
+      "description": null,
+      "label": "Related to Pregnancy / Childbirth / Infertility / Sub-fertility Condition: No",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    },
+    {
+      "already_filled": false,
+      "id": "related_to_self_inflicted_injury_drug_ad_2",
+      "pdf_field_name": "Check Box13",
+      "box": null,
+      "type": "checkbox",
+      "source": "llm",
+      "description": null,
+      "label": "Related to Self-inflicted Injury / Drug Addiction / Alcoholism: No",
+      "options": [],
+      "step": null,
+      "filled_by": "doctor",
+      "signature": false,
+      "option_boxes": {},
+      "comb": null,
+      "multiline": false,
+      "default_if_unmentioned": null,
+      "hint": null,
+      "depends_on": null
+    }
+  ],
+  "fill_mode": "acroform",
+  "display_name": "aia ghs claim",
+  "insurer": null,
+  "hosts": [],
+  "internal": false
+}

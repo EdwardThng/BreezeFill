@@ -664,7 +664,7 @@ def test_the_aia_schema_and_the_prompt_no_longer_disagree():
     # The schema that produced the bug, checked against the rule that fixes it:
     # every date-typed field states its format, so nothing falls back to the
     # global default by accident.
-    schema = load_form_schema(Path(__file__).parent.parent / "backend" / "schemas" / "aia_ghs_claim.json")
+    schema = load_form_schema(Path(__file__).parent / "fixtures" / "schemas" / "aia_ghs_claim.json")
     dated = [f for f in schema.fields if f.type == "date"]
     assert dated, "expected date fields on the AIA form"
     for field in dated:

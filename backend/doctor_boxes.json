@@ -1,0 +1,345 @@
+{
+  "ad14e1c147c67caf3bcb63fb412f94de": {
+    "form": "forms/aia_ghs_claim.pdf",
+    "fields": [
+      {
+        "id": "doctor_name_designation",
+        "practitioner": [
+          "full_name"
+        ],
+        "hint": "Include your designation.",
+        "label": "Your name and designation",
+        "pdf_field_name": "Name  Designation",
+        "type": "text",
+        "source": "llm",
+        "description": "Attending physician's name and designation, if stated in the notes"
+      },
+      {
+        "id": "clinic_name_address",
+        "practitioner": [
+          "clinic_name",
+          "clinic_address"
+        ],
+        "label": "Clinic name and address",
+        "pdf_field_name": "Name and Address of Clinic  Hospital  Stamp",
+        "type": "text",
+        "source": "llm",
+        "description": "Name and address of the clinic/hospital, if stated in the notes"
+      },
+      {
+        "id": "physician_signature",
+        "label": "Signature of physician / surgeon",
+        "pdf_field_name": "Signature of Physician  Surgeon",
+        "type": "text",
+        "source": "manual",
+        "signature": true,
+        "practitioner": [
+          "signature"
+        ],
+        "box": {
+          "page": 3,
+          "x": 69,
+          "y": 722,
+          "w": 207,
+          "h": 28
+        }
+      },
+      {
+        "id": "physician_date",
+        "label": "Date signed (DD/MM/YY)",
+        "pdf_field_name": "Date DDMMYY_3",
+        "type": "text",
+        "source": "manual",
+        "practitioner": [
+          "sign_date"
+        ]
+      }
+    ]
+  },
+  "951dae28bbd12b77712b1ec7b9925571": {
+    "form": "forms/scans_unsupported/aia_group_hs_claim.pdf",
+    "fields": [
+      {
+        "id": "physician_signature",
+        "practitioner": [
+          "signature"
+        ],
+        "type": "text",
+        "source": "manual",
+        "label": "Signature of physician / surgeon",
+        "box": {
+          "page": 2,
+          "x": 74.8,
+          "y": 739.4,
+          "w": 195.5,
+          "h": 23.3
+        },
+        "signature": true
+      },
+      {
+        "id": "physician_date",
+        "type": "text",
+        "source": "manual",
+        "label": "Date signed (DD/MM/YY)",
+        "practitioner": [
+          "sign_date"
+        ],
+        "box": {
+          "page": 2,
+          "x": 329.0,
+          "y": 739.4,
+          "w": 203.8,
+          "h": 23.3
+        }
+      }
+    ]
+  },
+  "b0823eb638f571e3e437c69966023432": {
+    "form": "forms/scans_unsupported/aia_medical_report.pdf",
+    "fields": [
+      {
+        "id": "attending_doctor_name",
+        "practitioner": [
+          "full_name"
+        ],
+        "label": "Your name (attending doctor)",
+        "type": "text",
+        "source": "llm",
+        "description": "Name of the attending doctor completing and signing this report, if stated in the notes",
+        "box": {
+          "page": 7,
+          "x": 118,
+          "y": 530,
+          "w": 165,
+          "h": 12
+        }
+      },
+      {
+        "id": "attending_doctor_mcr",
+        "practitioner": [
+          "mcr_number"
+        ],
+        "label": "Your MCR number",
+        "type": "text",
+        "source": "llm",
+        "description": "The attending doctor's Medical Council Registration (MCR) number, only if stated in the notes",
+        "box": {
+          "page": 7,
+          "x": 118,
+          "y": 549,
+          "w": 165,
+          "h": 12
+        }
+      },
+      {
+        "id": "attending_doctor_signature",
+        "label": "Your signature",
+        "type": "text",
+        "source": "manual",
+        "signature": true,
+        "practitioner": [
+          "signature"
+        ],
+        "box": {
+          "page": 7,
+          "x": 118,
+          "y": 563,
+          "w": 165,
+          "h": 38
+        }
+      },
+      {
+        "id": "attending_doctor_date",
+        "label": "Date signed (DD/MM/YY)",
+        "type": "text",
+        "source": "manual",
+        "practitioner": [
+          "sign_date"
+        ],
+        "box": {
+          "page": 7,
+          "x": 118,
+          "y": 610,
+          "w": 165,
+          "h": 12
+        }
+      }
+    ]
+  },
+  "e11f178b85e92757b21c5406ea97cd37": {
+    "form": "forms/ge_ghs_claim.pdf",
+    "fields": [
+      {
+        "id": "doctor_details",
+        "practitioner": [
+          "full_name",
+          "clinic_address"
+        ],
+        "hint": "Include your qualification.",
+        "label": "Your name, address and qualification",
+        "pdf_field_name": "Name Address and Qualification of DoctorSurgeon",
+        "type": "text",
+        "source": "llm",
+        "description": "Attending doctor's name, address and qualification, if stated in the notes"
+      },
+      {
+        "id": "doctor_signature",
+        "label": "Signature of doctor / surgeon",
+        "pdf_field_name": "Signature of DoctorSurgeon",
+        "type": "text",
+        "source": "manual",
+        "signature": true,
+        "practitioner": [
+          "signature"
+        ],
+        "box": {
+          "page": 3,
+          "x": 24,
+          "y": 706,
+          "w": 255,
+          "h": 34
+        }
+      },
+      {
+        "id": "doctor_date",
+        "label": "Date signed",
+        "pdf_field_name": "Text32",
+        "type": "text",
+        "source": "manual",
+        "practitioner": [
+          "sign_date"
+        ]
+      }
+    ]
+  },
+  "a1af215742f808b267b21136928f40f6": {
+    "form": "forms/scans_unsupported/henner_prior_agreement.pdf",
+    "fields": [
+      {
+        "id": "attending_physician",
+        "practitioner": [
+          "full_name",
+          "clinic_address",
+          "clinic_phone"
+        ],
+        "label": "Attending physician",
+        "type": "text",
+        "source": "llm",
+        "description": "Attending physician's name, address and telephone, if stated in the notes",
+        "box": {
+          "page": 1,
+          "x": 52,
+          "y": 398,
+          "w": 480,
+          "h": 14
+        }
+      },
+      {
+        "id": "physician_signature",
+        "label": "Physician's seal and signature",
+        "type": "text",
+        "source": "manual",
+        "signature": true,
+        "practitioner": [
+          "signature"
+        ],
+        "box": {
+          "page": 1,
+          "x": 52,
+          "y": 692,
+          "w": 214,
+          "h": 42
+        }
+      }
+    ]
+  },
+  "9136a968ef1538bb375a7ef930794ae0": {
+    "form": "forms/scans_unsupported/prudential_accident_hosp.pdf",
+    "fields": [
+      {
+        "id": "specialist_name",
+        "practitioner": [
+          "full_name"
+        ],
+        "label": "Name of specialist",
+        "type": "text",
+        "source": "llm",
+        "description": "Name of the attending doctor or specialist completing this report, if stated in the notes",
+        "box": {
+          "page": 5,
+          "x": 205,
+          "y": 170,
+          "w": 200,
+          "h": 18
+        }
+      },
+      {
+        "id": "mcr_no",
+        "practitioner": [
+          "mcr_number"
+        ],
+        "label": "MCR number",
+        "type": "text",
+        "source": "llm",
+        "description": "The doctor's Medical Council Registration (MCR) number, only if stated in the notes",
+        "box": {
+          "page": 5,
+          "x": 470,
+          "y": 170,
+          "w": 85,
+          "h": 18
+        }
+      },
+      {
+        "id": "medical_institution",
+        "practitioner": [
+          "clinic_name"
+        ],
+        "label": "Medical institution",
+        "type": "text",
+        "source": "llm",
+        "description": "Name of the clinic or hospital completing this report, if stated in the notes",
+        "box": {
+          "page": 5,
+          "x": 205,
+          "y": 225,
+          "w": 350,
+          "h": 16
+        }
+      },
+      {
+        "id": "specialist_signature",
+        "label": "Signature of medical specialist",
+        "type": "text",
+        "source": "manual",
+        "signature": true,
+        "practitioner": [
+          "signature"
+        ],
+        "box": {
+          "page": 5,
+          "x": 74,
+          "y": 622,
+          "w": 240,
+          "h": 46
+        }
+      },
+      {
+        "id": "specialist_date",
+        "label": "Date signed (DD/MM/YY)",
+        "type": "text",
+        "source": "manual",
+        "practitioner": [
+          "sign_date"
+        ],
+        "box": {
+          "page": 5,
+          "x": 425,
+          "y": 650,
+          "w": 120,
+          "h": 18
+        }
+      }
+    ]
+  }
+}

@@ -140,11 +140,13 @@ export default function FormReview({
   notes,
   docs = [],
   signature = null,
+  occupied,
   onDownload,
   busy = false,
   error = null,
 }: {
   pages: FormPage[];
+  occupied?: Record<string, string>;
   boxes: ReviewBox[];
   notes: string;
   /** Uploaded notes as files: shown as their own pages, highlights on top. */
@@ -504,6 +506,12 @@ export default function FormReview({
 
         <div className="fr-body">
           <aside className="fr-notes" aria-label="The notes">
+            {occupied && Object.keys(occupied).length > 0 && (
+              <section aria-label="Already filled">
+                <p className="tf-notes-label">Already filled</p>
+                <ul>{Object.entries(occupied).map(([id, label]) => <li key={id}>{label}</li>)}</ul>
+              </section>
+            )}
             <p className="tf-notes-label">Notes</p>
             <NotesPane
               notes={notes}

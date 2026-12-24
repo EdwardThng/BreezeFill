@@ -37,3 +37,7 @@ pyproject.toml
 # Scanned insurer PDFs the overlay schemas point at ARE needed at runtime, so
 # forms/ is deliberately absent from this list. Same for extension/, which the
 # download endpoint zips on request.
+
+.env.admin
+
+/.local-form-bank/

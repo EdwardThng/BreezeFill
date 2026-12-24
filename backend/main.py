@@ -75,7 +75,9 @@ from mapping import (
     map_fields,
     MappedField,
 )
+from doctor_boxes import with_doctor_boxes
 from form_bank import (
+    HISTORICAL_FORMS,
     IntakeRefused,
     build_bank,
     display_name_for,
@@ -127,47 +129,10 @@ app.add_middleware(
 # ---------------------------------------------------------------------------
 
 
-def _load_schemas() -> dict[str, FormSchema]:
-    schemas: dict[str, FormSchema] = {}
-    for path in sorted(SCHEMAS_DIR.glob("*.json")):
-        schema = load_form_schema(path)
-        schemas[schema.form_id] = schema
-    return schemas
+# PDF interpretations are content-addressed in the form bank.
+_web_schema = load_form_schema(SCHEMAS_DIR / "wizard_test.json")
+FORM_SCHEMAS = {_web_schema.form_id: _web_schema}
 
-
-FORM_SCHEMAS = _load_schemas()
-
-
-def _curated_by_pdf() -> dict[str, str]:
-    """sha of a hand-authored form's PDF -> its form_id.
-
-    The website's upload flow has no form picker any more: the doctor sends the
-    blank form itself and the server works out what it is. Without this, a
-    doctor uploading the AIA GHS claim would get 98 boxes derived from scratch
-    where a hand-written schema already describes the 24 that matter, with the
-    descriptions someone wrote by hand ("the date the patient FIRST consulted
-    this doctor for this condition, not the latest visit").
-
-    So the curated schemas are checked first, by the PDF's own bytes. A doctor
-    who happens to hold the same file the repo does gets the better schema and
-    never learns there was a choice.
-    """
-    found: dict[str, str] = {}
-    for schema in FORM_SCHEMAS.values():
-        if not schema.pdf_path:
-            continue
-        path = REPO_ROOT / schema.pdf_path
-        try:
-            found[key_for(path.read_bytes())] = schema.form_id
-        except OSError:
-            # A schema pointing at a PDF that is not in this checkout is a
-            # packaging problem, not a request-time one. Skipped rather than
-            # fatal: every other form still works.
-            logger.warning("curated form PDF missing for %s", schema.form_id)
-    return found
-
-
-CURATED_BY_PDF = _curated_by_pdf()
 
 # The bank of schemas derived from uploaded forms. Built once and held, because
 # the Blob backend lists itself on first use and re-listing per request would
@@ -238,7 +203,7 @@ def _get_schema(form_id: str, carried: FormSchema | None = None) -> FormSchema:
 
     key = key_from_form_id(form_id)
     if key is not None:
-        banked = bank().get_schema(key)
+        banked = _known_form(key)
         if banked is not None:
             return banked
 
@@ -767,6 +732,93 @@ def _live_schema(fields: list[LiveField]) -> FormSchema:
     )
 
 
+class PdfMappingRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+    redacted_text: str
+    schema_: FormSchema | None = Field(default=None, alias="schema")
+
+
+def _backstop(redacted_text: str) -> tuple[str, dict[str, str]]:
+    """Passes 2 and 3 again, over what the browser already redacted.
+
+    Pass 2's tokens are renamed: the browser numbers its own [PHONE_1], and two
+    different values under one token would be restored as each other.
+    """
+    seen: dict[str, str] = {}
+    _pass2_patterns(redacted_text, seen)
+    found: dict[str, str] = {}
+    text = redacted_text
+    for value in sorted(set(seen.values()), key=len, reverse=True):
+        token = f"[HELD_{len(found) + 1}]"
+        found[token] = value
+        text = text.replace(value, token)
+    if not os.environ.get("FORMFILL_DISABLE_SWEEP"):
+        text = _pass3_llm_sweep(text, found, llm_sweep)
+    return text, found
+
+
+def _put_back(answer, found: dict[str, str]):
+    """An answer in the words the browser sent: only the backstop's own tokens
+    are undone. The browser's tokens stay for the browser to restore."""
+    def undo(value):
+        if isinstance(value, str):
+            for token, original in found.items():
+                value = value.replace(token, original)
+        return value
+
+    return answer.model_copy(update={
+        "value": undo(answer.value),
+        "source": undo(answer.source),
+        "reasoning": undo(answer.reasoning),
+        "sources": [undo(quote) for quote in answer.sources],
+    })
+
+
+@app.post("/forms/{form_id}/map-redacted")
+def map_pdf_redacted(
+    form_id: str,
+    request: PdfMappingRequest,
+    authorization: str | None = Header(default=None),
+    x_demo_code: str | None = Header(default=None),
+) -> dict:
+    """The website's mapping route: a note redacted in the browser, no patient.
+
+    Gated and counted like every route that spends money on the model, and the
+    server redacts again before the model that answers the form sees anything.
+    """
+    access = _model_access(authorization, x_demo_code)
+    schema = _get_schema(form_id, request.schema_)
+    occupied = {f.id: f.display_label for f in schema.fields if f.already_filled}
+    eligible = [
+        f.model_copy(update={"depends_on": None}) if f.depends_on and f.depends_on.field in occupied else f
+        for f in schema.fields if f.id not in occupied
+    ]
+    schema = schema.model_copy(update={"fields": eligible})
+    claimed = _claim_demo(access, "map")
+    try:
+        answers = {}
+        if schema.llm_fields:
+            text, found = _backstop(request.redacted_text)
+            answers = map_fields(schema, text)
+            if found:
+                answers = {key: _put_back(answer, found) for key, answer in answers.items()}
+        rows = assemble_claim(schema, None, answers, None,
+                              redacted_note=request.redacted_text, defaults=True)
+    except Exception as exc:
+        _release_demo(claimed)
+        logger.error("PDF mapping failed: %s", type(exc).__name__)
+        if not os.environ.get("ANTHROPIC_API_KEY"):
+            raise HTTPException(
+                status_code=503,
+                detail="This server has no ANTHROPIC_API_KEY configured.",
+            ) from exc
+        raise HTTPException(status_code=502, detail="Clinical mapping failed") from exc
+    return {"form_id": form_id, "already_filled": occupied, "fields": rows, "fill_mode": schema.fill_mode,
+            "placements": {field.id: {"box": field.box, "option_boxes": field.option_boxes,
+                                      "option_states": field.option_states,
+                                      "comb": field.comb} for field in schema.fields}}
+
+
 @app.post("/map-redacted", response_model=MapResponse)
 def map_redacted(
     request: MapRedactedRequest,
@@ -966,7 +1018,7 @@ def fill_form_pdf(form_id: str, request: FillPdfRequest) -> Response:
     if unknown:
         raise HTTPException(status_code=422, detail=f"unknown field ids: {unknown}")
 
-    by_id = {field.id: request.values.get(field.id) for field in schema.fields}
+    by_id = {field.id: None if field.already_filled else request.values.get(field.id) for field in schema.fields}
 
     source = _blank_form_bytes(schema, request.pdf_base64)
 
@@ -1016,9 +1068,8 @@ class LayoutRequest(BaseModel):
 def layout_form(form_id: str, request: LayoutRequest) -> dict:
     """The blank form's pages as images, and every field's boxes on them.
 
-    For the website's review page, which is the form itself. No patient data
-    arrives here and no model is called: the answer depends only on the form,
-    so it runs beside the mapping call rather than inside it.
+    Render the uploaded pages, including any handwritten marks, for review.
+    This uses the original PDF independently of the answer mapping call.
 
     503 when this deployment cannot render a page; the page then falls back to
     the row list, which needs no picture.
@@ -1032,7 +1083,7 @@ def layout_form(form_id: str, request: LayoutRequest) -> dict:
     try:
         return form_layout(schema, source)
     except Exception as exc:
-        # A blank form only, but the type is still all that is logged.
+        # Uploaded pages may carry handwriting. Log only the exception type.
         logger.error("layout failed: %s", type(exc).__name__)
         raise HTTPException(status_code=422, detail="That form's pages could not be read.") from exc
 
@@ -1059,6 +1110,7 @@ class UploadedField(BaseModel):
     """One box, as the doctor will see it listed before they map anything."""
 
     id: str
+    already_filled: bool = False
     label: str
     description: str | None = None
     type: str
@@ -1096,18 +1148,16 @@ class UploadFormResponse(BaseModel):
     known: bool
 
 
-def _known_form(key) -> FormSchema | None:
-    """A form this server can already describe, by content hash, or None.
+def _request_blank(key):
+    try:
+        bank().arrive(key, blank_needed=True)
+    except Exception:
+        logger.warning("blank-copy notification could not be stored")
 
-    Two sources, curated first. The hand-authored schemas describe the same
-    PDFs better than anything derived from one — 24 named boxes on the AIA GHS
-    claim against the 98 raw AcroForm fields it actually carries — so a doctor
-    holding the file the repo holds gets the good one.
-    """
-    curated = CURATED_BY_PDF.get(key)
-    if curated is not None:
-        return FORM_SCHEMAS[curated]
-    return bank().get_schema(key)
+
+def _known_form(key) -> FormSchema | None:
+    schema = bank().get_schema(key)
+    return with_doctor_boxes(key, schema) if schema else None
 
 
 def _upload_response(
@@ -1118,7 +1168,8 @@ def _upload_response(
         display_name=schema.display_name or display_name,
         known=known,
         fill_mode=schema.fill_mode,
-        insurer=schema.insurer or None,
+        insurer=schema.insurer
+        or HISTORICAL_FORMS.get(key_from_form_id(schema.form_id), (None, None))[1],
         fields=[_uploaded_field(field) for field in schema.fields],
         schema_=schema if key_from_form_id(schema.form_id) else None,
     )
@@ -1161,6 +1212,7 @@ def known_form(request: KnownFormRequest, filename: str = "") -> UploadFormRespo
 
 def _uploaded_field(field: FormField) -> UploadedField:
     return UploadedField(
+        already_filled=field.already_filled,
         id=field.id,
         label=field.display_label,
         description=field.description,
@@ -1176,13 +1228,7 @@ def upload_form(
     authorization: str | None = Header(default=None),
     x_demo_code: str | None = Header(default=None),
 ) -> UploadFormResponse:
-    """A blank insurer form in, a mappable schema out.
-
-    Nothing about a patient passes through here. What is read is the form's own
-    boxes and printed text, and what may be kept is the same — see
-    `form_bank`'s header for why that is not a hole in the statelessness rule,
-    and `intake_guard` for the check that keeps it from becoming one.
-    """
+    """Read printed fields and per-upload occupancy from the submitted PDF."""
     access = _model_access(authorization, x_demo_code)
 
     import base64
@@ -1276,12 +1322,17 @@ def upload_form(
 
     # Best effort, always. The doctor already has their schema; this only
     # decides whether the next one waits for it too.
-    bank().put(key, schema, data)
+    if probe.fillable or schema._confirmed_blank:
+        bank().put(key, schema, data)
+        schema = _known_form(key) or schema
+    else:
+        _request_blank(key)
+    schema = with_doctor_boxes(key, schema)
     return _upload_response(schema, display_name, known=False)
 
 
 @app.post("/forms/{form_id}/proof")
-def form_proof(form_id: str) -> Response:
+def form_proof(form_id: str, request: LayoutRequest | None = None) -> Response:
     """The blank form with every box drawn on it, stamped with its own field id.
 
     THE POINT OF THIS ROUTE. An overlay schema's coordinates were worked out by
@@ -1299,14 +1350,14 @@ def form_proof(form_id: str) -> Response:
     An acroform schema does not need it: the PDF stated where its boxes are.
     Refused explicitly rather than returning something meaningless.
     """
-    schema = _get_schema(form_id)
+    schema = _get_schema(form_id, request.schema_ if request else None)
     if schema.fill_mode != "overlay":
         raise HTTPException(
             status_code=422,
             detail="This form has its own fillable boxes, so there is no geometry to check.",
         )
 
-    blank = _blank_form_bytes(schema)
+    blank = _blank_form_bytes(schema, request.pdf_base64 if request else None)
     # Every box filled with its own id. A checkbox has no text to draw, so it
     # gets its mark instead — an empty tick box would be the one kind of box
     # invisible on the proof sheet.
@@ -1863,6 +1914,9 @@ class SiteFiles(StaticFiles):
                 del response.headers["last-modified"]
         return response
 
+
+from admin_console import install_admin
+install_admin(app, bank, FRONTEND_DIR)
 
 if FRONTEND_DIR.is_dir():
     app.mount("/", SiteFiles(directory=FRONTEND_DIR, html=True), name="frontend")

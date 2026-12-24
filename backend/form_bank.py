@@ -25,23 +25,9 @@ it means the second doctor to send in Prudential's medical report waits for
 nothing and pays for nothing, and — more to the point — gets a schema that has
 already been seen to work rather than a freshly guessed one.
 
-STORAGE
--------
-
-Two backends behind one interface, chosen by environment:
-
-- `LocalBank` writes to a directory. This is what runs in development and in
-  the tests, and it is what runs in production too if nothing else is
-  configured — the feature degrades to "derive it every time", which is slower
-  and correct, rather than failing.
-- `BlobBank` talks to Vercel Blob over plain HTTP. Vercel publishes no
-  first-party Python SDK for Blob, and the one on PyPI is a single-maintainer
-  package that pulls in `requests` and `tqdm`; the API surface needed here is
-  two calls, so it is written against `urllib` and costs no new dependency.
-
-A backend that fails NEVER fails the request. Banking is a cache, and a doctor
-holding a form should not be told to come back later because a storage call
-timed out. Every write is best-effort and every read falls through to deriving.
+Local development can use a filesystem directory. Production uses a private
+Vercel Blob store. Doctor-facing cache failures fall through to inference.
+Catalog reads and administrator changes propagate storage failures.
 """
 
 from __future__ import annotations
@@ -51,6 +37,8 @@ import json
 import logging
 import os
 import re
+import tempfile
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -64,8 +52,8 @@ logger = logging.getLogger("formfill.bank")
 # listed, audited and emptied without touching anything else in the store.
 BANK_PREFIX = "form-bank/"
 
-BLOB_API = "https://blob.vercel-storage.com"
-BLOB_API_VERSION = "10"
+BLOB_API = "https://vercel.com/api/blob"
+BLOB_API_VERSION = "13"
 BLOB_TIMEOUT_SECONDS = 10
 
 
@@ -106,7 +94,7 @@ def key_from_form_id(form_id: str) -> BankKey | None:
     """The bank key inside an uploaded form's id, or None if it is not one."""
     if not form_id.startswith(FORM_ID_PREFIX):
         return None
-    key = form_id[len(FORM_ID_PREFIX):]
+    key = form_id[len(FORM_ID_PREFIX) :]
     if not re.fullmatch(r"[0-9a-f]{32}", key):
         return None
     return BankKey(key)
@@ -127,7 +115,9 @@ def display_name_for(filename: str) -> str:
     # the other way round from how `Path.stem` reads it, and the difference is
     # a picker entry reading "pdf".
     stem = "" if name.startswith(".") and "." not in name[1:] else Path(name).stem
-    return _SAFE_NAME.sub("", stem.replace("_", " ")).strip(" .-_")[:80] or "Uploaded form"
+    return (
+        _SAFE_NAME.sub("", stem.replace("_", " ")).strip(" .-_")[:80] or "Uploaded form"
+    )
 
 
 class IntakeRefused(Exception):
@@ -156,153 +146,220 @@ def intake_guard(already_filled: bool) -> None:
 # ---------------------------------------------------------------------------
 
 
-class LocalBank:
-    """The bank as a directory. Development, tests, and the fallback."""
+# Original live intake records used by the PDF review viewer. Keep catalog
+# labels separate so inspecting the original JSON always returns its exact bytes.
+HISTORICAL_FORMS = {
+    "ad14e1c147c67caf3bcb63fb412f94de": ("aia_ghs_claim.pdf", "AIA"),
+    "e11f178b85e92757b21c5406ea97cd37": ("ge_ghs_claim.pdf", "Great Eastern"),
+}
 
-    def __init__(self, root: str | Path) -> None:
-        self.root = Path(root)
 
-    def _paths(self, key: BankKey) -> tuple[Path, Path]:
-        return self.root / f"{key}.json", self.root / f"{key}.pdf"
+def historical_files():
+    backend = Path(__file__).resolve().parent
+    files = {}
+    for key, (filename, _) in HISTORICAL_FORMS.items():
+        files[key + ".pdf"] = backend.parent / "forms" / filename
+        files[key + ".json"] = backend / "historical_forms" / (key + ".json")
+    return files
 
-    def get_schema(self, key: BankKey) -> FormSchema | None:
-        schema_path, _ = self._paths(key)
-        if not schema_path.exists():
-            return None
+
+class Bank:
+    """Immutable arrivals and mappings. A separate mutable record holds review decisions."""
+
+    history = {}
+
+    def names(self):
+        return self.stored_names() | self.history.keys()
+
+    def read(self, name):
+        data = self.read_stored(name)
+        if data is None and name in self.history:
+            return self.history[name].read_bytes()
+        return data
+
+    def get_schema(self, key):
         try:
-            return FormSchema.model_validate_json(schema_path.read_text("utf-8"))
-        except Exception:
-            # A schema that no longer parses is a schema from an older shape of
-            # this code. Deriving again is cheap and correct; refusing is not.
-            logger.warning("banked schema failed to parse; re-deriving")
-            return None
-
-    def get_pdf(self, key: BankKey) -> bytes | None:
-        _, pdf_path = self._paths(key)
-        return pdf_path.read_bytes() if pdf_path.exists() else None
-
-    def put(self, key: BankKey, schema: FormSchema, pdf_bytes: bytes) -> None:
-        self.root.mkdir(parents=True, exist_ok=True)
-        schema_path, pdf_path = self._paths(key)
-        pdf_path.write_bytes(pdf_bytes)
-        schema_path.write_text(schema.model_dump_json(indent=2), "utf-8")
-
-
-class BlobBank:
-    """The bank on Vercel Blob.
-
-    Reads go straight to the public blob URL, which needs no credential. The
-    complication is learning that URL: it lives on a per-store subdomain this
-    process is never told. So the bank is listed once per cold start, which is
-    a single call, gives the base URL and the full contents at the same time,
-    and is proportionate for a store holding tens of forms.
-    """
-
-    def __init__(self, token: str) -> None:
-        self.token = token
-        self._index: dict[str, str] | None = None  # pathname -> public url
-
-    # -- HTTP -------------------------------------------------------------
-
-    def _call(self, url: str, *, method: str, headers: dict[str, str], body: bytes | None = None):
-        request = urllib.request.Request(url, data=body, method=method)
-        for name, value in headers.items():
-            request.add_header(name, value)
-        return urllib.request.urlopen(request, timeout=BLOB_TIMEOUT_SECONDS)
-
-    def _auth_headers(self) -> dict[str, str]:
-        return {
-            "authorization": f"Bearer {self.token}",
-            "x-api-version": BLOB_API_VERSION,
-        }
-
-    def _load_index(self) -> dict[str, str]:
-        if self._index is not None:
-            return self._index
-        index: dict[str, str] = {}
-        try:
-            query = urllib.parse.urlencode({"prefix": BANK_PREFIX, "limit": "1000"})
-            with self._call(
-                f"{BLOB_API}?{query}", method="GET", headers=self._auth_headers()
-            ) as response:
-                payload = json.loads(response.read().decode("utf-8"))
-            for blob in payload.get("blobs") or []:
-                pathname, url = blob.get("pathname"), blob.get("url")
-                if pathname and url:
-                    index[pathname] = url
-        except Exception as exc:
-            # Cached as empty on purpose: a store that cannot be listed is a
-            # store with nothing in it as far as this request is concerned, and
-            # retrying the list on every lookup would turn one slow call into
-            # one slow call per field.
-            logger.warning("form bank list failed (%s); deriving instead", type(exc).__name__)
-        self._index = index
-        return index
-
-    def _fetch(self, pathname: str) -> bytes | None:
-        url = self._load_index().get(pathname)
-        if not url:
-            return None
-        try:
-            with urllib.request.urlopen(url, timeout=BLOB_TIMEOUT_SECONDS) as response:
-                return response.read()
+            raw = self.read(f"{key}.json")
+            return (
+                FormSchema.model_validate_json(raw)
+                if raw and self.has_pdf(key)
+                else None
+            )
         except Exception as exc:
             logger.warning("form bank read failed (%s)", type(exc).__name__)
             return None
 
-    # -- Bank interface ---------------------------------------------------
-
-    def get_schema(self, key: BankKey) -> FormSchema | None:
-        raw = self._fetch(f"{BANK_PREFIX}{key}.json")
-        if raw is None:
-            return None
+    def get_pdf(self, key):
         try:
-            return FormSchema.model_validate_json(raw.decode("utf-8"))
+            return self.read(f"{key}.pdf")
         except Exception:
-            logger.warning("banked schema failed to parse; re-deriving")
+            logger.warning("form bank PDF unavailable")
             return None
 
-    def get_pdf(self, key: BankKey) -> bytes | None:
-        return self._fetch(f"{BANK_PREFIX}{key}.pdf")
+    def arrive(self, key, blank_needed=False):
+        data = {"arrived": time.time(), "blank_needed": blank_needed}
+        self.write(f"{key}.arrival", json.dumps(data).encode())
 
-    def put(self, key: BankKey, schema: FormSchema, pdf_bytes: bytes) -> None:
-        self._upload(f"{BANK_PREFIX}{key}.pdf", pdf_bytes, "application/pdf")
-        self._upload(
-            f"{BANK_PREFIX}{key}.json",
-            schema.model_dump_json(indent=2).encode("utf-8"),
-            "application/json",
+    def save(self, key, schema, pdf):
+        self.write(f"{key}.pdf", pdf)
+        if self.write(f"{key}.json", schema.model_dump_json(indent=2).encode()):
+            self.write_summary(key, schema.model_dump(include={"display_name", "insurer", "fill_mode"}))
+
+    def write_summary(self, key, mapping):
+        summary = {field: mapping.get(field) for field in ("display_name", "insurer", "fill_mode")}
+        self.write(f"{key}.summary", json.dumps(summary).encode())
+        return summary
+
+    def put(self, key, schema, pdf_bytes):
+        try:
+            self.arrive(key)
+            record = json.loads(self.read(f"{key}.arrival"))
+            if record["blank_needed"] and not schema._confirmed_blank:
+                return
+            self.save(key, schema, pdf_bytes)
+        except Exception:
+            logger.warning("form bank write failed")
+            try:
+                self.write(f"{key}.failed", str(time.time()).encode())
+            except Exception:
+                logger.error("form bank failure marker unavailable")
+
+
+class LocalBank(Bank):
+    def __init__(self, root):
+        self.root = Path(root)
+
+    def has_pdf(self, key):
+        return f"{key}.pdf" in self.history or (self.root / f"{key}.pdf").is_file()
+
+    def stored_names(self):
+        return {p.name for p in self.root.iterdir()} if self.root.exists() else set()
+
+    def read_stored(self, name):
+        try:
+            return (self.root / name).read_bytes()
+        except FileNotFoundError:
+            return None
+
+    def write(self, name, data, overwrite=False):
+        self.root.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=self.root, delete=False) as tmp:
+            tmp.write(data)
+        try:
+            if overwrite:
+                os.replace(tmp.name, self.root / name)
+            else:
+                os.link(tmp.name, self.root / name)
+            return True
+        except FileExistsError:
+            return False
+        finally:
+            Path(tmp.name).unlink(missing_ok=True)
+
+
+class BlobBank(Bank):
+    def __init__(self, token):
+        self.token = token
+        self.retry_after = 0
+
+    def _call(self, url, *, method, headers, body=None):
+        request = urllib.request.Request(
+            url,
+            data=body,
+            method=method,
+            headers={
+                "Authorization": f"Bearer {self.token}",
+                "x-api-version": BLOB_API_VERSION,
+                **headers,
+            },
         )
+        return urllib.request.urlopen(request, timeout=BLOB_TIMEOUT_SECONDS)
 
-    def _upload(self, pathname: str, data: bytes, content_type: str) -> None:
+    def stored_names(self):
+        names = set()
+        query = {"prefix": BANK_PREFIX, "limit": 1000}
+        while True:
+            with self._call(
+                f"{BLOB_API}?{urllib.parse.urlencode(query)}", method="GET", headers={}
+            ) as response:
+                page = json.load(response)
+            for item in page["blobs"]:
+                if not urllib.parse.urlsplit(item["url"]).hostname.endswith(
+                    ".private.blob.vercel-storage.com"
+                ):
+                    raise OSError("Private Blob store required")
+                names.add(item["pathname"].removeprefix(BANK_PREFIX))
+            if not page.get("hasMore"):
+                return names
+            query["cursor"] = page["cursor"]
+
+    def has_pdf(self, key):
+        return f"{key}.pdf" in self.history or self._get(f"{key}.pdf", "HEAD") is not None
+
+    def read_stored(self, name):
+        return self._get(name, "GET")
+
+    def _get(self, name, method):
+        if time.monotonic() < self.retry_after:
+            raise OSError("Storage temporarily unavailable")
+        try:
+            store = (
+                self.token.split("_")[3].lower()
+                if "_" in self.token
+                else "unconfigured"
+            )
+            url = f"https://{store}.private.blob.vercel-storage.com/{BANK_PREFIX}{name}"
+            with self._call(
+                url, method=method, headers={"Cache-Control": "no-cache"}
+            ) as response:
+                return response.read()
+        except urllib.error.HTTPError as exc:
+            if exc.code == 404:
+                return None
+            raise
+        except Exception:
+            self.retry_after = time.monotonic() + 2
+            raise
+
+    def write(self, name, data, overwrite=False):
         headers = {
-            **self._auth_headers(),
-            "access": "public",
-            "x-content-type": content_type,
-            # Deterministic pathnames: the key IS the content hash, so a
-            # random suffix would make the same form unfindable next time.
-            "x-allow-overwrite": "1",
-            "content-type": content_type,
+            "x-vercel-blob-access": "private",
+            "x-add-random-suffix": "0",
+            "x-cache-control-max-age": "0",
+            "x-allow-overwrite": "1" if overwrite else "0",
+            "x-content-type": "application/pdf"
+            if name.endswith(".pdf")
+            else "application/json",
         }
         try:
-            url = f"{BLOB_API}/{urllib.parse.quote(pathname)}"
-            with self._call(url, method="PUT", headers=headers, body=data) as response:
-                payload = json.loads(response.read().decode("utf-8"))
-            if self._index is not None and payload.get("url"):
-                self._index[pathname] = payload["url"]
-        except Exception as exc:
-            # Best effort, always. The doctor already has their schema; this
-            # only decides whether the NEXT doctor has to wait for it too.
-            logger.warning("form bank write failed (%s)", type(exc).__name__)
+            query = urllib.parse.urlencode({"pathname": BANK_PREFIX + name})
+            with self._call(
+                f"{BLOB_API}/?{query}", method="PUT", headers=headers, body=data
+            ):
+                return True
+        except urllib.error.HTTPError as exc:
+            if (
+                not overwrite
+                and exc.code in (400, 409, 412)
+                and self.read(name) is not None
+            ):
+                return False
+            raise
 
 
 class NullBank:
-    """No storage at all. Every upload is derived fresh."""
+    """No storage at all. Every upload is derived fresh, except the forms whose
+    interpretation ships with the code (`history`, empty unless built below)."""
+
+    history = {}
 
     def get_schema(self, key: BankKey) -> FormSchema | None:
-        return None
+        path = self.history.get(f"{key}.json")
+        return FormSchema.model_validate_json(path.read_bytes()) if path else None
 
     def get_pdf(self, key: BankKey) -> bytes | None:
-        return None
+        path = self.history.get(f"{key}.pdf")
+        return path.read_bytes() if path else None
 
     def put(self, key: BankKey, schema: FormSchema, pdf_bytes: bytes) -> None:
         return None
@@ -315,9 +372,11 @@ def build_bank():
     at a local directory without unsetting a token they need for other things.
     """
     local_dir = os.environ.get("BREEZEFILL_FORM_BANK_DIR")
-    if local_dir:
-        return LocalBank(local_dir)
-    token = os.environ.get("BLOB_READ_WRITE_TOKEN")
-    if token:
-        return BlobBank(token)
-    return NullBank()
+    if local_dir and os.environ.get("VERCEL_ENV") != "production":
+        store = LocalBank(local_dir)
+    elif token := os.environ.get("BLOB_READ_WRITE_TOKEN"):
+        store = BlobBank(token)
+    else:
+        store = NullBank()
+    store.history = historical_files()
+    return store

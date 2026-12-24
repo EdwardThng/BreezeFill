@@ -35,3 +35,5 @@ forms/output/
 # manifest version changes, which is exactly when someone would reach for a
 # committed one by mistake. Rebuild it, never read it out of the history.
 /breezefill-store-*.zip
+
+/.local-form-bank/

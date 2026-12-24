@@ -59,7 +59,7 @@ def test_a_field_printed_on_two_pages_has_a_box_on_each():
 
 
 def test_a_scanned_forms_layout_has_every_page_and_every_box():
-    schema = load_form_schema(REPO / "backend" / "schemas" / "aia_group_hs_claim.json")
+    schema = load_form_schema(REPO / "tests" / "fixtures" / "schemas" / "aia_group_hs_claim.json")
     layout = form_layout(schema, AIA_SCAN.read_bytes())
 
     assert [p["page"] for p in layout["pages"]] == [1, 2]
@@ -75,7 +75,7 @@ def test_a_scanned_forms_layout_has_every_page_and_every_box():
 
 
 def test_a_fillable_forms_layout_takes_its_boxes_from_the_widgets():
-    schema = load_form_schema(REPO / "backend" / "schemas" / "aia_ghs_claim.json")
+    schema = load_form_schema(REPO / "tests" / "fixtures" / "schemas" / "aia_ghs_claim.json")
     layout = form_layout(schema, AIA_FILLABLE.read_bytes())
     fields = {f["id"]: f for f in layout["fields"]}
     assert fields["patient_name"]["boxes"][0]["page"] == 3
@@ -85,7 +85,7 @@ def test_a_fillable_forms_layout_takes_its_boxes_from_the_widgets():
 def test_the_layout_stays_well_under_the_platforms_body_limit():
     # Vercel caps a function's response at 4.5 MB. The largest real form in
     # this repo is six pages.
-    schema = load_form_schema(REPO / "backend" / "schemas" / "aia_medical_report.json")
+    schema = load_form_schema(REPO / "tests" / "fixtures" / "schemas" / "aia_medical_report.json")
     pdf = (REPO / schema.pdf_path).read_bytes()
     size = len(str(form_layout(schema, pdf)))
     assert size < 3_000_000

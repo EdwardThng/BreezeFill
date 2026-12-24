@@ -220,3 +220,54 @@ class TestTheKillSwitch:
         # comparison says the opposite.
         assert _version("0.10.0") > _version("0.9.0")
         assert _version("0.3.0") >= _version("0.3.0")
+
+
+def test_pdf_redacted_route_preserves_checked_quotes_and_demographic_sources(monkeypatch):
+    quote = "[PATIENT_1] was admitted on 14/03/2026"
+    def fake_map(schema, text):
+        assert text == quote
+        return {"hospitalisation_details": FieldAnswer(value=quote, status="extracted", sources=[quote])}
+
+    monkeypatch.setattr(main, "map_fields", fake_map)
+    monkeypatch.setenv("FORMFILL_DISABLE_SWEEP", "1")
+    schema = json.loads((Path(__file__).parent / "fixtures/schemas/aia_medical_report.json").read_text())
+    key = "a" * 32
+    schema.update(form_id=f"upload_{key}", pdf_path=f"bank://{key}.pdf")
+    route = f"/forms/upload_{key}/map-redacted"
+    response = client.post(route, json={"redacted_text": quote, "schema": schema})
+    assert response.status_code == 200
+    result = response.json()
+    rows = {row["field_id"]: row for row in result["fields"]}
+    assert rows["patient_name"]["fill_from"] == "full_name"
+    assert rows["patient_name"]["value"] is None
+    assert rows["hospitalisation_details"]["spans"] == [[0, len(quote)]]
+    assert rows["hospitalisation_details"]["needs_review"] is False
+    assert result["placements"]["patient_name"]["box"]["page"] == 1
+    for key in ("patient", "redaction_map", "pdf_base64"):
+        assert client.post(route, json={"redacted_text": quote, key: {}}).status_code == 422
+
+
+def test_the_website_route_redacts_again_and_answers_in_the_browsers_words(monkeypatch):
+    """What the browser missed never reaches the model that answers the form,
+    and its answer comes back as sent, with the browser's own tokens intact."""
+    sent = "[PHONE_1] rang. Mira Velin, tel 91234567, had a fever."
+    monkeypatch.delenv("FORMFILL_DISABLE_SWEEP", raising=False)
+    swept = []
+    monkeypatch.setattr(main, "llm_sweep", lambda text: swept.append(text) or ["Mira Velin"])
+
+    def fake_map(schema, text):
+        fake_map.saw = text
+        return {"hospitalisation_details": FieldAnswer(value=text, status="extracted", sources=[text])}
+
+    monkeypatch.setattr(main, "map_fields", fake_map)
+    schema = json.loads((Path(__file__).parent / "fixtures/schemas/aia_medical_report.json").read_text())
+    key = "a" * 32
+    schema.update(form_id=f"upload_{key}", pdf_path=f"bank://{key}.pdf")
+    response = client.post(f"/forms/upload_{key}/map-redacted", json={"redacted_text": sent, "schema": schema})
+    assert response.status_code == 200, response.text
+    assert "91234567" not in swept[0]
+    assert "Mira" not in fake_map.saw and "91234567" not in fake_map.saw
+    assert "[PHONE_1]" in fake_map.saw
+    row = next(r for r in response.json()["fields"] if r["field_id"] == "hospitalisation_details")
+    assert row["value"] == sent
+    assert row["spans"] == [[0, len(sent)]]

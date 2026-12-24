@@ -92,7 +92,7 @@ describe("the demo code", () => {
   test("the code travels with the mapping", async () => {
     stubStorage().set("breezefill.demo", "7K4M-Q2XP");
     const fetched = vi.spyOn(globalThis, "fetch").mockImplementation(() => reply(200, { form_id: "x", fields: [] }));
-    await mapClaim("x", {} as never);
+    await mapClaim("x", "Dx: URTI.");
     expect(new Headers(fetched.mock.calls[0][1]?.headers).get("X-Demo-Code")).toBe("7K4M-Q2XP");
   });
 

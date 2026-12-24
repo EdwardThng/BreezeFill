@@ -24,6 +24,15 @@ from form_layout import practitioner_for
 from mapping import FormField
 
 client = TestClient(main.app)
+FIXTURES = Path(__file__).parent / "fixtures" / "schemas"
+
+
+@pytest.fixture(autouse=True)
+def checked_forms(monkeypatch):
+    """The hand-checked forms, which the server no longer loads itself."""
+    for path in FIXTURES.glob("*.json"):
+        schema = main.load_form_schema(path)
+        monkeypatch.setitem(main.FORM_SCHEMAS, schema.form_id, schema)
 
 
 def _png() -> str:
@@ -156,3 +165,45 @@ def test_the_signing_date_is_written_on_its_own_line(form_id):
         found = page.search_for("23/12/26") or [w.rect for w in page.widgets() if w.field_value == "23/12/26"]
     assert len(found) == 1
     assert abs(found[0].x0 - box["x"]) < 12 and box["y"] - 4 <= found[0].y1 <= box["y"] + box["h"] + 4
+
+
+# The website's forms are derived, not hand-written: the checked boxes are laid
+# over them by the PDF's own hash (doctor_boxes.py).
+
+
+def _id(stem: str) -> str:
+    return main.load_form_schema(FIXTURES / f"{stem}.json").form_id
+
+
+SHIPPED = {
+    "ad14e1c147c67caf3bcb63fb412f94de": "aia_ghs_claim",
+    "e11f178b85e92757b21c5406ea97cd37": "ge_ghs_claim",
+}
+
+
+@pytest.mark.parametrize("key", SHIPPED)
+def test_a_shipped_form_keeps_its_own_fields_and_gains_the_doctors_boxes(key, monkeypatch):
+    from form_bank import build_bank
+
+    for name in ("BLOB_READ_WRITE_TOKEN", "BREEZEFILL_FORM_BANK_DIR"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(main, "_BANK", build_bank())  # production today: no store
+    derived = main.bank().get_schema(key)
+    body = client.post("/forms/known", json={"sha256": key + "0" * 32}).json()
+    assert body["known"] is True
+    assert body["insurer"] in ("AIA", "Great Eastern")
+    got = {f["pdf_field_name"]: f["practitioner"] for f in body["schema"]["fields"] if f["practitioner"]}
+    checked = main.FORM_SCHEMAS[_id(SHIPPED[key])]
+    assert got == {f.pdf_field_name: f.practitioner for f in checked.fields if f.practitioner}
+    assert {f.id for f in derived.fields} <= {f["id"] for f in body["schema"]["fields"]}
+
+
+def test_a_derived_scan_gains_the_signature_and_date_it_leaves_out():
+    from doctor_boxes import with_doctor_boxes
+
+    checked = main.FORM_SCHEMAS[_id("aia_group_hs_claim")]
+    bare = checked.model_copy(update={"fields": [f for f in checked.fields if not f.practitioner]})
+    out = with_doctor_boxes("951dae28bbd12b77712b1ec7b9925571", bare)
+    assert [f.practitioner for f in out.fields if f.practitioner] == [["signature"], ["sign_date"]]
+    # Any other PDF is left exactly as it was read.
+    assert with_doctor_boxes("0" * 32, bare) is bare

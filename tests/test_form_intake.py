@@ -121,7 +121,9 @@ class StubClient:
         self.messages = self
 
     def create(self, **kwargs):
-        prompt = kwargs["messages"][0]["content"]
+        parts = kwargs["messages"][0]["content"]
+        assert parts[0]["type"] == "image"
+        prompt = parts[1]["text"]
         self.prompts.append(prompt)
         boxes = self.answer_for(prompt)
 
@@ -505,6 +507,6 @@ class TestFirstConsultationMeansThisDoctor:
         # The convention the rule copies, so the two cannot drift apart unseen.
         import json
 
-        schema = json.loads((REPO_ROOT / "backend" / "schemas" / "aia_medical_report.json").read_text())
+        schema = json.loads((REPO_ROOT / "tests" / "fixtures" / "schemas" / "aia_medical_report.json").read_text())
         first = [f["description"] for f in schema["fields"] if "FIRST consulted" in (f.get("description") or "")]
         assert first and all("you" in d for d in first)
