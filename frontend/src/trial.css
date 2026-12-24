@@ -1,5 +1,5 @@
 /*
- * The free trial at /try (Trial.tsx): a work surface, not a marketing page.
+ * The demo at /try (Trial.tsx): a work surface, not a marketing page.
  * A sky ground like the landing's, a navy bar, and the real panel. Scoped under .trial; colours from DESIGN.md.
  */
 
@@ -66,20 +66,6 @@
   font-size: 1.15rem;
 }
 
-.trial-subscribe {
-  padding: 8px 18px;
-  border-radius: 999px;
-  background: var(--sky);
-  color: var(--navy);
-  font-weight: 700;
-  text-decoration: none;
-  transition: background 0.2s ease;
-}
-
-.trial-subscribe:hover {
-  background: var(--sky-hi);
-}
-
 .trial-stage {
   flex: 1;
   display: grid;
@@ -134,55 +120,6 @@
   width: 100%;
   border: 0;
   background: #fff;
-}
-
-.trial-over {
-  position: fixed;
-  inset: 0;
-  z-index: 30;
-  display: grid;
-  place-items: center;
-  padding: 16px;
-  background: rgba(10, 34, 56, 0.55);
-}
-
-.trial-over-card {
-  display: grid;
-  justify-items: start;
-  gap: 14px;
-  max-width: 460px;
-  padding: 32px;
-  border-radius: 24px;
-  background: #fff;
-  box-shadow: 0 24px 48px -24px rgba(10, 34, 56, 0.6);
-}
-
-.trial-over-card h2 {
-  margin: 0;
-  font-family: var(--display);
-  font-size: 2rem;
-  line-height: 1.05;
-  letter-spacing: -0.03em;
-}
-
-.trial-over-card p {
-  margin: 0;
-  color: var(--ink-2);
-  line-height: 1.55;
-}
-
-.trial-over-go {
-  padding: 12px 22px;
-  border-radius: 999px;
-  background: var(--navy);
-  color: #fff;
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.trial-over-home {
-  color: #1a6fb8;
-  font-weight: 600;
 }
 
 .trial-install {
