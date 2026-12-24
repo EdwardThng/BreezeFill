@@ -7,8 +7,7 @@ import react from "@vitejs/plugin-react";
 const here = dirname(fileURLToPath(import.meta.url));
 
 /**
- * The free trial at /try runs the REAL extension panel in a web page, beside a
- * sample portal (2026-12-21). So the build copies the extension's own files to
+ * The demo at /try runs the REAL extension panel in a web page. So the build copies the extension's own files to
  * dist/ext/ — the same code a doctor installs, not a copy that can drift — and
  * adds one script to the panel page: /trial/shim-panel.js, which stands in for
  * the handful of chrome.* calls the panel makes. Nothing in extension/ changes.
