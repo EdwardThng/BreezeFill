@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { InstallPage, recoveryTokenOf, TrialBanner, TryPage } from "./Account";
+import { AccountPage, DemoGate, InstallPage, recoveryTokenOf } from "./Account";
 import { STORE_URL } from "./landing/config";
+import { mapClaim } from "./api";
 import ClaimApp from "./ClaimApp";
 
 /** jsdom here has no localStorage; the session code only needs these four. */
@@ -34,84 +35,78 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("the free trial", () => {
-  test("email, then code, then signed in and on to the claim form", async () => {
+const REFUSED = {
+  detail: { code: "demo_code", message: "That code was not recognised. Check it and try again." },
+};
+
+describe("the demo code", () => {
+  const type = (value: string) => {
+    fireEvent.change(screen.getByLabelText(/demo code/i), { target: { value } });
+    fireEvent.click(screen.getByRole("button", { name: /open the demo/i }));
+  };
+
+  test("the right code opens the demo and is remembered", async () => {
     const storage = stubStorage();
-    const calls: string[] = [];
-    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
-      const url = String(input);
-      calls.push(url);
-      if (url.endsWith("/trial/code")) return reply(204, null);
-      if (url.endsWith("/auth/verify"))
-        return reply(200, { access_token: "at", refresh_token: "rt", expires_in: 3600 });
-      return reply(404, { detail: "unexpected" });
-    });
-
-    render(<TryPage />);
-    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "doc@example.com" } });
-    fireEvent.click(screen.getByRole("button", { name: /send my code/i }));
-    const codeBox = await screen.findByLabelText("Code");
-    fireEvent.change(codeBox, { target: { value: "12a34 56" } });
-    expect((codeBox as HTMLInputElement).value).toBe("123456");
-    fireEvent.click(screen.getByRole("button", { name: /start my free trial/i }));
-
-    await waitFor(() => expect(window.location.pathname).toBe("/app"));
-    expect(JSON.parse(storage.get("breezefill.session") || "{}").access_token).toBe("at");
-    expect(calls.some((u) => u.endsWith("/trial/code"))).toBe(true);
+    const fetched = vi.spyOn(globalThis, "fetch").mockImplementation(() => reply(204, null));
+    const onOpen = vi.fn();
+    render(<DemoGate onOpen={onOpen} />);
+    // A phone's long dash cannot travel in a header, so it must not be kept.
+    type(" 7k4m\u2013q2xp");
+    await waitFor(() => expect(onOpen).toHaveBeenCalled());
+    expect(String(fetched.mock.calls[0][0])).toMatch(/\/demo\/check$/);
+    expect(JSON.parse(String(fetched.mock.calls[0][1]?.body))).toEqual({ code: "7K4M-Q2XP" });
+    expect(storage.get("breezefill.demo")).toBe("7K4M-Q2XP");
   });
 
-  test("a wrong code says so and stays on the page", async () => {
-    stubStorage();
-    vi.spyOn(globalThis, "fetch").mockImplementation((input) =>
-      String(input).endsWith("/trial/code")
-        ? reply(204, null)
-        : reply(401, { detail: "That code is wrong or has expired." }),
+  test("a wrong code says so, opens nothing and is not kept", async () => {
+    const storage = stubStorage();
+    vi.spyOn(globalThis, "fetch").mockImplementation(() => reply(403, REFUSED));
+    const onOpen = vi.fn();
+    render(<DemoGate onOpen={onOpen} />);
+    type("AAAA-AAAA");
+    expect((await screen.findByRole("alert")).textContent).toMatch(/not recognised/i);
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(storage.has("breezefill.demo")).toBe(false);
+  });
+
+  test("the claim form opens on a code, with no count and no push to pay", async () => {
+    stubStorage().set("breezefill.demo", "7K4M-Q2XP");
+    vi.spyOn(globalThis, "fetch").mockImplementation(() => reply(204, null));
+    render(<ClaimApp />);
+    expect(await screen.findByRole("heading", { level: 1, name: /consultation notes/i })).toBeDefined();
+    expect(document.body.textContent).not.toMatch(/forms left|subscribe/i);
+  });
+
+  test("a code that ran out is forgotten, and the claim form says why it is shut", async () => {
+    const storage = stubStorage();
+    storage.set("breezefill.demo", "7K4M-Q2XP");
+    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      reply(403, { detail: { code: "demo_code", message: "This demo code has expired. Ask us for a new one." } }),
     );
-    render(<TryPage />);
-    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "doc@example.com" } });
-    fireEvent.click(screen.getByRole("button", { name: /send my code/i }));
-    fireEvent.change(await screen.findByLabelText("Code"), { target: { value: "000000" } });
-    fireEvent.click(screen.getByRole("button", { name: /start my free trial/i }));
-    expect(await screen.findByText(/wrong or has expired/i)).toBeDefined();
-    expect(window.location.pathname).toBe("/");
+    render(<ClaimApp />);
+    expect(await screen.findByText(/has expired/i)).toBeDefined();
+    expect(screen.queryByRole("heading", { name: /consultation notes/i })).toBeNull();
+    expect(storage.has("breezefill.demo")).toBe(false);
   });
 
-  test("the banner counts down", () => {
-    render(<TrialBanner used={1} limit={3} />);
-    expect(screen.getByRole("status").textContent).toMatch(/2 of 3 forms left/);
+  test("the code travels with the mapping", async () => {
+    stubStorage().set("breezefill.demo", "7K4M-Q2XP");
+    const fetched = vi.spyOn(globalThis, "fetch").mockImplementation(() => reply(200, { form_id: "x", fields: [] }));
+    await mapClaim("x", {} as never);
+    expect(new Headers(fetched.mock.calls[0][1]?.headers).get("X-Demo-Code")).toBe("7K4M-Q2XP");
   });
 
-  test("a used-up trial is shown the subscribe screen, not the form", async () => {
-    const storage = stubStorage();
-    storage.set(
+  test("an account with no subscription is offered one, not free forms", async () => {
+    stubStorage().set(
       "breezefill.session",
       JSON.stringify({ access_token: "at", refresh_token: "rt", expires_at: Date.now() + 3_600_000 }),
     );
     vi.spyOn(globalThis, "fetch").mockImplementation(() =>
-      reply(200, {
-        email: "doc@example.com", username: null, paid: false,
-        trial_used: 3, trial_limit: 3,
-      }),
+      reply(200, { email: "doc@example.com", username: null, paid: false }),
     );
-    render(<ClaimApp />);
-    expect(await screen.findByRole("heading", { name: /that was your free trial/i })).toBeDefined();
-    expect(screen.getByRole("link", { name: /^subscribe$/i }).getAttribute("href")).toBe("/get");
-  });
-
-  test("a trial with forms left sees the form and its count", async () => {
-    const storage = stubStorage();
-    storage.set(
-      "breezefill.session",
-      JSON.stringify({ access_token: "at", refresh_token: "rt", expires_at: Date.now() + 3_600_000 }),
-    );
-    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
-      reply(200, {
-        email: "doc@example.com", username: null, paid: false,
-        trial_used: 2, trial_limit: 3,
-      }),
-    );
-    render(<ClaimApp />);
-    expect((await screen.findByRole("status")).textContent).toMatch(/1 of 3 forms left/);
+    render(<AccountPage />);
+    expect((await screen.findByRole("link", { name: /^subscribe$/i })).getAttribute("href")).toBe("/get");
+    expect(document.body.textContent).not.toMatch(/free/i);
   });
 });
 
@@ -130,7 +125,7 @@ describe("the install page, straight after onboarding", () => {
       JSON.stringify({ access_token: "at", refresh_token: "rt", expires_at: Date.now() + 3_600_000 }),
     );
     vi.spyOn(globalThis, "fetch").mockImplementation(() =>
-      reply(200, { email: "doc@example.com", username: "drtan", trial_used: 0, trial_limit: 3, ...account }),
+      reply(200, { email: "doc@example.com", username: "drtan", ...account }),
     );
     window.history.replaceState(null, "", "/install");
     render(<InstallPage />);
