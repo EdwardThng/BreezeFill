@@ -88,15 +88,6 @@ export default function Pricing() {
             </div>
           </article>
         </div>
-
-        {/* The honest caveat, in the pricing section rather than buried in a
-            FAQ. A doctor deciding whether to pay should read this before they
-            decide, not after. */}
-        <p className="price-caveat">
-          What it will not do does not change with the price: it still leaves a
-          question blank rather than guess at it, still asks you to confirm
-          anything it did not quote from your note, and still never presses submit.
-        </p>
       </section>
     </div>
   );
