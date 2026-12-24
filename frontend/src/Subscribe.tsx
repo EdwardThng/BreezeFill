@@ -16,7 +16,7 @@ import WindMark from "./landing/WindMark";
  * The page is not the gate. The store listing is public, so anyone can install
  * without seeing it; payment is enforced on the server, on the routes that
  * cost money (_model_access in backend/main.py, 2026-12-24). The extension
- * works for three free forms, then needs an account with a live subscription.
+ * needs an account with a live subscription; there are no free forms.
  */
 
 /**
@@ -237,13 +237,12 @@ export default function Subscribe() {
         <div className="get-honest-body">
           <p>Your subscription is what funds BreezeFill and keeps it running.</p>
           <p>
-            Without a subscription, BreezeFill fills three forms free and then
-            stops. If you cancel, it stops when your subscription ends.
+            Without a subscription, BreezeFill does not fill forms. If you
+            cancel, it stops when your subscription ends.
           </p>
           <p>
             It never submits, it leaves a field blank rather than guess, and
-            identifiers never reach the model that answers the form — at every
-            price, including free.
+            identifiers never reach the model that answers the form.
           </p>
         </div>
       </section>
