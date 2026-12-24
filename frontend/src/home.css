@@ -1571,6 +1571,19 @@ html:has(.home) {
 
 /* --- pricing ------------------------------------------------------------ */
 
+.home .price-band {
+  margin-top: var(--section-y);
+}
+
+.home .price-band :is(.section-lede, .price-caveat) {
+  color: var(--on-navy-2);
+}
+
+/* The Solo card is sky, where the band's sky focus ring would vanish. */
+.home .price-band .price-card:not(.is-clinic) :focus-visible {
+  outline-color: var(--navy);
+}
+
 .home .pricing {
   display: grid;
   gap: clamp(32px, 4vw, 56px);
@@ -1589,7 +1602,6 @@ html:has(.home) {
 
 .home .price-caveat {
   max-width: 72ch;
-  color: var(--ink-2);
 }
 
 .home .price-card {
@@ -1609,12 +1621,9 @@ html:has(.home) {
 }
 
 .home .price-card.is-clinic {
-  background: linear-gradient(160deg, var(--navy-2), var(--navy) 70%);
+  background: linear-gradient(160deg, #1d4468, #15385a 70%);
+  box-shadow: inset 0 0 0 1px rgba(234, 244, 252, 0.16);
   color: var(--on-navy);
-}
-
-.home .price-card.is-clinic :focus-visible {
-  outline-color: var(--sky);
 }
 
 .home .price-head {
