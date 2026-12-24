@@ -36,10 +36,10 @@ export default function Hero() {
               Get BreezeFill
               <Arrow />
             </a>
-            {/* The free trial (2026-12-19): three forms on this site, counted
-                against a verified email. The one trial entry on the page. */}
+            {/* Opens on a code the owner hands out; there is no public trial
+                (2026-12-24). */}
             <a className="act act-navy" href="/try">
-              Try 3 forms free
+              Try the demo
             </a>
           </div>
         </div>
