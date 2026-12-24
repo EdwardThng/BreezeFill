@@ -43,7 +43,7 @@ export type Route =
 /** Keep in step with SiteFiles.SCREENS in backend/main.py. */
 const SCREENS = ["demo", "app", "get", "try", "signin", "signup", "account", "details", "install", "reset"] as const;
 /** Keep in step with SiteFiles.SECTION in backend/main.py. */
-export const SECTIONS = ["how", "privacy", "pricing", "faq"] as const;
+export const SECTIONS = ["how", "privacy", "try", "pricing", "faq"] as const;
 
 const trim = (pathname: string) => String(pathname || "").replace(/^\/+|\/+$/g, "");
 
