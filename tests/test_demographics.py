@@ -720,8 +720,8 @@ class TestTheInsurer:
         from demographics import INSURERS
 
         canonical = {name for name, _ in INSURERS}
-        schemas = Path(__file__).resolve().parent.parent / "backend" / "schemas"
-        for path in schemas.glob("*.json"):
+        root = Path(__file__).resolve().parent.parent
+        for path in [*(root / "backend/schemas").glob("*.json"), *(root / "tests/fixtures/schemas").glob("*.json")]:
             schema = json.loads(path.read_text(encoding="utf-8"))
             insurer = schema.get("insurer")
             # Internal fixtures name insurers that do not exist.

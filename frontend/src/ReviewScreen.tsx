@@ -117,6 +117,9 @@ export default function ReviewScreen({ claim, busy, error, onApprove, onDiscard 
   return (
     <div>
       <section className="card">
+        {claim.already_filled && Object.keys(claim.already_filled).length > 0 && (
+          <p><strong>Already filled</strong> · {Object.values(claim.already_filled).join(", ")}</p>
+        )}
         <h2>Check the answers</h2>
         <p>
           Nothing is on the form yet. Every answer below is a suggestion —

@@ -1,22 +1,12 @@
 """Turn an insurer's blank form PDF into a FormSchema, at upload time.
 
-The form bank was hand-authored: someone opened each insurer's PDF, read the
-field names out with `pdf_fill.dump_pdf_fields`, and wrote the JSON by hand.
-That is the right way to get six forms and the wrong way to get sixty — a
-doctor holding a form this repo has never seen has no route at all, and the
-forms doctors actually receive are whatever their patient's insurer sends.
-
-So: derive the schema from the PDF itself. This is the same move `_live_schema`
-in main.py already makes for a web page — read the controls, name them, hand
-the result to the ordinary mapper — with an uploaded PDF as the source instead
-of the DOM, and it produces the same `FormSchema` the authored ones do. Nothing
-downstream can tell the difference, which is the point: the mapper, the review
-screen, the redaction guards and the fill all stay exactly as they are.
+Native widget locations and page images provide the evidence for the model.
+The schema keeps the full inventory alongside the fields eligible for filling.
 
 WHAT THIS MODULE MAY AND MAY NOT SEND TO THE MODEL
 --------------------------------------------------
 
-It sends the blank form: field names, page text, box geometry. A blank insurer
+It sends the blank form: rendered pages, field names, page text, box geometry. A blank insurer
 form is a published document with no patient in it, so it goes unredacted, and
 that is a deliberate exception rather than an oversight — every other path to
 the model in this repo redacts first because it carries a note.
@@ -183,7 +173,10 @@ def probe_pdf(data: bytes) -> PdfProbe:
 
     return PdfProbe(
         pages=len(reader.pages),
-        widget_count=len(fields),
+        widget_count=sum(
+            1 for page in reader.pages if page.get("/Annots")
+            for ref in page["/Annots"] if ref.get_object().get("/Subtype") == "/Widget"
+        ),
         text_chars=text_chars,
         already_filled=already_filled,
         encrypted=False,
@@ -379,11 +372,9 @@ def read_widgets(data: bytes) -> tuple[list[Widget], dict[int, str]]:
             if holder is None and "/Parent" in obj:
                 holder = obj["/Parent"].get_object()
             if holder is None:
-                continue
+                holder = obj
 
             name = str(holder.get("/T") or "").strip()
-            if not name or name not in fields:
-                continue
 
             try:
                 x0, y0, x1, y1 = (float(v) for v in obj["/Rect"])
@@ -448,7 +439,18 @@ form's own wording. Empty array otherwise.
 boxes the INSURER fills, boxes marked "for office use", and boxes that are \
 part of the form's own administration rather than the claim.
 
+- question: same identifier for mutually exclusive options or components of ONE answer on this page. Distinct diagnoses, including separate code slots, are separate questions.
+- owner: patient, clinician, insurer, employer, other, or unknown.
+- understood: false when the purpose cannot be determined.
 Rules:
+- A conditional question is still a fillable question. When you identify it,
+  set understood and include to true for ordinary claimant/clinician answer
+  boxes, and state the printed condition in each box's description. The next
+  step decides whether that condition applies to the claim.
+- The small blue b-number inside each outlined rectangle identifies the widget.
+  Follow its printed answer line, including the first line beside a prompt and
+  continuation lines below. Use the visual location when the PDF name refers
+  to a neighbouring caption or footnote.
 - Never invent a label. If the printed text near a box does not say what it is \
 for, and the page text does not either, set include to false rather than \
 guessing. A box with a wrong label gets a wrong value written into it, and the \
@@ -486,9 +488,12 @@ def _derive_output_schema(refs: list[str]) -> dict[str, Any]:
                         "type": {"type": "string", "enum": ["text", "date", "checkbox"]},
                         "options": {"type": "array", "items": {"type": "string"}},
                         "include": {"type": "boolean"},
+                        "question": {"type": "string"},
+                        "owner": {"type": "string"},
+                        "understood": {"type": "boolean"},
                     },
                     "required": [
-                        "ref", "label", "description", "type", "options", "include",
+                        "ref", "label", "description", "type", "options", "include", "question", "owner", "understood",
                     ],
                     "additionalProperties": False,
                 },
@@ -505,7 +510,7 @@ def _page_prompt(widgets: list[Widget], page_text: str, page: int) -> str:
         kind = {"/Btn": "checkbox", "/Ch": "choice"}.get(widget.kind, "text")
         lines.append(
             f'<box ref="b{index}" pdf_name="{widget.name}" type="{kind}"'
-            f' nearby="{" | ".join(widget.nearby)}"'
+            f' rect_xywh_from_top="{widget.rect}" nearby="{" | ".join(widget.nearby)}"'
             + (f' accepts="{" | ".join(widget.states)}"' if widget.states else "")
             + " />"
         )
@@ -521,7 +526,7 @@ def _default_client():
 
 
 def _describe_page(
-    widgets: list[Widget], page_text: str, page: int, client, model: str
+    widgets: list[Widget], page_text: str, page: int, client, model: str, image: str
 ) -> dict[str, dict[str, Any]]:
     """One call per page. Returns {ref: description dict} for what came back.
 
@@ -535,7 +540,7 @@ def _describe_page(
         max_tokens=16000,
         system=DERIVE_SYSTEM_PROMPT,
         output_config={"format": {"type": "json_schema", "schema": _derive_output_schema(refs)}},
-        messages=[{"role": "user", "content": _page_prompt(widgets, page_text, page)}],
+        messages=[{"role": "user", "content": [{"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": image}}, {"type": "text", "text": _page_prompt(widgets, page_text, page)}]}],
     )
     if response.stop_reason in {"refusal", "max_tokens"}:
         return {}
@@ -754,19 +759,35 @@ def derive_schema(
         by_page.setdefault(widget.page, []).append(widget)
 
     # Every page at once. See MAX_CONCURRENT_PAGES for why this is not a loop.
+    import base64
+    import pymupdf
+    with pymupdf.open(stream=data, filetype="pdf") as doc:
+        images = {}
+        for number, page_widgets in by_page.items():
+            page = doc[number - 1]
+            for index, widget in enumerate(page_widgets):
+                x, y, width, height = widget.rect
+                color = (0.1, 0.35, 0.75)
+                page.draw_rect((x, y, x + width, y + height), color=color, width=0.45)
+                page.insert_text((x + 1, y + min(height, 6)), f"b{index}",
+                                 fontsize=5, color=color)
+            png = page.get_pixmap(dpi=130).tobytes("png")
+            images[number] = base64.b64encode(png).decode("ascii")
     by_page_answers = read_pages_in_parallel(
         by_page,
         lambda page, widgets: _describe_page(
-            widgets, page_text.get(page, ""), page, client, model
+            widgets, page_text.get(page, ""), page, client, model, images[page]
         ),
     )
 
+    inventory = []
     described: list[tuple[Widget, dict[str, Any]]] = []
     for page in sorted(by_page):
         answers = by_page_answers.get(page) or {}
         for index, widget in enumerate(by_page[page]):
             answer = answers.get(f"b{index}")
-            if answer and answer.get("include") and str(answer.get("label", "")).strip():
+            inventory.append(dict(id=f"p{page}-b{index}", page=page, rect=widget.rect, name=widget.name, type=widget.kind, states=widget.states, interpretation=answer))
+            if answer and answer.get("understood", True) and answer.get("include") and str(answer.get("label", "")).strip():
                 described.append((widget, answer))
 
     if not described:
@@ -824,6 +845,7 @@ def derive_schema(
         form_id=form_id,
         pdf_path=pdf_path,
         fill_mode="acroform",
+        widget_inventory=inventory,
         fields=fields,
         display_name=display_name,
         insurer=insurer,

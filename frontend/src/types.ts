@@ -8,6 +8,7 @@ export type FieldStatus = "extracted" | "inferred" | "missing" | "demographic" |
 export type FieldType = "text" | "date" | "checkbox";
 
 export interface MappedField {
+  fill_from?: string | null;
   field_id: string;
   pdf_field_name: string;
   field_type: FieldType;
@@ -57,7 +58,10 @@ export interface MappedField {
  * field at all, because the compiler would promise it is a string.
  */
 export interface ClaimResponse {
+  fill_mode?: "acroform" | "overlay";
+  placements?: Record<string, {box: LayoutBox | null; option_boxes: Record<string, LayoutBox>; option_states?: Record<string, string>; comb: number | null}>;
   form_id: string;
+  already_filled?: Record<string, string>;
   fields: MappedField[];
 }
 
@@ -135,6 +139,7 @@ export interface UploadedFormField {
 
 /** A box on a page, in points from the page's top-left corner. */
 export interface LayoutBox {
+  size?: number | null;
   page: number; // 1-based
   x: number;
   y: number;

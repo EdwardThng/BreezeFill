@@ -3,7 +3,6 @@ import { hasSession, TrialBanner, TrialOver } from "./Account";
 import {
   type Account,
   type DoctorDetails,
-  fillPdf,
   getAccount,
   getDetails,
   getLayout,
@@ -13,6 +12,7 @@ import {
   TrialExhaustedError,
 } from "./api";
 import { downloadName } from "./downloadName";
+import { prepareNote } from "./patientPrivacy";
 import { claimToReview, reviewToValues } from "./claimToReview";
 import { isPreview, PreviewBar } from "./DevPreview";
 import FormReview from "./FormReview";
@@ -116,24 +116,16 @@ function ClaimFlow({
   onSignedOut: () => void;
 }) {
   /**
-   * The uploaded form, held for as long as the claim is being worked on.
-   *
-   * The server keeps no copy of an uploaded form between requests unless a
-   * bank is provisioned, so the schema and the blank PDF travel with the map
-   * and the fill. This browser is the only thing that reliably has them, and a
-   * doctor who typed in a whole claim should not lose it to a storage
-   * decision — which is exactly what `unknown form_id: upload_…` was.
-   *
-   * Both are null for a form this repo already describes; the server has those.
+   * The selected PDF, held for as long as the claim is being worked on: it is
+   * filled here in the browser, so this is the only copy the answers go onto.
    */
   const [carried, setCarried] = useState<{
-    schema: unknown | null;
     blankForm: File | null;
     // Only to name the downloaded file "<insurer>_<patient>.pdf". Held in
     // memory with the rest of the claim; never sent.
     insurer?: string | null;
     patientName?: string;
-  }>({ schema: null, blankForm: null });
+  }>({ blankForm: null });
 
   const [stage, setStage] = useState<Stage>({ name: "input" });
   const [busy, setBusy] = useState(false);
@@ -150,7 +142,7 @@ function ClaimFlow({
     form: { schema: unknown | null; blankForm: File | null; insurer?: string | null },
     docs: NoteDoc[] = [],
   ) => {
-    setCarried({ ...form, patientName: patient.full_name });
+    setCarried({ blankForm: form.blankForm, insurer: form.insurer, patientName: patient.full_name });
     setBusy(true);
     setError(null);
     try {
@@ -158,9 +150,12 @@ function ClaimFlow({
       // it carries no patient data and needs no model, so it costs no wait.
       // If it fails (a server that cannot render pages) the claim is still
       // reviewed, as the list of rows.
+      const prepared = prepareNote(patient.clinical_text);
+      if (prepared.identity.full_name.toLowerCase() !== patient.full_name.toLowerCase() || prepared.identity.dob !== patient.dob)
+        throw new Error("The confirmed details differ from the note. Go back and correct the labelled fields.");
       const [claim, layout] = await Promise.all([
-        mapClaim(formId, patient, form.schema),
-        getLayout(formId, form.schema, form.blankForm).catch(() => null),
+        mapClaim(formId, prepared.text, form.schema).then(prepared.restoreClaim),
+        getLayout(formId, form.schema, form.schema ? form.blankForm : null).catch(() => null),
       ]);
       setStage(
         layout
@@ -186,10 +181,11 @@ function ClaimFlow({
     setBusy(true);
     setError(null);
     try {
+      if (!carried.blankForm) throw new Error("Select the blank PDF again.");
+      const { fillPdf } = await import("./localPdf");
       const blob = await fillPdf(
-        claim.form_id,
+        claim,
         values,
-        carried.schema,
         carried.blankForm,
         details?.signature ? { signed, signature: details.signature } : null,
       );
@@ -217,10 +213,8 @@ function ClaimFlow({
   };
 
   const startAnother = () => {
-    // The next claim is a different form as often as not, and a stale blank
-    // PDF paired with a fresh schema is refused by the server anyway — it
-    // checks the bytes hash to the form the answers were mapped against.
-    setCarried({ schema: null, blankForm: null });
+    // The next claim is a different form as often as not.
+    setCarried({ blankForm: null });
     setStage({ name: "input" });
   };
 
@@ -256,6 +250,7 @@ function ClaimFlow({
     return (
       <>
         <FormReview
+          occupied={stage.claim.already_filled}
           pages={pages}
           boxes={boxes}
           notes={stage.notes}

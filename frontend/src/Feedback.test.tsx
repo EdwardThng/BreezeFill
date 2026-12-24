@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
 
@@ -12,15 +12,15 @@ import PatientForm from "./PatientForm";
 
 // Synthetic only.
 const NAME = "Synthetic Patient";
-const NOTE = "Synthetic Patient seen 03/07/2026, acute tonsillitis.";
+const NOTE = "Name: Synthetic Patient\nDOB: 14/03/1978\nNRIC: S7812345D\nSynthetic Patient seen 03/07/2026, acute tonsillitis.";
 
 async function onNameScreen() {
   const user = userEvent.setup();
   render(<PatientForm onSubmit={vi.fn()} />);
   await user.click(screen.getByRole("radio", { name: /paste/i }));
-  await user.type(await screen.findByRole("textbox", { name: /clinical notes/i }), NOTE);
+  fireEvent.change(await screen.findByRole("textbox", { name: /clinical notes/i }), {target: {value: NOTE}});
   await user.click(screen.getAllByRole("button", { name: /^ok$/i })[0]);
-  await user.type(await screen.findByLabelText(/patient name/i), NAME);
+  await screen.findByLabelText(/patient name/i);
   return user;
 }
 
@@ -58,6 +58,8 @@ describe("Help", () => {
     const all = everythingIn(shotOf(screen.getByRole("dialog")));
     expect(all).not.toContain("Synthetic");
     expect(all).not.toContain("tonsillitis");
+    expect(all).not.toContain("S7812345D");
+    expect(all).not.toContain("14/03/1978");
     expect(all).not.toContain("03/07/2026");
   });
 

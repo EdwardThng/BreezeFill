@@ -39,6 +39,12 @@ PATIENT = {  # synthetic, as in test_api.py
 }
 
 
+@pytest.fixture(autouse=True)
+def sample_form(monkeypatch):
+    schema = main.load_form_schema(Path(__file__).parent / "fixtures/schemas/dev_sample.json")
+    monkeypatch.setitem(main.FORM_SCHEMAS, schema.form_id, schema)
+
+
 class FakeAccounts:
     def __init__(self):
         self.users = {"at-trial": User("u-trial", "trial@example.com"),
@@ -305,6 +311,44 @@ class TestTrialGate:
         monkeypatch.delenv("FORMFILL_REQUIRE_ACCOUNT", raising=False)
         assert map_form().status_code == 200
         assert store.claims == []
+
+
+class TestWebsiteRedactedGate:
+    """/forms/{id}/map-redacted, the route the website maps through."""
+
+    def go(self, token=None):
+        return client.post(f"/forms/{FORM}/map-redacted", json={"redacted_text": "[PATIENT_1] has a cough."},
+                           headers=bearer(token) if token else {})
+
+    @pytest.fixture
+    def answered(self, monkeypatch):
+        calls = []
+        monkeypatch.setenv("FORMFILL_DISABLE_SWEEP", "1")
+        monkeypatch.setattr(main, "map_fields", lambda schema, text: calls.append(text) or {})
+        return calls
+
+    def test_three_free_forms_then_402_before_the_model(self, gate, answered):
+        for n in range(1, TRIAL_FORM_LIMIT + 1):
+            assert self.go().headers["X-Trial-Used"] == str(n)
+        refused = self.go()
+        assert refused.status_code == 402
+        assert refused.json()["detail"]["code"] == "trial_exhausted"
+        assert len(answered) == TRIAL_FORM_LIMIT
+
+    def test_a_subscriber_is_not_counted_and_a_dead_session_is_401(self, gate, answered, stripe):
+        assert self.go("at-paid").status_code == 200
+        assert gate.claims == []
+        assert self.go("nope").status_code == 401
+
+    def test_a_failed_mapping_gives_the_form_back(self, gate, monkeypatch):
+        monkeypatch.setenv("FORMFILL_DISABLE_SWEEP", "1")
+
+        def boom(schema, text):
+            raise RuntimeError("model down")
+
+        monkeypatch.setattr(main, "map_fields", boom)
+        assert self.go("at-trial").status_code in (502, 503)
+        assert gate.releases == [("u-trial", "map")]
 
 
 class TestUploadGate:

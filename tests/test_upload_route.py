@@ -85,7 +85,7 @@ class StubClient:
         self.calls += 1
         import re
 
-        prompt = kwargs["messages"][0]["content"]
+        prompt = next(part["text"] for part in kwargs["messages"][0]["content"] if part["type"] == "text")
         boxes = []
         for ref, name in re.findall(r'ref="(b\d+)" pdf_name="([^"]*)"', prompt):
             label = {
@@ -384,14 +384,14 @@ class TestAScannedFormTakesTheVisionPath:
         client.post("/forms/upload", json={"pdf_base64": b64(not_curated(DEV_PDF.read_bytes()))})
         assert no_model.vision.calls == 0
 
-    def test_a_scanned_form_is_banked_like_any_other(self, bank, no_model) -> None:
+    def test_a_scanned_form_is_read_for_each_upload(self, bank, no_model) -> None:
         payload = {"pdf_base64": b64(not_curated(SCANNED.read_bytes()))}
         client.post("/forms/upload", json=payload)
         before = no_model.vision.calls
         second = client.post("/forms/upload", json=payload)
 
-        assert no_model.vision.calls == before, "the second upload paid for vision again"
-        assert second.json()["known"] is True
+        assert no_model.vision.calls > before
+        assert second.json()["known"] is False
 
     def test_the_filled_scan_comes_back_as_a_pdf(self, bank, no_model) -> None:
         uploaded = client.post(
@@ -401,7 +401,8 @@ class TestAScannedFormTakesTheVisionPath:
 
         response = client.post(
             f"/forms/{uploaded['form_id']}/pdf",
-            json={"values": {diagnosis["id"]: "Acute tonsillitis"}},
+            json={"values": {diagnosis["id"]: "Acute tonsillitis"}, "schema": uploaded["schema"],
+                  "pdf_base64": b64(not_curated(SCANNED.read_bytes()))},
         )
         assert response.status_code == 200
         assert response.content.startswith(b"%PDF-")
@@ -419,7 +420,8 @@ class TestTheProofSheet:
             "/forms/upload", json={"pdf_base64": b64(not_curated(SCANNED.read_bytes()))}
         ).json()
 
-        response = client.post(f"/forms/{uploaded['form_id']}/proof")
+        response = client.post(f"/forms/{uploaded['form_id']}/proof", json={
+            "schema": uploaded["schema"], "pdf_base64": b64(not_curated(SCANNED.read_bytes()))})
         assert response.status_code == 200
         assert response.headers["content-type"] == "application/pdf"
         assert response.content.startswith(b"%PDF-")
@@ -430,14 +432,16 @@ class TestTheProofSheet:
         uploaded = client.post(
             "/forms/upload", json={"pdf_base64": b64(not_curated(SCANNED.read_bytes()))}
         ).json()
-        response = client.post(f"/forms/{uploaded['form_id']}/proof")
+        response = client.post(f"/forms/{uploaded['form_id']}/proof", json={
+            "schema": uploaded["schema"], "pdf_base64": b64(not_curated(SCANNED.read_bytes()))})
         assert response.headers["content-disposition"].startswith("inline")
 
     def test_every_field_id_is_stamped_somewhere(self, bank, no_model) -> None:
         uploaded = client.post(
             "/forms/upload", json={"pdf_base64": b64(not_curated(SCANNED.read_bytes()))}
         ).json()
-        proof = client.post(f"/forms/{uploaded['form_id']}/proof").content
+        proof = client.post(f"/forms/{uploaded['form_id']}/proof", json={
+            "schema": uploaded["schema"], "pdf_base64": b64(not_curated(SCANNED.read_bytes()))}).content
 
         import io
 
@@ -459,47 +463,31 @@ class TestTheProofSheet:
         assert client.post(f"/forms/upload_{'b' * 32}/proof").status_code == 404
 
 
-class TestAnUploadOfAFormTheRepoAlreadyDescribes:
-    """The website has no form picker any more, so the only way to reach a
-    hand-authored schema is to upload its PDF. It had better find it."""
-
-    def test_the_hand_written_schema_wins_over_deriving_one(self, bank, no_model) -> None:
-        aia = REPO_ROOT / "forms" / "aia_ghs_claim.pdf"
-        response = client.post(
-            "/forms/upload", json={"pdf_base64": b64(aia.read_bytes()), "filename": "aia.pdf"}
-        )
-        assert response.status_code == 200
+class TestUploadingAnInsurerPDF:
+    def test_first_upload_derives_fields_from_widgets(self, bank, no_model) -> None:
+        data = (REPO_ROOT / "forms/aia_ghs_claim.pdf").read_bytes()
+        response = client.post("/forms/upload", json={"pdf_base64": b64(data)})
+        assert response.status_code == 200, response.text
         body = response.json()
-        assert body["form_id"] == "aia_ghs_claim"
-        # 24 curated boxes, not the 98 raw AcroForm fields the PDF carries.
-        assert len(body["fields"]) == 26
-        assert body["known"] is True
-
-    def test_it_costs_no_model_call_at_all(self, bank, no_model) -> None:
-        aia = REPO_ROOT / "forms" / "aia_ghs_claim.pdf"
-        client.post("/forms/upload", json={"pdf_base64": b64(aia.read_bytes())})
-        assert no_model.calls == 0
+        assert body["form_id"] == main.form_id_for(main.key_for(data))
+        assert body["fields"] and body["schema"]["widget_inventory"]
+        assert body["known"] is False
+        assert no_model.calls > 0
         assert no_model.vision.calls == 0
 
-    def test_a_curated_scan_is_recognised_too(self, bank, no_model) -> None:
-        # The three overlay forms were hand-calibrated box by box. Deriving one
-        # by looking at it would throw away that work and guess at geometry
-        # somebody already measured.
-        response = client.post(
-            "/forms/upload", json={"pdf_base64": b64(SCANNED.read_bytes())}
-        )
-        body = response.json()
-        assert body["form_id"] == "henner_prior_agreement"
-        assert body["fill_mode"] == "overlay"
-        assert no_model.vision.calls == 0
+    def test_a_curated_scan_still_checks_the_uploaded_pages(self, bank, no_model) -> None:
+        assert client.post("/forms/known", json={"sha256": main.key_for(SCANNED.read_bytes())}).status_code == 404
+        response = client.post("/forms/upload", json={"pdf_base64": b64(SCANNED.read_bytes())})
+        assert response.json()["schema"]["fill_mode"] == "overlay"
+        assert no_model.vision.calls > 0
 
     def test_it_is_not_banked_a_second_time(self, bank, no_model) -> None:
-        # It is already described in the repo. Writing a copy into the bank
-        # would create a second answer to the same question, and the bank's
-        # copy would be the derived one.
-        aia = REPO_ROOT / "forms" / "aia_ghs_claim.pdf"
-        client.post("/forms/upload", json={"pdf_base64": b64(aia.read_bytes())})
-        assert list(Path(bank.root).glob("*")) == []
+        payload = {"pdf_base64": b64((REPO_ROOT / "forms/aia_ghs_claim.pdf").read_bytes())}
+        first = client.post("/forms/upload", json=payload).json()
+        calls = no_model.calls
+        second = client.post("/forms/upload", json=payload).json()
+        assert second["known"] and second["form_id"] == first["form_id"]
+        assert no_model.calls == calls
 
     def test_the_filled_pdf_still_comes_back(self, bank, no_model) -> None:
         aia = REPO_ROOT / "forms" / "aia_ghs_claim.pdf"
@@ -525,16 +513,10 @@ class TestAskingWithoutUploading:
 
         return hashlib.sha256(data).hexdigest()
 
-    def test_a_curated_form_is_recognised_from_its_hash_alone(self, bank, no_model) -> None:
-        aia = REPO_ROOT / "forms" / "aia_ghs_claim.pdf"
-        response = client.post(
-            "/forms/known", json={"sha256": self.sha(aia.read_bytes())}
-        )
-        assert response.status_code == 200
-        body = response.json()
-        assert body["form_id"] == "aia_ghs_claim"
-        assert len(body["fields"]) == 26
-        assert body["known"] is True
+    def test_insurer_pdf_requires_upload_before_it_is_known(self, bank, no_model) -> None:
+        aia = REPO_ROOT / "forms/aia_ghs_claim.pdf"
+        response = client.post("/forms/known", json={"sha256": self.sha(aia.read_bytes())})
+        assert response.status_code == 404
 
     def test_a_banked_form_is_recognised_from_its_hash_alone(self, bank, no_model) -> None:
         data = not_curated(DEV_PDF.read_bytes())
@@ -620,11 +602,11 @@ class TestTheClaimSurvivesWithNoBankAtAll:
         assert body["schema"]["form_id"] == body["form_id"]
         assert body["schema"]["fill_mode"] == "acroform"
 
-    def test_a_curated_form_carries_no_schema_back(self, no_bank, no_model) -> None:
-        # It is in this repository; every deployment already has it, and
-        # shipping it to the browser is bytes for nothing.
-        body = self.upload(DEV_PDF.read_bytes())
-        assert body["schema"] is None
+    def test_a_repository_pdf_also_carries_its_derived_schema(self, no_bank, no_model) -> None:
+        data = DEV_PDF.read_bytes()
+        body = self.upload(data)
+        assert body["form_id"] == main.form_id_for(main.key_for(data))
+        assert body["schema"]["form_id"] == body["form_id"]
 
     def test_the_form_is_found_again_from_the_carried_schema(self, no_bank, no_model) -> None:
         body = self.upload(not_curated(DEV_PDF.read_bytes()))
@@ -680,9 +662,9 @@ class TestTheClaimSurvivesWithNoBankAtAll:
 
     def test_a_caller_cannot_redefine_a_hand_authored_form(self, no_bank) -> None:
         # A carried schema is honoured for an `upload_*` id only. What
-        # `aia_ghs_claim` means is decided in this repository.
+        # the bundled web form means is decided in this repository.
         forged = main.FormSchema(
-            form_id="aia_ghs_claim",
+            form_id="wizard_test_v1",
             pdf_path="bank://x.pdf",
             fill_mode="acroform",
             fields=[
@@ -691,5 +673,82 @@ class TestTheClaimSurvivesWithNoBankAtAll:
                 )
             ],
         )
-        assert main._get_schema("aia_ghs_claim", forged).form_id == "aia_ghs_claim"
-        assert len(main._get_schema("aia_ghs_claim", forged).fields) == 26
+        assert main._get_schema("wizard_test_v1", forged) is main.FORM_SCHEMAS["wizard_test_v1"]
+
+
+@pytest.mark.parametrize("ruled", [False, True], ids=["image-only", "measured"])
+def test_partial_scan_occupancy_is_local_to_upload(ruled, monkeypatch, bank):
+    monkeypatch.setenv("FORMFILL_DISABLE_SWEEP", "1")  # counts the answering calls only
+    import pymupdf
+    import mapping
+    import vision_intake
+    from types import SimpleNamespace
+
+    labels = ["Patient Name", "Signature", "Consent", "Symptoms", "Treatment", "Outcome"]
+    states = [{0, 1, 2}, {4}, set(range(len(labels))), set()]
+    uploads = []
+    answer_requests = []
+
+    def response(fields):
+        return SimpleNamespace(stop_reason="end_turn", content=[
+            SimpleNamespace(type="text", text=json.dumps({"fields": fields}))])
+
+    def answer(**kwargs):
+        answer_requests.append(kwargs)
+        return response([])
+
+    monkeypatch.setattr(mapping, "_default_client", lambda: SimpleNamespace(messages=SimpleNamespace(create=answer)))
+    for occupied in states:
+        with pymupdf.open() as doc:
+            page = doc.new_page(width=300, height=400)
+            fields = []
+            for i, label in enumerate(labels):
+                y = 20 + 50*i
+                page.insert_text((10, y + 15), label)
+                if ruled:
+                    page.draw_rect((100, y, 220, y + 22))
+                if i in occupied:
+                    points = [(104, y+12), (109, y+17), (118, y+4)]
+                    if i != 2:
+                        points += [(115, y+16), (127, y+9), (131, y+14), (138, y+11)]
+                    page.draw_polyline(points, width=1.5)
+                elif i == 3:
+                    page.draw_circle((112, y+10), .3)
+                fields.append(dict(label=label, description="", type="checkbox" if i == 2 else "text",
+                                   options=[], boxes=[], x=1/3, y=y/400, w=.4, h=22/400,
+                                   already_filled=i in occupied))
+            # Flatten to a scan, discarding the drawing commands and text layer.
+            with pymupdf.open() as scan:
+                scan.new_page(width=300, height=400).insert_image(page.rect, pixmap=page.get_pixmap())
+                data = scan.tobytes()
+
+        def vision(**kwargs):
+            items = kwargs["output_config"]["format"]["schema"]["properties"]["fields"]["items"]
+            assert "already_filled" in items["required"]
+            assert ("boxes" in items["properties"]) == ruled
+            return response(fields)
+
+        monkeypatch.setattr(vision_intake, "_default_client", lambda: SimpleNamespace(messages=SimpleNamespace(create=vision)))
+        upload = client.post("/forms/upload", json={"pdf_base64": b64(data)}).json()
+        assert [f["label"] for f in upload["fields"] if f["already_filled"]] == [labels[i] for i in sorted(occupied)]
+        assert [f["label"] for f in upload["fields"]] == labels
+        layout = client.post(f"/forms/{upload['form_id']}/layout", json={
+            "schema": upload["schema"], "pdf_base64": b64(data)}).json()
+        from form_layout import _render
+        assert layout["pages"] == _render(data)
+        uploads.append((upload, occupied))
+
+    for upload, occupied in uploads:
+        before = len(answer_requests)
+        result = client.post(f"/forms/{upload['form_id']}/map-redacted", json={
+            "schema": upload["schema"], "redacted_text": "Clinical note."}).json()
+        protected = {f["id"] for i, f in enumerate(upload["fields"]) if i in occupied}
+        assert set(result["already_filled"]) == protected
+        assert {row["field_id"] for row in result["fields"]} == {f["id"] for f in upload["fields"]} - protected
+        expected = {f["id"] for f in upload["fields"] if f["source"] == "llm"} - protected
+        assert len(answer_requests) == before + bool(expected)
+        if expected:
+            request = answer_requests[-1]
+            items = request["output_config"]["format"]["schema"]["properties"]["fields"]["items"]
+            assert set(items["properties"]["id"]["enum"]) == expected
+            assert all(f'"id": "{key}"' not in request["messages"][0]["content"] for key in protected)

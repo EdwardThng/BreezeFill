@@ -1,0 +1,43 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>BreezeFill · PDF intake review</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.5 system-ui;margin:1rem auto;padding:0 2vw;max-width:1600px;color:#192c39;background:#f1f4f4}header{display:flex;align-items:center;gap:2rem}select,button{font:inherit}main{display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,1fr);gap:1rem}figure{margin:0;position:relative;align-self:start}img{width:100%;display:block}figure button{position:absolute;padding:0;border:1.5px solid #03745b;background:#36b89826}figure .excluded{border-color:#426694;background:#7299da28}figure .unresolved{border:2px dashed #a14300;background:#fc972a30}figure button:focus,.selected{outline:3px solid #a8196e;z-index:1}aside{position:sticky;top:1rem;align-self:start;max-height:96vh;overflow:auto;background:white;padding:1rem}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}#list button{display:block;width:100%;text-align:left;border:0;border-top:1px solid #ccc;padding:.4rem;background:white}h1{font-size:1.4rem}@media(max-width:750px){main{display:block}aside{position:static}}
+</style>
+<header><h1>PDF intake review</h1><select aria-label="Form and page"></select></header>
+<p>Mapping status · Green = eligible to fill when applicable · Blue = interpreted and excluded · Dashed orange = unresolved. Field ownership appears in the selected widget’s details.</p>
+<p id="count"></p><main><figure></figure><aside><strong>Widget details</strong><pre id="details"></pre><div id="list"></div></aside></main>
+<script type="module">
+const pages=await (await fetch('pages.json',{cache:'no-store'})).json()
+const el=s=>document.querySelector(s), select=el('select')
+pages.forEach((p,i)=>select.add(new Option(p.form+' · Page '+p.page,i)))
+function render(){
+ const p=pages[select.value], figure=el('figure'), list=el('#list')
+ const img=new Image();img.src=p.img;img.alt=p.form+' page '+p.page
+ figure.replaceChildren(img);list.replaceChildren();el('#details').textContent='Select an outline or a widget below.'
+ const identified=p.items.filter(w=>w.answer?.understood)
+ const questions=new Set(identified.map(w=>w.answer.question||w.ref))
+ el('#count').textContent=p.items.length+' native widgets · '+questions.size+' identified logical questions · '+(p.items.length-identified.length)+' unresolved'
+ for(const w of p.items){
+  const a=w.answer, box=document.createElement('button'), row=document.createElement('button')
+  box.className=!a?.understood?'unresolved':a.include?'':'excluded'
+  const [x,y,width,height]=w.rect
+  Object.assign(box.style,{left:100*x/p.width+'%',top:100*y/p.height+'%',width:100*width/p.width+'%',height:100*height/p.height+'%'})
+  row.textContent=w.ref+' · '+(a?.label||'Unresolved')+' · '+w.name
+  box.title=row.textContent;box.setAttribute('aria-label',row.textContent)
+  row.onclick=box.onclick=()=>{
+   figure.querySelector('.selected')?.classList.remove('selected');box.classList.add('selected')
+   const related=p.items.filter(v=>a?.question && v.answer?.question===a.question)
+   const repeats=pages.filter(v=>v.form===p.form).flatMap(v=>v.items.filter(t=>t.name===w.name))
+   el('#details').textContent=[w.name+' · '+w.ref+' · '+w.type,'PDF rectangle (points): '+w.rect.map(n=>n.toFixed(1)).join(', '),a?JSON.stringify(a,null,2):'No live interpretation returned.','Related question widgets: '+related.map(v=>v.ref+' '+v.answer.label).join(', '),'Same native name: '+repeats.map(v=>v.ref).join(', ')].join('\n')
+   el('aside').scrollTop=0
+  }
+  figure.append(box);list.append(row)
+ }
+}
+select.onchange=render
+const params=new URLSearchParams(location.search)
+const initial=pages.findIndex(p=>p.form===params.get('form') && p.page===Number(params.get('page')))
+select.value=initial<0?1:initial
+render()
+const widget=params.get('widget')
+if(widget) Array.from(el('figure').querySelectorAll('button')).find(b=>b.title.startsWith(widget+' ·'))?.click()
+</script></html>

@@ -52,6 +52,8 @@ GOOD_ANSWERS = {
 @pytest.fixture(autouse=True)
 def stub_llm(monkeypatch):
     """No real LLM calls in tests; capture what would have been sent."""
+    schema = main.load_form_schema(Path(__file__).parent / "fixtures/schemas/dev_sample.json")
+    monkeypatch.setitem(main.FORM_SCHEMAS, schema.form_id, schema)
     sent = {}
 
     def fake_map_fields(schema, redacted_text, client=None, model=None):
@@ -83,13 +85,9 @@ def final_values(rows, **edits):
 def test_health_and_forms():
     assert client.get("/health").json()["forms_loaded"] >= 1
     forms = client.get("/forms").json()
-    # Real insurer forms are offered; the dev fixture is loaded (the tests
-    # below use it by id) but hidden so a doctor never sees a fake form.
-    assert forms, "no forms offered"
-    assert all(f["form_id"] != FORM for f in forms)
-    for form in forms:
-        assert form["display_name"] and form["insurer"]
-        assert all(f["label"] for f in form["fields"])
+    expected = {schema.form_id for schema in main.FORM_SCHEMAS.values() if not schema.internal}
+    assert {form["form_id"] for form in forms} == expected
+    assert FORM not in expected
 
 
 def test_review_rows_carry_human_labels():

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>BreezeFill · Admin</title>
+    <link rel="stylesheet" href="APP_STYLES" />
+    <link rel="stylesheet" href="/admin/styles.css" />
+  </head>
+  <body class="admin">
+    <header class="bar">
+      <strong>BreezeFill</strong><span>Admin console</span
+      ><button id="logout">Log out</button>
+    </header>
+    <main>
+      <nav aria-label="Console">
+        <button id="dashboard">Dashboard</button
+        ><button id="forms">Forms</button>
+      </nav>
+      <p id="error" role="alert"></p>
+      <section id="catalog">
+        <h1 id="title">Dashboard</h1>
+        <input
+          id="search"
+          type="search"
+          aria-label="Search forms"
+          placeholder="Search forms"
+          hidden
+        />
+        <div id="rows" class="card"></div>
+      </section>
+      <section id="viewer" hidden>
+        <h1 id="name"></h1>
+        <div class="tools">
+          <label
+            >Page
+            <select id="pages"></select></label
+          ><a id="raw" target="_blank" rel="noopener">View full JSON</a
+          ><a id="pdf">Download original</a
+          ><button id="reviewed">Reviewed</button
+          ><button id="correct">Needs correction</button
+          ><span id="status"></span>
+        </div>
+        <div class="spread">
+          <figure>
+            <img id="image" alt="Original PDF page" />
+            <div id="boxes"></div>
+          </figure>
+          <aside class="card">
+            <h2>Mapping details</h2>
+            <pre id="details">
+Select a field to inspect its stored interpretation.</pre
+            >
+            <div id="fields"></div>
+          </aside>
+        </div>
+      </section>
+    </main>
+    <script src="/admin/console.js"></script>
+  </body>
+</html>

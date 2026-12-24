@@ -4,6 +4,7 @@ import { extractNote, uploadForm, type UploadPhase } from "./api";
 import { isPreview, PreviewBar } from "./DevPreview";
 import NotesPane, { type NoteDoc } from "./NotesPane";
 import { dobSpans, markSpans, nameSpans } from "./noteFind";
+import { prepareNote } from "./patientPrivacy";
 import Logo from "./landing/Logo";
 import type { PatientInput, UploadedForm } from "./types";
 import "./claimflow.css";
@@ -13,8 +14,7 @@ interface Props {
     formId: string,
     patient: PatientInput,
     /**
-     * What the server will need again and has not kept: the schema it derived,
-     * and the blank PDF itself. Both null for a form this repo describes.
+     * The schema for stateless mapping and preview, and the local PDF for export.
      */
     form: { schema: unknown | null; blankForm: File | null; insurer?: string | null },
     /** The uploaded notes as files, so step 2 can show their own pages. */
@@ -34,11 +34,6 @@ interface Props {
  * Laid out and animated after joinecy.com/apply/student (sizes, the exit-then-
  * enter slide, Enter to advance, A/B keys on a choice), in the homepage's
  * colours and type.
- *
- * Only name and date of birth are asked for. Both are the redaction dictionary
- * — neither has a shape a pattern could catch — so both are required. NRIC,
- * phone, address, policy and insurer are not asked; an NRIC in the notes is
- * still redacted by shape. TODO.md has the plan to parse them out of the notes.
  *
  * Nothing here is persisted. The reference form saves answers to localStorage;
  * this one must not, because the answers are a patient's notes.
@@ -83,6 +78,11 @@ function maskDmy(typed: string): string {
 function dmyToIso(dmy: string): string {
   const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(dmy);
   return m ? `${m[3]}-${m[2]}-${m[1]}` : "";
+}
+
+/** YYYY-MM-DD, as read from the notes, into the box's own DD/MM/YYYY. */
+function isoToDmy(iso: string): string {
+  return iso.split("-").reverse().join("/");
 }
 
 function dobProblem(dob: string): string | null {
@@ -240,7 +240,7 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
   const problem = (at: Screen = screen): string | null => {
     switch (at) {
       case "form":
-        return form ? null : "Upload the blank form first.";
+        return form ? null : "Upload the insurance form first.";
       case "how":
         return mode ? null : "Choose one to continue.";
       case "notes":
@@ -267,10 +267,9 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
         insurer: "",
         clinical_text: text,
       },
-      // Only what the server lacks. A curated form carries no schema back and
-      // its PDF is already in the deployment, so neither is sent.
+      // Keep the actual selected PDF for local export in both fill modes.
       // The insurer only names the downloaded file; it is not sent anywhere.
-      { schema: form.schema, blankForm: form.schema ? blankForm : null, insurer: form.insurer ?? null },
+      { schema: form.schema, blankForm, insurer: form.insurer ?? null },
       attached,
     );
   };
@@ -281,6 +280,16 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
     if (why) {
       setFlag(why);
       return;
+    }
+    if (screen === "notes") {
+      try {
+        const { identity: parsed } = prepareNote(text);
+        setName(parsed.full_name);
+        setDobText(isoToDmy(parsed.dob));
+      } catch (error) {
+        setFlag(error instanceof Error ? error.message : "Check the labelled patient details.");
+        return;
+      }
     }
     if (last) submit();
     else go(index + 1, 1);
@@ -795,7 +804,7 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
 }
 
 const TITLES: Record<Screen, (mode: NotesMode | null) => string> = {
-  form: () => "Upload the blank insurance form",
+  form: () => "Upload the insurance form",
   how: () => "How do you have the consultation notes?",
   notes: (mode) => (mode === "upload" ? "Upload the notes" : "Paste the consultation notes"),
   name: () => "What is the patient's name?",
@@ -803,12 +812,12 @@ const TITLES: Record<Screen, (mode: NotesMode | null) => string> = {
 };
 
 const DESCRIPTIONS: Record<Screen, (mode: NotesMode | null) => string> = {
-  form: () => "The empty PDF the insurer sent you, not one you've filled in.",
+  form: () => "Scans can be partly filled. The server and Claude may see these pages, including any handwriting.",
   how: () => "Pick whichever is quicker.",
   notes: (mode) =>
     mode === "upload"
-      ? "You can upload more than one PDF: discharge summaries, referrals, operation records."
-      : "Untidy is fine; diagnosis, dates and treatment give the fullest answers.",
+      ? "You can choose more than one PDF. Include the patient’s labelled name, DOB and NRIC."
+      : "Include the patient’s labelled name, DOB and NRIC, followed by the clinical notes.",
   name: () => "As it appears in the notes. It's removed from them before the AI reads them.",
   dob: () => "Also removed from the notes before the AI reads them.",
 };

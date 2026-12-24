@@ -32,7 +32,7 @@
     "api/index.py": {
       "maxDuration": 300,
       "excludeFiles": "{frontend/node_modules/**,frontend/src/**,frontend/public/**,public/**,node_modules/**,.venv/**,tests/**,docs/**,scripts/**,**/__pycache__/**,**/*.test.js,**/*.pyc}",
-      "includeFiles": "{forms/**,backend/schemas/**,extension/**,frontend/dist/**}"
+      "includeFiles": "{forms/**,backend/schemas/**,backend/doctor_boxes.json,backend/historical_forms/**,backend/admin_ui/**,extension/**,frontend/dist/**}"
     }
   }
 }

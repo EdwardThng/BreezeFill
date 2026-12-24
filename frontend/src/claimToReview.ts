@@ -5,7 +5,7 @@ import type { ClaimResponse, FormLayout, MappedField } from "./types";
 /**
  * The mapped rows, laid onto the form's own boxes for the review page.
  *
- * Two server answers meet here: what each field says (POST /map) and where
+ * Two server answers meet here: what each field says (POST /forms/{id}/map-redacted) and where
  * each field is (POST /forms/{id}/layout). Neither knows the other's job, and
  * this is the one place that joins them, so the colour rules live here too:
  *
@@ -28,6 +28,7 @@ export function claimToReview(
   const boxes: ReviewBox[] = [];
 
   for (const lf of layout.fields) {
+    if (Object.prototype.hasOwnProperty.call(claim.already_filled ?? {}, lf.id)) continue;
     const own = lf.signature ? "" : ownValue(lf, details);
     const row = own ? ownRow(rows.get(lf.id), lf, own) : rows.get(lf.id);
     const value = valueText(row);

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>BreezeFill · Admin</title>
+    <link rel="stylesheet" href="APP_STYLES" />
+    <link rel="stylesheet" href="/admin/styles.css" />
+  </head>
+  <body class="admin">
+    <header class="bar">
+      <strong>BreezeFill</strong><span>Admin console</span>
+    </header>
+    <main class="login card">
+      <h1>Admin sign in</h1>
+      <form id="login">
+        <label
+          >Administrator password<input
+            name="password"
+            type="password"
+            required
+            autocomplete="current-password" /></label
+        ><button class="primary">Sign in</button>
+        <p role="alert"></p>
+      </form>
+    </main>
+    <script>
+      document.querySelector("form").onsubmit = async (event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        try {
+          const response = await fetch("/admin/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ password: form.elements.password.value }),
+          });
+          form.elements.password.value = "";
+          if (response.ok) location.replace("/admin");
+          else
+            form.querySelector("p").textContent = (
+              await response.json()
+            ).detail;
+        } catch {
+          form.querySelector("p").textContent =
+            "Sign-in unavailable. Try again.";
+        }
+      };
+    </script>
+  </body>
+</html>

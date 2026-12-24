@@ -37,7 +37,7 @@ from mapping import FormSchema, load_form_schema
 from overlay_fill import FieldBox
 
 REPO = Path(__file__).resolve().parent.parent
-SCHEMAS = sorted((REPO / "backend" / "schemas").glob("*.json"))
+SCHEMAS = sorted([*(REPO / "tests/fixtures/schemas").glob("*.json"), *(REPO / "backend/schemas").glob("*.json")])
 DPI = 130
 SCALE = DPI / 72
 DARK = 110
@@ -223,7 +223,7 @@ def test_one_printed_cell_one_box(schema: FormSchema):
 # The checks themselves catch what they are for
 # ---------------------------------------------------------------------------
 
-SCAN = load_form_schema(REPO / "backend" / "schemas" / "aia_group_hs_claim.json")
+SCAN = load_form_schema(REPO / "tests" / "fixtures" / "schemas" / "aia_group_hs_claim.json")
 
 
 def test_the_bank_row_as_one_box_is_caught():

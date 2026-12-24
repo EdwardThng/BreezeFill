@@ -41,6 +41,8 @@ PATIENT = {
 
 @pytest.fixture(autouse=True)
 def no_model(monkeypatch):
+    schema = main.load_form_schema(Path(__file__).parent / "fixtures/schemas/aia_group_hs_claim.json")
+    monkeypatch.setitem(main.FORM_SCHEMAS, schema.form_id, schema)
     monkeypatch.setenv("FORMFILL_DISABLE_SWEEP", "1")
 
     def fake_map_fields(schema, redacted_text, client=None, model=None):
