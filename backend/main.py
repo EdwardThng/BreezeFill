@@ -47,17 +47,15 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from accounts import (
-    TRIAL_FORM_LIMIT,
     AccountExists,
     AccountsUnavailable,
     AuthError,
+    DemoRefused,
     DetailsError,
     NullAccounts,
-    TrialExhausted,
     build_accounts,
     clean_details,
-    client_ip,
-    ip_hash,
+    demo_code,
     signature_png,
 )
 
@@ -184,7 +182,7 @@ def bank():
     return _BANK
 
 
-# Doctor accounts and the trial (Supabase). Built once, like the bank; tests
+# Doctor accounts and demo codes (Supabase). Built once, like the bank; tests
 # replace it outright. NullAccounts when unconfigured, which fails closed.
 _ACCOUNTS = None
 
@@ -496,9 +494,8 @@ def _review_rows(
 @app.post("/map", response_model=MapResponse)
 def map_claim(
     request: CreateClaimRequest,
-    http_request: Request,
-    response: Response,
     authorization: str | None = Header(default=None),
+    x_demo_code: str | None = Header(default=None),
 ) -> MapResponse:
     """Stateless mapping, for the browser extension.
 
@@ -514,15 +511,15 @@ def map_claim(
     """
     # Gated with the other two model routes. A gate on one door is not a gate:
     # this one spends exactly the same money, and `curl` reaches it identically.
-    # The website's gate also admits a trial session, which spends one of its
-    # three forms here — and gets it back if the mapping fails.
-    access = _model_access(authorization)
+    # The gate also admits a demo code, which spends one of its forms here —
+    # and gets it back if the mapping fails.
+    access = _model_access(authorization, x_demo_code)
     schema = _get_schema(request.form_id, request.schema_)
-    claimed = _claim_trial(access, "map", http_request, response)
+    claimed = _claim_demo(access, "map")
     try:
         rows = _review_rows(schema, request.patient, website=True)
     except BaseException:
-        _release_trial(claimed)
+        _release_demo(claimed)
         raise
     return MapResponse(form_id=schema.form_id, fields=rows)
 
@@ -535,7 +532,7 @@ MAX_LIVE_FIELDS = 50
 
 
 # ---------------------------------------------------------------------------
-# The gate: a paid account, or the free trial
+# The gate: a paid account, or a demo code
 # ---------------------------------------------------------------------------
 #
 # On every route that spends money on the model (/map, /map-redacted, /map-live,
@@ -548,9 +545,12 @@ MAX_LIVE_FIELDS = 50
 #
 #   - a paid account's. Never counted; Stripe is asked whether the subscription
 #     is live, so a cancelled one stops at once.
-#   - an account that never paid. Each form spends one of TRIAL_FORM_LIMIT.
-#   - none at all: the anonymous trial, counted per network.
-#   - one that is not a live session: 401, never a free form.
+#   - an account with no live subscription: 402.
+#   - one that is not a live session: 401.
+#
+# Or no bearer and an `X-Demo-Code` (2026-12-24, the owner's call; it replaced
+# the public free trial): a code the owner gave a doctor, counted against
+# DEMO_FORM_LIMIT. Neither: 401. There are no free forms.
 #
 # OFF unless FORMFILL_REQUIRE_ACCOUNT is set (it is in production; local
 # development runs without), and then FAILS CLOSED: Supabase or Stripe
@@ -558,10 +558,8 @@ MAX_LIVE_FIELDS = 50
 
 
 class _Access(BaseModel):
-    user_id: str | None = None  # set only for a trial session
-    # No credential at all: the anonymous trial (2026-12-21), counted per
-    # network by a keyed hash of the IP. No sign-up, no download.
-    anonymous: bool = False
+    # Set when a demo code is what lets this request in, and so is spent.
+    demo_code: str | None = None
 
 
 def _bearer(authorization: str | None) -> str:
@@ -580,20 +578,36 @@ def _subscription_active(subscription_id: str) -> bool:
     return subscription.get("status") in {"active", "trialing"}
 
 
-def _model_access(authorization: str | None) -> _Access:
+def _demo_refusal(exc: DemoRefused) -> HTTPException:
+    message = {
+        "expired": "This demo code has expired. Ask us for a new one.",
+        "off": "This demo code has been switched off. Ask us for a new one.",
+        "used": "This demo code has been used up. Ask us for a new one.",
+    }.get(exc.reason, "That code was not recognised. Check it and try again.")
+    return HTTPException(status_code=403, detail={"code": "demo_code", "message": message})
+
+
+def _model_access(authorization: str | None, typed_code: str | None = None) -> _Access:
     if not os.environ.get("FORMFILL_REQUIRE_ACCOUNT"):
         return _Access()
 
+    try:
+        code = demo_code(typed_code) if typed_code else None
+    except DemoRefused as exc:
+        raise _demo_refusal(exc) from None
+
     token = _bearer(authorization)
     if not token:
-        return _Access(anonymous=True)
+        if code:
+            return _Access(demo_code=code)
+        raise HTTPException(status_code=401, detail="Sign in, or enter a demo code.")
 
     store = accounts_store()
     try:
         user = store.user_for_token(token)
         profile = store.profile(user.id)
     except AuthError:
-        raise HTTPException(status_code=401, detail="Sign in, or start a free trial.") from None
+        raise HTTPException(status_code=401, detail="Sign in, or enter a demo code.") from None
     except AccountsUnavailable:
         raise HTTPException(status_code=503, detail="Accounts are unavailable just now.") from None
 
@@ -603,61 +617,35 @@ def _model_access(authorization: str | None) -> _Access:
     if profile is not None and profile.subscription_id:
         if _subscription_active(profile.subscription_id):
             return _Access()
-        raise HTTPException(status_code=402, detail={
-            "code": "subscription_inactive",
-            "message": "Your subscription is not active.",
-        })
-    return _Access(user_id=user.id)
+    # Signed in without a live subscription: a demo code still works.
+    if code:
+        return _Access(demo_code=code)
+    raise HTTPException(status_code=402, detail={
+        "code": "subscription_inactive",
+        "message": "Your subscription is not active.",
+    })
 
 
-def _claim_trial(access: _Access, kind: str, http_request: Request, response: Response):
-    """Spend one trial use, or refuse with 402. None when nothing was spent."""
-    if access.user_id is None and not access.anonymous:
+def _claim_demo(access: _Access, kind: str) -> tuple[str, str] | None:
+    """Spend one use of the demo code, or refuse. None when nothing was spent."""
+    if access.demo_code is None:
         return None
-    store = accounts_store()
     try:
-        digest = _ip_digest(http_request)
-        if access.anonymous:
-            used = store.claim_anon_trial(digest, kind)
-        else:
-            used = store.claim_trial(access.user_id, digest, kind)
-    except TrialExhausted as exc:
-        message = (
-            f"You have used your {TRIAL_FORM_LIMIT} free forms."
-            if exc.reason == "user" or access.anonymous
-            else "This network has used up its free trials."
-        )
-        raise HTTPException(status_code=402, detail={
-            "code": "trial_exhausted", "reason": exc.reason, "message": message,
-        }) from None
+        accounts_store().claim_demo(access.demo_code, kind)
+    except DemoRefused as exc:
+        raise _demo_refusal(exc) from None
     except AccountsUnavailable:
-        raise HTTPException(status_code=503, detail="Accounts are unavailable just now.") from None
-    if kind == "map":
-        response.headers["X-Trial-Used"] = str(used)
-        response.headers["X-Trial-Limit"] = str(TRIAL_FORM_LIMIT)
-    if access.anonymous:
-        return ("anon", digest, kind)
-    return ("user", access.user_id, kind)
+        raise HTTPException(status_code=503, detail="Demo codes are unavailable just now.") from None
+    return (access.demo_code, kind)
 
 
-def _ip_digest(http_request: Request) -> str:
-    return ip_hash(
-        client_ip(http_request.headers, http_request.client.host if http_request.client else ""),
-        os.environ.get("FORMFILL_IP_SECRET", ""),
-    )
-
-
-def _release_trial(claimed) -> None:
+def _release_demo(claimed: tuple[str, str] | None) -> None:
     if claimed is None:
         return
-    who, key, kind = claimed
     try:
-        if who == "anon":
-            accounts_store().release_anon_trial(key, kind)
-        else:
-            accounts_store().release_trial(key, kind)
+        accounts_store().release_demo(*claimed)
     except Exception as exc:  # noqa: BLE001 - best effort; the error the doctor sees is the original
-        logger.error("trial release failed: %s", type(exc).__name__)
+        logger.error("demo release failed: %s", type(exc).__name__)
 
 
 def _slug(label: str, taken: set[str]) -> str:
@@ -782,9 +770,8 @@ def _live_schema(fields: list[LiveField]) -> FormSchema:
 @app.post("/map-redacted", response_model=MapResponse)
 def map_redacted(
     request: MapRedactedRequest,
-    http_request: Request,
-    response: Response,
     authorization: str | None = Header(default=None),
+    x_demo_code: str | None = Header(default=None),
 ) -> MapResponse:
     """Map a note this server was never given the identifiers for.
 
@@ -806,7 +793,7 @@ def map_redacted(
     """
     # Before anything else, and before any model call: this is the route that
     # spends money, so it is the route the gate is on.
-    access = _model_access(authorization)
+    access = _model_access(authorization, x_demo_code)
 
     schema = _live_schema(request.fields)
     if not schema.fields:
@@ -817,10 +804,10 @@ def map_redacted(
             detail=f"too many fields to map in one call ({len(schema.fields)} > {MAX_LIVE_FIELDS})",
         )
 
-    # A trial form is claimed once the request is known to be mappable and
+    # A demo form is claimed once the request is known to be mappable and
     # before the first model call (the sweep) it pays for; every failure
     # below gives it back.
-    claimed = _claim_trial(access, "map", http_request, response)
+    claimed = _claim_demo(access, "map")
 
     # Backstop, then the sweep. The map is deliberately discarded: an entry in
     # it is an identifier the browser missed, and handing those back would put
@@ -831,19 +818,19 @@ def map_redacted(
         if not os.environ.get("FORMFILL_DISABLE_SWEEP"):
             text = _pass3_llm_sweep(text, backstop, llm_sweep)
     except BaseException:
-        _release_trial(claimed)
+        _release_demo(claimed)
         raise
 
     try:
         answers = map_fields(schema, text)
     except MappingError as exc:
-        _release_trial(claimed)
+        _release_demo(claimed)
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     except (anthropic.APIError, anthropic.APIConnectionError) as exc:
-        _release_trial(claimed)
+        _release_demo(claimed)
         raise HTTPException(status_code=502, detail="LLM call failed") from exc
     except Exception as exc:
-        _release_trial(claimed)
+        _release_demo(claimed)
         # Same reasoning as _review_rows: the type only, never the message,
         # and always an HTTPException so the response keeps its CORS headers.
         logger.error("mapping failed: %s", type(exc).__name__)
@@ -861,6 +848,7 @@ def map_redacted(
 def map_live(
     request: MapLiveRequest,
     authorization: str | None = Header(default=None),
+    x_demo_code: str | None = Header(default=None),
 ) -> MapResponse:
     """Map against the page's own controls, with no schema at all.
 
@@ -880,8 +868,8 @@ def map_live(
     # any more — the panel moved to /map-redacted — but it is still reachable and
     # still spends the same money, which makes it the door a gate on the other
     # two would have left open.
-    access = _model_access(authorization)
-    if access.anonymous or access.user_id:
+    access = _model_access(authorization, x_demo_code)
+    if access.demo_code:
         raise HTTPException(status_code=402, detail="This needs an active subscription.")
 
     schema = _live_schema(request.fields)
@@ -1185,9 +1173,8 @@ def _uploaded_field(field: FormField) -> UploadedField:
 @app.post("/forms/upload", response_model=UploadFormResponse)
 def upload_form(
     request: UploadFormRequest,
-    http_request: Request,
-    response: Response,
     authorization: str | None = Header(default=None),
+    x_demo_code: str | None = Header(default=None),
 ) -> UploadFormResponse:
     """A blank insurer form in, a mappable schema out.
 
@@ -1196,7 +1183,7 @@ def upload_form(
     `form_bank`'s header for why that is not a hole in the statelessness rule,
     and `intake_guard` for the check that keeps it from becoming one.
     """
-    access = _model_access(authorization)
+    access = _model_access(authorization, x_demo_code)
 
     import base64
     import binascii
@@ -1255,9 +1242,9 @@ def upload_form(
     # geometry. Its rendered pages when it does not, which is the only
     # thing left to try on a scan and is why `/proof` exists.
     derive = derive_schema if probe.fillable else derive_overlay_schema
-    # A trial spends an upload only here, when the model is about to read the
+    # A demo code spends an upload only here, when the model is about to read the
     # form: a refused file or a banked form above cost it nothing.
-    claimed = _claim_trial(access, "upload", http_request, response)
+    claimed = _claim_demo(access, "upload")
     try:
         schema = derive(
             data,
@@ -1269,10 +1256,10 @@ def upload_form(
             pdf_path=f"bank://{key}.pdf",
         )
     except IntakeError as exc:
-        _release_trial(claimed)
+        _release_demo(claimed)
         raise HTTPException(status_code=422, detail=str(exc)) from None
     except Exception as exc:
-        _release_trial(claimed)
+        _release_demo(claimed)
         # Type only. A message or traceback from this path can quote the
         # form's own text, and the same rule applies to it as to a note.
         logger.error("form derivation failed: %s", type(exc).__name__)
@@ -1493,7 +1480,7 @@ def create_checkout() -> CheckoutResponse:
 
 
 # ---------------------------------------------------------------------------
-# Accounts: trial codes, sessions, and the account made after checkout
+# Accounts: demo codes, sessions, and the account made after checkout
 # ---------------------------------------------------------------------------
 #
 # Supabase does the authentication; these routes only carry it, so the browser
@@ -1505,8 +1492,7 @@ class EmailRequest(BaseModel):
     email: str
 
 
-class VerifyRequest(BaseModel):
-    email: str
+class DemoCodeRequest(BaseModel):
     code: str
 
 
@@ -1533,8 +1519,6 @@ class AccountResponse(BaseModel):
     email: str
     username: str | None
     paid: bool
-    trial_used: int
-    trial_limit: int
 
 
 class CreateAccountRequest(BaseModel):
@@ -1565,37 +1549,17 @@ def _session_response(session) -> SessionResponse:
     )
 
 
-class TrialStatus(BaseModel):
-    used: int
-    limit: int
-
-
-@app.get("/trial/status", response_model=TrialStatus)
-def trial_status(http_request: Request) -> TrialStatus:
-    """How many of the anonymous free forms this network has used."""
+@app.post("/demo/check", status_code=204)
+def check_demo_code(request: DemoCodeRequest) -> Response:
+    """Whether a demo code works now. The page's gate, not the enforcement:
+    every route that spends money checks the code again."""
     try:
-        used = accounts_store().anon_trial_used(_ip_digest(http_request))
+        accounts_store().check_demo(demo_code(request.code))
+    except DemoRefused as exc:
+        raise _demo_refusal(exc) from None
     except AccountsUnavailable:
-        raise HTTPException(status_code=503, detail="The free trial is unavailable just now.") from None
-    return TrialStatus(used=min(used, TRIAL_FORM_LIMIT), limit=TRIAL_FORM_LIMIT)
-
-
-@app.post("/trial/code", status_code=204)
-def trial_code(request: EmailRequest) -> Response:
-    """Email a six-digit code. Creates the auth user on first use."""
-    try:
-        _accounts_call(accounts_store().send_code, request.email)
-    except HTTPException as exc:
-        if exc.status_code == 401:
-            # Bad input, not bad credentials.
-            raise HTTPException(status_code=400, detail=exc.detail) from None
-        raise
+        raise HTTPException(status_code=503, detail="Demo codes are unavailable just now.") from None
     return Response(status_code=204)
-
-
-@app.post("/auth/verify", response_model=SessionResponse)
-def auth_verify(request: VerifyRequest) -> SessionResponse:
-    return _session_response(_accounts_call(accounts_store().verify_code, request.email, request.code))
 
 
 @app.post("/auth/login", response_model=SessionResponse)
@@ -1641,7 +1605,7 @@ def get_account(
     authorization: str | None = Header(default=None),
     accept: str | None = Header(default=None),
 ) -> AccountResponse | Response:
-    """Who is signed in, whether they have paid, and how much trial is left.
+    """Who is signed in, and whether they have paid.
 
     /account is also one of the website's screens. A browser opening the
     address asks for HTML and carries no token, so it gets the page; the
@@ -1671,8 +1635,6 @@ def get_account(
         email=user.email,
         username=profile.username if profile else None,
         paid=paid,
-        trial_used=_accounts_call(store.trial_used, user.id),
-        trial_limit=TRIAL_FORM_LIMIT,
     )
 
 
@@ -1865,7 +1827,7 @@ class SiteFiles(StaticFiles):
     # frontend/src/App.tsx.
     # Keep in step with SCREENS in frontend/src/App.tsx.
     SCREENS = frozenset({"get", "demo", "app", "try", "signin", "signup", "account", "details", "install", "reset"})
-    SECTION = re.compile(r"product/(how|privacy|pricing|faq)")
+    SECTION = re.compile(r"product/(how|privacy|try|pricing|faq)")
 
     async def get_response(self, path, scope):
         route = path.strip("/")
