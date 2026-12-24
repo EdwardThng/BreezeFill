@@ -90,7 +90,7 @@ function HeroShot() {
 // The sample claim
 // ---------------------------------------------------------------------------
 //
-// One synthetic patient, the same one the walkthrough further down fills, so
+// One synthetic patient, the same one the steps further down show, so
 // the page tells one story. Every identifier here is invented.
 //
 // The four statuses are the product's own: quoted from the note, inferred

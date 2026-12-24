@@ -58,10 +58,6 @@ html:has(.home) {
   scroll-margin-top: calc(110px - var(--section-y));
 }
 
-.home section#how {
-  scroll-margin-top: calc(110px - clamp(48px, 6vw, 80px));
-}
-
 .home {
   --sky-hi: #74c6f1;
   --sky: #3aa0dc;
@@ -925,7 +921,7 @@ html:has(.home) {
   color: var(--ink-on-sky);
 }
 
-/* --- the navy band: walkthrough + steps -------------------------------- */
+/* --- the navy band: how it works --------------------------------------- */
 
 .home .band {
   position: relative;
@@ -937,55 +933,6 @@ html:has(.home) {
   color: var(--on-navy);
 }
 
-.home .scroll-demo {
-  position: relative;
-  height: 260vh;
-}
-
-.home .scroll-demo-sticky {
-  position: sticky;
-  top: 0;
-  display: flex;
-  align-items: center;
-  height: 100vh;
-}
-
-.home .scroll-demo-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
-  align-items: center;
-  gap: clamp(32px, 6vw, 104px);
-  width: 100%;
-  max-width: 1240px;
-  margin: 0 auto;
-  padding: 0 clamp(20px, 5vw, 56px);
-}
-
-.home .scroll-demo-pips {
-  display: flex;
-  gap: 6px;
-  margin-bottom: 28px;
-}
-
-.home .scroll-demo-pips li {
-  width: 30px;
-  height: 4px;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.14);
-  transition: background-color 0.4s var(--ease-out);
-}
-
-.home .scroll-demo-pips li.is-on {
-  background: var(--sky);
-}
-
-.home .scroll-demo-copy h2 {
-  min-height: 2.1em;
-  font-size: clamp(2.1rem, 4vw, 3.5rem);
-  color: #fff;
-  animation: rise 0.6s var(--ease-out);
-}
-
 @keyframes rise {
   from {
     opacity: 0;
@@ -993,135 +940,7 @@ html:has(.home) {
   }
 }
 
-.home .scroll-demo-copy > p:not(.scroll-demo-count) {
-  max-width: 42ch;
-  margin-top: 18px;
-  font-size: 1.1rem;
-  line-height: 1.6;
-  color: var(--on-navy-2);
-}
-
-.home .scroll-demo-bar {
-  height: 3px;
-  margin-top: 36px;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.12);
-  overflow: hidden;
-}
-
-.home .scroll-demo-bar > div {
-  height: 100%;
-  background: var(--sky);
-}
-
-.home .scroll-demo-count {
-  margin-top: 12px;
-  font-size: 0.86rem;
-  font-weight: 600;
-  color: var(--on-navy-2);
-  font-variant-numeric: tabular-nums;
-}
-
-.home .scroll-demo-form {
-  border-radius: 24px;
-  background: #fff;
-  color: var(--ink);
-  box-shadow: 0 40px 80px -40px rgba(0, 0, 0, 0.7);
-  overflow: hidden;
-}
-
-.home .scroll-demo-form-head {
-  display: flex;
-  justify-content: space-between;
-  padding: 16px 24px;
-  border-bottom: 1px solid var(--line);
-  background: var(--sky-wash);
-  font-size: 0.86rem;
-  font-weight: 650;
-}
-
-.home .scroll-demo-form-head .mono {
-  font-family: var(--mono);
-  font-size: 0.78rem;
-  font-weight: 500;
-  color: var(--ink-2);
-}
-
-.home .scroll-demo-rows {
-  padding: 8px 24px 16px;
-}
-
-.home .scroll-demo-rows li {
-  display: grid;
-  gap: 6px;
-  padding: 12px 0;
-}
-
-.home .scroll-demo-rows li + li {
-  border-top: 1px solid var(--line);
-}
-
-.home .scroll-demo-label {
-  font-size: 0.8rem;
-  font-weight: 650;
-  color: var(--ink-2);
-}
-
-.home .scroll-demo-value {
-  display: flex;
-  align-items: center;
-  min-height: 42px;
-  padding: 8px 14px;
-  border: 1.5px solid #e1ebf3;
-  border-radius: 11px;
-  font-weight: 650;
-  transition:
-    background-color 0.4s var(--ease-out),
-    border-color 0.4s var(--ease-out);
-}
-
-.home .scroll-demo-value i {
-  display: block;
-  width: 38%;
-  height: 8px;
-  border-radius: 4px;
-  background: #edf3f8;
-}
-
-.home .scroll-demo-rows .is-filled .scroll-demo-value {
-  border-color: var(--sky);
-  background: var(--sky-wash);
-  animation: rise 0.5s var(--ease-out);
-}
-
-.home .scroll-demo-rows .is-asking .scroll-demo-value {
-  border-style: dashed;
-  border-color: var(--amber-line);
-  background: var(--amber-wash);
-  min-height: 0;
-  padding: 0;
-  border: 0;
-}
-
-.home .scroll-demo-choices {
-  display: flex;
-  gap: 8px;
-}
-
-.home .scroll-demo-choices .choice {
-  padding: 7px 12px;
-  border: 1.5px dashed var(--amber-line);
-  border-radius: 10px;
-  background: var(--amber-wash);
-  font-family: var(--mono);
-  font-size: 0.84rem;
-}
-
 /* The steps, stacking. */
-
-.home .how {
-  padding-top: clamp(48px, 6vw, 80px);
-}
 
 .home .how-head {
   display: flex;
@@ -2034,20 +1853,6 @@ html:has(.home) {
   .home .problem-pair,
   .home .try-it-tile,
   .home .price-plans {
-    grid-template-columns: 1fr;
-  }
-
-  .home .scroll-demo {
-    height: auto;
-  }
-
-  .home .scroll-demo-sticky {
-    position: static;
-    height: auto;
-    padding: 88px 0 24px;
-  }
-
-  .home .scroll-demo-grid {
     grid-template-columns: 1fr;
   }
 

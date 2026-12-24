@@ -26,7 +26,6 @@ import Nav from "./landing/Nav";
 import Pricing from "./landing/Pricing";
 import Privacy from "./landing/Privacy";
 import Problem from "./landing/Problem";
-import ScrollDemo from "./landing/ScrollDemo";
 import TryIt from "./landing/TryIt";
 import VideoDemo from "./landing/VideoDemo";
 
@@ -48,7 +47,6 @@ export default function Landing() {
       <Hero />
       <Problem />
       <div className="band">
-        <ScrollDemo />
         <HowItWorks />
       </div>
       <Privacy />

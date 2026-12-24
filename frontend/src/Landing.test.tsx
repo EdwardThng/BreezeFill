@@ -520,10 +520,10 @@ describe("pricing", () => {
 });
 
 // ---------------------------------------------------------------------------
-// The three pieces from the design that carry assets or motion
+// The two pieces from the design that carry assets
 // ---------------------------------------------------------------------------
 
-describe("hero shot, scroll demo and video", () => {
+describe("hero shot and video", () => {
   test("the hero falls back to the built mock rather than an empty box", () => {
     // HERO_SHOT is unset until the owner drops a screenshot in, and a landing
     // page whose main visual is a grey rectangle is worse than one whose
@@ -554,22 +554,6 @@ describe("hero shot, scroll demo and video", () => {
     for (const url of [HERO_SHOT, DEMO_VIDEO, DEMO_VIDEO_POSTER]) {
       expect(url.startsWith("http")).toBe(false);
     }
-  });
-
-  test("the scroll demo renders its finished state when it cannot measure", () => {
-    // jsdom has no layout, so progress stays 0 and the section shows its
-    // first stage. What must not happen is a crash or an empty panel: the
-    // rows and the stage copy are present either way.
-    const { container } = render(<Landing />);
-    const demo = container.querySelector("#demo");
-    expect(demo).not.toBeNull();
-    expect(demo!.querySelectorAll(".scroll-demo-rows li")).toHaveLength(5);
-    expect(demo!.textContent).toMatch(/of 5 answered/);
-  });
-
-  test("the scroll demo never claims a form was submitted", () => {
-    const { container } = render(<Landing />);
-    expect(container.querySelector("#demo")!.textContent).toMatch(/nothing submitted/i);
   });
 });
 
