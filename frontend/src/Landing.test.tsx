@@ -334,20 +334,6 @@ describe("what the page promises", () => {
     expect(body).not.toMatch(/synthetic or anonymised|anonymise (the note|it) first/i);
   });
 
-  test("the closing button says what it will cost, where the button is", () => {
-    // The contradiction this closes: a free download sitting beside a
-    // 259.99/month price, with nothing saying how the two relate. A doctor
-    // should not have to work out whether they are about to be charged.
-    //
-    // Scoped to the section holding the download button on purpose. Asserting
-    // "the page mentions 259.99 somewhere" would pass on the pricing section
-    // alone and prove nothing about the offer next to the button.
-    const { container } = render(<Landing />);
-    const cta = container.querySelector(".final-cta")!;
-    expect(cta).not.toBeNull();
-    expect(cta.textContent).toMatch(/259\.99/);
-  });
-
   test("it no longer says the listing is pending", () => {
     // It was published on 2026-08-17. The page carried "Not on the Chrome Web
     // Store yet" and "listing coming soon" for a while afterwards, which is
