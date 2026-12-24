@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Arrow } from "./Hero";
-import { GET_ROUTE, PRICE } from "./config";
+import { GET_ROUTE } from "./config";
 import Logo from "./Logo";
 import WindMark from "./WindMark";
 
@@ -50,14 +50,6 @@ function FinalCta() {
   return (
     <section className="section final-cta" aria-labelledby="final-title">
       <h2 id="final-title">Your forms, filled and checked.</h2>
-      <p>
-        {PRICE.currency} {PRICE.amount} a {PRICE.period} for one person, or a
-        price for your whole clinic.
-      </p>
-      <p>
-        Works in Chrome. Uninstalling it leaves nothing behind, because nothing
-        was ever saved.
-      </p>
       <div className="cta-row">
         <a className="act act-sky" href={GET_ROUTE}>
           Get BreezeFill
