@@ -1,10 +1,8 @@
 /*
- * Accounts and the free trial (Account.tsx), in the /get page's world.
+ * Accounts and the demo code (Account.tsx), in the /get page's world.
  *
- * Every rule is scoped under `.home.account` except `.trial-banner`, which sits
- * above the claim app outside `.home` and so carries its colours as literals
- * from DESIGN.md (navy #0a2238, sky-tint #e3f2fc, sky #3aa0dc). The tile, the
- * pill back-link, the navy buttons, `.get-note` and `.get-error` all come from
+ * Every rule is scoped under `.home.account`. The tile, the pill back-link, the
+ * navy buttons, `.get-note` and `.get-error` all come from
  * home.css; this file adds only the card and its form controls.
  */
 
@@ -102,10 +100,10 @@
   box-shadow: 0 0 0 3px rgba(58, 160, 220, 0.25);
 }
 
-.home .account-field input[inputmode="numeric"] {
+.home .account-field input.account-code {
   font-family: var(--mono);
   font-size: 1.25rem;
-  letter-spacing: 0.3em;
+  letter-spacing: 0.2em;
 }
 
 .home .account-hint {
@@ -148,34 +146,4 @@
   .home .account-card {
     max-width: none;
   }
-}
-
-/* Above the claim app, during a trial. Outside .home, so literal colours.
-   Floats: the claim app is a `position: fixed; inset: 0` layer (.tf in
-   claimflow.css) that covered a banner laid out in flow. Bottom centre is
-   the one spot clear of Help (left) and the step arrows (right). */
-.trial-banner {
-  position: fixed;
-  bottom: 16px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 20;
-  max-width: calc(100vw - 32px);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 6px 16px;
-  padding: 8px 18px;
-  border-radius: 999px;
-  background: #e3f2fc;
-  color: #0a2238;
-  font-size: 0.95rem;
-  box-shadow: 0 8px 24px -12px rgba(10, 34, 56, 0.45);
-}
-
-.trial-banner a {
-  color: #0a2238;
-  font-weight: 650;
-  text-underline-offset: 0.25em;
 }
