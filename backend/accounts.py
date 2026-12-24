@@ -1,10 +1,10 @@
-"""Doctor accounts and the free trial, held in Supabase (Singapore).
+"""Doctor accounts and demo codes, held in Supabase (Singapore).
 
 WHAT THIS HOLDS IS ABOUT DOCTORS, NEVER PATIENTS: an auth user (email,
 password hash — Supabase's, never ours), a profile (username, Stripe
 subscription id), the doctor's own details (name, MCR number, clinic,
-optional e-signature) and one row per trial form used (user, HMAC of the IP,
-time).
+optional e-signature) and one row per demo code (who it was given to, when it
+ends, how many forms it has filled).
 Nothing in a consultation note, a claim or a patient's demographics passes
 through this module, and nothing may be added that would. See
 docs/decisions/system-design-open.md (2026-12-19) and backend/sql/.
@@ -12,12 +12,10 @@ docs/decisions/system-design-open.md (2026-12-19) and backend/sql/.
 WRITTEN AGAINST urllib, like form_bank's BlobBank: Supabase Auth (GoTrue) and
 PostgREST are plain JSON over HTTPS, so this costs no new dependency.
 
-THE TRIAL'S HARD RULE is `TRIAL_FORM_LIMIT`: three forms per doctor, for every
-doctor (owner's call, 2026-12-19). The count lives against a VERIFIED EMAIL in
-the database, so closing the tab, clearing cookies or coming back another day
-reads the same rows. The IP cap exists only to stop one person cycling through
-throwaway addresses; it is deliberately looser than one doctor's allowance
-because a clinic's doctors share one IP.
+THE DEMO CODE'S HARD RULE is `DEMO_FORM_LIMIT` forms and 30 days (owner's
+call, 2026-12-24; the days are in backend/sql/005_demo_codes.sql). There is no
+public free trial: the owner hands a doctor a code. The doctor is not shown the
+limit; it caps what a code that gets passed around can cost.
 
 ERRORS NEVER CARRY WHAT WAS SENT. Supabase echoes emails in some error bodies,
 so a failure is reported by status and class only.
@@ -27,8 +25,6 @@ from __future__ import annotations
 
 import base64
 import binascii
-import hashlib
-import hmac
 import io
 import json
 import os
@@ -40,22 +36,17 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from typing import Callable
 
-# The owner's rule. Do not raise it to improve conversion; it is the trial's
-# whole definition.
-TRIAL_FORM_LIMIT = 3
-# Blank forms read during a trial. Each read is up to three model calls, so the
-# trial must not double as a free form reader. Twice the form limit leaves room
-# for a doctor whose upload came out wrong to try again.
-TRIAL_UPLOAD_LIMIT = 6
-# Per IP, per window. At least two doctors' worth, because a clinic shares one
-# address; low enough that a stream of throwaway emails from one place stops.
-TRIAL_IP_FORM_LIMIT = 6
-TRIAL_IP_WINDOW_DAYS = 30
+# The owner's rule. Do not raise it without them.
+DEMO_FORM_LIMIT = 100
+# New blank forms read on one code. Each read is up to three model calls, so a
+# code must not double as a free form reader.
+DEMO_UPLOAD_LIMIT = 200
 
 MIN_PASSWORD = 8
 TIMEOUT_SECONDS = 10
 
-_KIND_LIMITS = {"map": TRIAL_FORM_LIMIT, "upload": TRIAL_UPLOAD_LIMIT}
+_KIND_LIMITS = {"map": DEMO_FORM_LIMIT, "upload": DEMO_UPLOAD_LIMIT}
+_NOT_CODE = re.compile(r"[^A-Z0-9]")
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _USERNAME = re.compile(r"^[a-z0-9._-]{3,32}$")
 
@@ -76,11 +67,21 @@ class DetailsError(Exception):
     """A detail that is missing or unusable. Safe to show; never quotes it."""
 
 
-class TrialExhausted(Exception):
-    def __init__(self, reason: str, used: int):
-        super().__init__(f"trial exhausted ({reason})")
+class DemoRefused(Exception):
+    """A demo code that does not work: unknown, off, expired or used."""
+
+    def __init__(self, reason: str):
+        super().__init__(f"demo code refused ({reason})")
         self.reason = reason
-        self.used = used
+
+
+def demo_code(typed: str) -> str:
+    """A code as it is stored, however it was typed. DemoRefused if it cannot be one."""
+    typed = str(typed or "")
+    code = _NOT_CODE.sub("", typed.upper()) if len(typed) <= 40 else ""
+    if len(code) != 8:
+        raise DemoRefused("unknown")
+    return f"{code[:4]}-{code[4:]}"
 
 
 @dataclass(frozen=True)
@@ -249,86 +250,35 @@ class SupabaseAccounts:
             data = None
         return status, data
 
-    # -- trial -------------------------------------------------------------
+    # -- demo codes --------------------------------------------------------
 
-    def claim_trial(self, user_id: str, ip_digest: str, kind: str) -> int:
-        """Record one trial use, or raise TrialExhausted. Returns uses so far."""
+    def _use_demo(self, code: str, kind: str, spend: bool) -> None:
         if kind not in _KIND_LIMITS:
-            raise ValueError(f"unknown trial kind {kind!r}")
-        status, data = self._call("POST", "/rest/v1/rpc/claim_trial_use", {
-            "p_user": user_id,
-            "p_ip_hash": ip_digest,
-            "p_kind": kind,
-            "p_user_limit": _KIND_LIMITS[kind],
-            "p_ip_limit": TRIAL_IP_FORM_LIMIT if kind == "map" else TRIAL_IP_FORM_LIMIT * 2,
-            "p_ip_window_days": TRIAL_IP_WINDOW_DAYS,
-        })
-        if status != 200 or not isinstance(data, list) or not data:
-            raise AccountsUnavailable(f"claim {status}")
-        row = data[0]
-        if not row.get("ok"):
-            raise TrialExhausted(row.get("reason") or "user", int(row.get("used") or 0))
-        return int(row["used"])
-
-    def release_trial(self, user_id: str, kind: str) -> None:
-        self._call("POST", "/rest/v1/rpc/release_trial_use", {"p_user": user_id, "p_kind": kind})
-
-    # -- the anonymous trial: no account, counted per network ---------------
-
-    def claim_anon_trial(self, ip_digest: str, kind: str) -> int:
-        """Record one anonymous use for this network, or raise TrialExhausted."""
-        if kind not in _KIND_LIMITS:
-            raise ValueError(f"unknown trial kind {kind!r}")
-        status, data = self._call("POST", "/rest/v1/rpc/claim_anon_trial_use", {
-            "p_ip_hash": ip_digest,
+            raise ValueError(f"unknown demo kind {kind!r}")
+        status, data = self._call("POST", "/rest/v1/rpc/use_demo_code", {
+            "p_code": demo_code(code),
             "p_kind": kind,
             "p_limit": _KIND_LIMITS[kind],
+            "p_spend": spend,
         })
         if status != 200 or not isinstance(data, list) or not data:
-            raise AccountsUnavailable(f"anon claim {status}")
-        row = data[0]
-        if not row.get("ok"):
-            raise TrialExhausted("ip", int(row.get("used") or 0))
-        return int(row["used"])
+            raise AccountsUnavailable(f"demo code {status}")
+        if not data[0].get("ok"):
+            raise DemoRefused(data[0].get("reason") or "unknown")
 
-    def release_anon_trial(self, ip_digest: str, kind: str) -> None:
-        self._call("POST", "/rest/v1/rpc/release_anon_trial_use",
-                   {"p_ip_hash": ip_digest, "p_kind": kind})
+    def check_demo(self, code: str) -> None:
+        """Raise DemoRefused unless the code can fill a form now. Spends nothing."""
+        self._use_demo(code, "map", spend=False)
 
-    def anon_trial_used(self, ip_digest: str) -> int:
-        query = urllib.parse.urlencode({
-            "select": "id", "user_id": "is.null", "ip_hash": f"eq.{ip_digest}", "kind": "eq.map",
-        })
-        status, data = self._call("GET", f"/rest/v1/trial_uses?{query}")
-        if status != 200 or not isinstance(data, list):
-            raise AccountsUnavailable(f"anon trial count {status}")
-        return len(data)
+    def claim_demo(self, code: str, kind: str) -> None:
+        """Take one use from the code, or raise DemoRefused."""
+        self._use_demo(code, kind, spend=True)
 
-    def trial_used(self, user_id: str) -> int:
-        query = urllib.parse.urlencode(
-            {"select": "id", "user_id": f"eq.{user_id}", "kind": "eq.map"}
-        )
-        status, data = self._call("GET", f"/rest/v1/trial_uses?{query}")
-        if status != 200 or not isinstance(data, list):
-            raise AccountsUnavailable(f"trial count {status}")
-        return len(data)
+    def release_demo(self, code: str, kind: str) -> None:
+        self._call("POST", "/rest/v1/rpc/release_demo_code",
+                   {"p_code": demo_code(code), "p_kind": kind})
 
-    # -- email codes and sessions -----------------------------------------
-
-    def send_code(self, email: str) -> None:
-        status, _ = self._call("POST", "/auth/v1/otp", {"email": _email(email), "create_user": True})
-        if status == 429:
-            raise AuthError("Too many codes requested. Wait a minute and try again.")
-        if status >= 400:
-            raise AuthError("Could not send a code to that address.")
-
-    def verify_code(self, email: str, code: str) -> Session:
-        status, data = self._call("POST", "/auth/v1/verify", {
-            "type": "email", "email": _email(email), "token": str(code or "").strip(),
-        })
-        if status != 200 or not isinstance(data, dict):
-            raise AuthError("That code is wrong or has expired.")
-        return _session(data)
+    # -- sessions ----------------------------------------------------------
 
     def sign_in(self, login: str, password: str) -> Session:
         login = str(login or "").strip()
@@ -485,19 +435,3 @@ def build_accounts():
     if not url or not key:
         return NullAccounts()
     return SupabaseAccounts(url, key)
-
-
-def ip_hash(ip: str, secret: str) -> str:
-    """HMAC-SHA256 of the IP. The cap needs equality, never the address."""
-    if not secret:
-        raise AccountsUnavailable("no IP hashing secret")
-    return hmac.new(secret.encode(), str(ip).encode(), hashlib.sha256).hexdigest()
-
-
-def client_ip(headers, fallback: str) -> str:
-    """The caller's address as Vercel reports it, else the socket's."""
-    real = (headers.get("x-real-ip") or "").strip()
-    if real:
-        return real
-    forwarded = (headers.get("x-forwarded-for") or "").split(",")[0].strip()
-    return forwarded or fallback
