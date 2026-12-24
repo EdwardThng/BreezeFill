@@ -1124,7 +1124,7 @@ async function onMap() {
       );
     }
     // Signed in, the doctor's session rides as a bearer token. Signed out, no
-    // header at all, which the server counts as one of the three free forms.
+    // header at all, which the server refuses: there are no free forms.
     const send = async (renew) => {
       const token = await accessToken(renew);
       return fetch(`${apiBase()}/map-redacted`, {
@@ -1140,6 +1140,7 @@ async function onMap() {
     // A token that ran out in flight: renew it once.
     if (response.status === 401 && state.session) response = await send(true);
     if (!response.ok) {
+      const wasSignedIn = Boolean(state.session);
       if (response.status === 401) {
         await keepSession("");
         revealSignIn();
@@ -1155,10 +1156,10 @@ async function onMap() {
           // Plain sentences, not diagnoses. The old 503 told a GP to set
           // ANTHROPIC_API_KEY in a terminal and restart it — a developer's
           // note on a doctor's screen. The code carries that detail instead.
-          401: SIGN_IN_ENDED,
-          402: state.session
-            ? "This account has no active subscription. Subscribe at breezefill.com/get."
-            : "You have used your 3 free forms. Subscribe at breezefill.com/get, then sign in below.",
+          401: wasSignedIn
+            ? SIGN_IN_ENDED
+            : "Sign in below to map this page. No account yet? Subscribe at breezefill.com/get.",
+          402: "This account has no active subscription. Subscribe at breezefill.com/get.",
           502: reportable("BreezeFill could not reach the service that reads notes.", "BF-502"),
           503: reportable("BreezeFill's server is not set up to answer yet.", "BF-503"),
           404: reportable("BreezeFill's server does not know this form.", "BF-404"),
@@ -1180,12 +1181,6 @@ async function onMap() {
       );
     }
     const body = await response.json();
-    // The trial's count, when this was a trial form. Headers only, never the body.
-    const trialUsed = Number(response.headers?.get?.("X-Trial-Used"));
-    const trialLimit = Number(response.headers?.get?.("X-Trial-Limit")) || 3;
-    const trialLeft = Number.isFinite(trialUsed) && trialUsed > 0
-      ? `Free trial: ${Math.max(0, trialLimit - trialUsed)} of ${trialLimit} free forms left.`
-      : "";
     // The last step that touches a patient's details, and it happens here.
     // The server answered in tokens because it was never given anything else;
     // the map that turns them back is in this tab and goes no further.
@@ -1220,13 +1215,10 @@ async function onMap() {
     setStatus(
       status,
       answered
-        ? trialLeft
-        : [
-            state.rows.length
-              ? "Nothing in your note answers the questions on this page. They are yours to fill in."
-              : "The model returned no answers for this page.",
-            trialLeft,
-          ].filter(Boolean).join(" "),
+        ? ""
+        : state.rows.length
+          ? "Nothing in your note answers the questions on this page. They are yours to fill in."
+          : "The model returned no answers for this page.",
       answered ? null : "error"
     );
   } catch (error) {
@@ -2689,8 +2681,7 @@ function chooseRoute(kind) {
 }
 
 $("route-portal").addEventListener("click", () => chooseRoute("portal"));
-// The way to sign in before a refusal brings it out: a subscriber should not
-// spend free forms first.
+// The way to sign in before a refusal brings it out.
 $("signin-open").addEventListener("click", () => {
   revealSignIn();
   $("signin-box").scrollIntoView?.({ block: "nearest" });
