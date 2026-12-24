@@ -13,7 +13,7 @@ const FAQS = [
   },
   {
     q: "Can my clinic assistant use it?",
-    a: "Yes — many doctors hand the forms to their staff. A subscription is for one person, so whoever fills the forms holds it; a clinic where two people fill forms needs two.",
+    a: "Yes — many doctors hand the forms to their staff. A subscription is for one person, so whoever fills the forms holds it; a clinic where two people fill forms needs two. For several doctors, ask us about the Clinic plan.",
   },
   {
     q: "Is my patient data leaving Singapore?",
