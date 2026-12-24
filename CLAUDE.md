@@ -68,20 +68,23 @@ constrain what you may do. The history and the reasoning behind them live in
   second store on the strength of this one — the argument here is about blank
   forms specifically, not about persistence being fine now.
 
-  **A second exception, made deliberately: doctor accounts and the free trial**
+  **A second exception, made deliberately: doctor accounts and demo codes**
   (`backend/accounts.py`, Supabase in Singapore, added 2026-12-19, the owner's
   call). It holds an auth user, a profile (username, Stripe subscription id) and
-  one row per trial form used (user, HMAC of the IP, time) — all about the
-  DOCTOR. No column may ever hold a note, a claim, a demographic or a filled
+  one row per demo code (who it was given to, its dates, its counts) — all about
+  the DOCTOR. No column may ever hold a note, a claim, a demographic or a filled
   form, and `backend/sql/001_accounts.sql` keeps RLS on with no policies so only
-  the service key reaches it. The trial is `TRIAL_FORM_LIMIT = 3` per NETWORK
-  (keyed HMAC of the IP), with no sign-up and no download — the owner's call on
-  2026-12-21, replacing "per verified email". It is a hard rule; do not raise
-  it. `/try` runs the real panel, alone: its PDF option goes to `/app`, its
-  website option leads to installing the extension. **Payment is
+  the service key reaches it. **There is no public free trial** (removed
+  2026-12-24, the owner's call). The owner gives a doctor a demo code
+  (`005_demo_codes.sql`, `select new_demo_code('Dr Tan')`), good for
+  `DEMO_FORM_LIMIT = 100` forms and 30 days: a hard rule; do not raise it, and
+  do not show the doctor a countdown. `/try` asks for the code, then runs the
+  real panel, alone: its PDF option goes to `/app`, and its website option says
+  that part needs the extension and an account. **Payment is
   enforced on the server** (`_model_access`, 2026-12-24, the owner's call), on
   every route that spends money on the model: a live subscription's session is
-  never counted, no session is the free trial, a dead session is 401. The
+  never counted, `X-Demo-Code` spends one of that code's forms, neither is 401,
+  and so is a dead session. The
   licence key is gone; the extension signs in with the account's email and
   password.
   **`doctor_details` joined it on 2026-12-23, the owner's call**
@@ -160,7 +163,7 @@ backend/
                       word — see /forms/{id}/proof
   form_bank.py        Persists blank forms + derived schemas, keyed by the
                       PDF's own hash
-  accounts.py         Persists doctor accounts and trial counts (Supabase).
+  accounts.py         Persists doctor accounts and demo codes (Supabase).
                       Never anything about a patient; schema in backend/sql/
   demographics.py     Paste -> demographic fields, patterns only, never a model.
                       Also owns the label alias table both directions share
