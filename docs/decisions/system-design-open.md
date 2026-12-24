@@ -1,5 +1,27 @@
 # IMPORTANT — open system design: the cache, the database, and auth
 
+**Status update 2026-12-24 — demo codes replaced the free trial.** The owner's
+call, before pitching to doctors in person: "you get three free forms, then you
+pay" puts pressure on a doctor at the end of a pitch. The public trial is gone,
+from the site and from the extension. The owner makes a code per doctor in the
+Supabase SQL editor (`backend/sql/005_demo_codes.sql` has the three commands)
+and the doctor types it at `/try`.
+
+- 30 days from when it is made, and 100 forms. The doctor is not shown the
+  limit; it caps what a code that gets passed around can cost.
+- `X-Demo-Code` is checked on every route that spends money, exactly where the
+  session is. `/demo/check` only decides what the page shows.
+- The demo covers PDF forms. The extension takes an account, not a code;
+  accepting codes there needs a store release, and was left out on purpose.
+- The accepted cost: a visitor nobody has pitched to cannot try the product.
+- `trial_uses` and its functions are still in the database, unused.
+  `FORMFILL_IP_SECRET` is unused too.
+
+Pricing on the landing page became two plans the same day: Solo, and Clinic at
+an agreed price. NOT built: one subscription covering several accounts.
+`profiles.subscription_id` is unique, so a clinic deal today is one Stripe
+subscription per person, at whatever price was agreed.
+
 **Status update 2026-12-24 — the licence key is gone.** The owner's call: the
 extension signs in with the same email and password as the website, and payment
 is enforced on the server (`_model_access` in `backend/main.py`). Everything
