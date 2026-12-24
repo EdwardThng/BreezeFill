@@ -22,6 +22,7 @@ export default function Nav() {
       <div className="topbar-links">
         <a href="/product/how">How it works</a>
         <a href="/product/privacy">Privacy</a>
+        <a href="/product/try">Demo</a>
         <a href="/product/pricing">Pricing</a>
         <a href="/product/faq">FAQ</a>
       </div>
