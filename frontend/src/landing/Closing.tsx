@@ -50,16 +50,9 @@ function FinalCta() {
   return (
     <section className="section final-cta" aria-labelledby="final-title">
       <h2 id="final-title">Your forms, filled and checked.</h2>
-      {/* The offer and the price in the same breath. A free download sitting
-          silently next to a priced plan asks the reader to work out whether
-          they are about to be charged. The pilot is what is on offer; the
-          price is what it becomes, and neither is tied to an event that has
-          already happened. */}
       <p>
-        Free during the pilot. It becomes {PRICE.currency} {PRICE.amount} a{" "}
-        {PRICE.period} once subscriptions open — the pilot is not a trial that
-        expires underneath you, and you will be asked before anything is
-        charged.
+        {PRICE.currency} {PRICE.amount} a {PRICE.period} for one person, or a
+        price for your whole clinic.
       </p>
       <p>
         Works in Chrome. Uninstalling it leaves nothing behind, because nothing
