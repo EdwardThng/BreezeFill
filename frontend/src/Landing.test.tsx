@@ -19,7 +19,6 @@ import Landing, {
   GET_ROUTE,
   HERO_SHOT,
   STORE_URL,
-  subscribeUrl,
 } from "./Landing";
 import Subscribe, { sessionOf } from "./Subscribe";
 
@@ -49,6 +48,7 @@ describe("routing", () => {
     ["/product/how", "how"],
     ["/product/privacy", "privacy"],
     ["/product/pricing", "pricing"],
+    ["/product/try", "try"],
     ["/product/faq", "faq"],
     ["/product/nonsense", null],
     ["/product", null],
@@ -183,7 +183,7 @@ describe("routing", () => {
   test("the claim form is still reachable, once signed in", async () => {
     stubStorage();
     // Deleting it would have taken the five PDF forms with it. Since
-    // 2026-12-19 it sits behind sign-in or the free trial.
+    // 2026-12-24 it sits behind sign-in or a demo code.
     window.localStorage.setItem(
       "breezefill.session",
       JSON.stringify({ access_token: "at", refresh_token: "rt", expires_at: Date.now() + 3_600_000 }),
@@ -199,20 +199,12 @@ describe("routing", () => {
     go("/");
   });
 
-  test("signed out, the claim form opens on the free trial with no sign-up", async () => {
+  test("signed out with no demo code, the claim form is shut and shows both ways in", async () => {
     stubStorage();
-    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
-      Promise.resolve(
-        new Response(JSON.stringify({ used: 1, limit: 3 }), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        }),
-      ),
-    );
     go("/app");
     render(<App />);
-    expect((await screen.findByRole("status")).textContent).toMatch(/2 of 3 forms left/);
-    vi.restoreAllMocks();
+    expect((await screen.findByRole("link", { name: /^sign in$/i })).getAttribute("href")).toBe("/signin");
+    expect(screen.getByRole("link", { name: /enter it here/i }).getAttribute("href")).toBe("/try");
     vi.unstubAllGlobals();
     go("/");
   });
@@ -342,7 +334,7 @@ describe("what the page promises", () => {
     expect(body).not.toMatch(/synthetic or anonymised|anonymise (the note|it) first/i);
   });
 
-  test("the free download says what it will cost, where the download is", () => {
+  test("the closing button says what it will cost, where the button is", () => {
     // The contradiction this closes: a free download sitting beside a
     // 259.99/month price, with nothing saying how the two relate. A doctor
     // should not have to work out whether they are about to be charged.
@@ -353,7 +345,6 @@ describe("what the page promises", () => {
     const { container } = render(<Landing />);
     const cta = container.querySelector(".final-cta")!;
     expect(cta).not.toBeNull();
-    expect(cta.textContent).toMatch(/pilot/i);
     expect(cta.textContent).toMatch(/259\.99/);
   });
 
@@ -444,7 +435,7 @@ describe("structure", () => {
   test("one h1, and the sections a visitor navigates by", () => {
     const { container } = render(<Landing />);
     expect(container.querySelectorAll("h1")).toHaveLength(1);
-    for (const id of ["how", "privacy", "faq"]) {
+    for (const id of ["how", "privacy", "try", "faq"]) {
       expect(container.querySelector(`#${id}`)).not.toBeNull();
     }
   });
@@ -456,10 +447,26 @@ describe("structure", () => {
       .getAllByRole("link")
       .map((a) => a.getAttribute("href") || "")
       .filter((href) => href.startsWith("/product/"));
-    expect(anchors.length).toBe(4);
+    expect(anchors.length).toBe(5);
     for (const href of anchors) {
       expect(container.querySelector(`#${href.slice("/product/".length)}`)).not.toBeNull();
     }
+  });
+});
+
+describe("the demo", () => {
+  test("the header leads to the section, and the section to the gate", () => {
+    const { container } = render(<Landing />);
+    const link = within(container.querySelector("nav")!).getByRole("link", { name: "Demo" });
+    expect(link.getAttribute("href")).toBe("/product/try");
+    const section = container.querySelector("#try") as HTMLElement;
+    expect(within(section).getByRole("heading", { name: /try it out here/i })).toBeDefined();
+    expect(within(section).getByRole("link", { name: /open the demo/i }).getAttribute("href")).toBe("/try");
+  });
+
+  test("nothing on the page offers free forms or a free trial", () => {
+    const { container } = render(<Landing />);
+    expect(container.textContent).not.toMatch(/forms free|free trial|free (during|to install)/i);
   });
 });
 
@@ -481,30 +488,16 @@ describe("pricing", () => {
     expect(pricing.textContent).toMatch(/month/i);
   });
 
-  test("with no payment link configured there is no button to press", () => {
-    // A control that looks live and does nothing is worse than no control, and
-    // worst of all on the one that takes money. This is the state today.
-    expect(subscribeUrl()).toBe("");
+  test("one person at a price, or a clinic at an agreed one", () => {
     render(<Landing />);
-    expect(screen.queryByRole("link", { name: /^subscribe$/i })).toBeNull();
-    expect(screen.getByText(/subscriptions are not open yet/i)).toBeDefined();
-  });
-
-  test("once configured, Subscribe goes to the funnel rather than to Stripe", () => {
-    // Deliberately NOT straight to checkout. #/get is where the price, the
-    // install step and the paragraph about what a subscription does not do all
-    // live, and a card that jumped past it would take a doctor to a payment
-    // form having told them none of it. The Stripe link is reached from there
-    // — see the #/get tests.
-    vi.stubEnv("VITE_STRIPE_PAYMENT_LINK", "https://buy.stripe.com/test_123");
-    try {
-      expect(subscribeUrl()).toBe("https://buy.stripe.com/test_123");
-      render(<Landing />);
-      const subscribe = screen.getByRole("link", { name: /^subscribe$/i });
-      expect(subscribe.getAttribute("href")).toBe(GET_ROUTE);
-    } finally {
-      vi.unstubAllEnvs();
-    }
+    const plan = (name: string) => within(screen.getByRole("article", { name }));
+    // Through /get, not straight to checkout: that is where the price and the
+    // install are read in order.
+    expect(plan("Solo").getByRole("link", { name: /get breezefill/i }).getAttribute("href")).toBe(GET_ROUTE);
+    expect(plan("Clinic").getByText("Custom")).toBeDefined();
+    expect(plan("Clinic").getByRole("link", { name: /talk to us/i }).getAttribute("href")).toMatch(
+      /^mailto:privacy@breezefill\.com\?subject=/,
+    );
   });
 
   test("pricing is reachable from the nav", () => {
@@ -711,7 +704,7 @@ describe("#/get", () => {
     // Enforced on the server since 2026-12-24 (tests/test_account_routes.py).
     await at("/get");
     const body = document.body.textContent!;
-    expect(body).toMatch(/three forms free and then\s+stops/i);
+    expect(body).toMatch(/without a subscription, breezefill does not fill forms/i);
     expect(body).not.toMatch(/will still work/i);
   });
 
