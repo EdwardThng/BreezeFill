@@ -1,4 +1,4 @@
-"""Sign-in, account creation and the trial gate, through the HTTP routes.
+"""Sign-in, account creation and the demo-code gate, through the HTTP routes.
 
 Supabase is replaced by an in-memory FakeAccounts with the same methods as
 accounts.SupabaseAccounts; Stripe by a fake module, as in
@@ -18,19 +18,19 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "backend"))
 
 import main  # noqa: E402
 from accounts import (  # noqa: E402
-    TRIAL_FORM_LIMIT,
+    DEMO_FORM_LIMIT,
     AccountExists,
     AccountsUnavailable,
     AuthError,
+    DemoRefused,
     Profile,
     Session,
-    TrialExhausted,
     User,
 )
 
-SECRET = "test-signing-secret"
 client = TestClient(main.app)
 FORM = "dev_sample_v1"
+CODE = "7K4M-Q2XP"
 PATIENT = {  # synthetic, as in test_api.py
     "full_name": "Synthetic Patient",
     "dob": "1980-01-01",
@@ -41,15 +41,16 @@ PATIENT = {  # synthetic, as in test_api.py
 
 class FakeAccounts:
     def __init__(self):
-        self.users = {"at-trial": User("u-trial", "trial@example.com"),
+        # "at-unpaid" is an account with no subscription, left from the old trial.
+        self.users = {"at-unpaid": User("u-unpaid", "unpaid@example.com"),
                       "at-paid": User("u-paid", "paid@example.com"),
                       "at-owner": User("u-owner", "owner@example.com")}
         self.profiles = {"u-paid": Profile("drtan", "sub_paid"),
                          "u-owner": Profile("owner", None, unlimited=True)}
-        self.uses = {}  # (user, kind) -> count
+        self.demo = {CODE: {"map": 0, "upload": 0}}
+        self.refusal = None  # "off", "expired": set by a test
         self.claims = []
         self.releases = []
-        self.codes_sent = []
         self.created = []
         self.unavailable = False
         self.saved = {}
@@ -76,51 +77,23 @@ class FakeAccounts:
         self._check()
         self.saved[user_id] = details
 
-    def claim_trial(self, user_id, ip_digest, kind):
+    def check_demo(self, code):
         self._check()
-        limit = TRIAL_FORM_LIMIT if kind == "map" else 6
-        used = self.uses.get((user_id, kind), 0)
-        if used >= limit:
-            raise TrialExhausted("user", used)
-        self.uses[(user_id, kind)] = used + 1
-        self.claims.append((user_id, ip_digest, kind))
-        return used + 1
+        if code not in self.demo:
+            raise DemoRefused("unknown")
+        if self.refusal:
+            raise DemoRefused(self.refusal)
+        if self.demo[code]["map"] >= DEMO_FORM_LIMIT:
+            raise DemoRefused("used")
 
-    def release_trial(self, user_id, kind):
-        self.uses[(user_id, kind)] -= 1
-        self.releases.append((user_id, kind))
+    def claim_demo(self, code, kind):
+        self.check_demo(code)
+        self.demo[code][kind] += 1
+        self.claims.append((code, kind))
 
-    def trial_used(self, user_id):
-        return self.uses.get((user_id, "map"), 0)
-
-    def claim_anon_trial(self, ip_digest, kind):
-        self._check()
-        limit = TRIAL_FORM_LIMIT if kind == "map" else 6
-        used = self.uses.get(("anon:" + ip_digest, kind), 0)
-        if used >= limit:
-            raise TrialExhausted("ip", used)
-        self.uses[("anon:" + ip_digest, kind)] = used + 1
-        self.claims.append(("anon", ip_digest, kind))
-        return used + 1
-
-    def release_anon_trial(self, ip_digest, kind):
-        self.uses[("anon:" + ip_digest, kind)] -= 1
-        self.releases.append(("anon", kind))
-
-    def anon_trial_used(self, ip_digest):
-        self._check()
-        return self.uses.get(("anon:" + ip_digest, "map"), 0)
-
-    def send_code(self, email):
-        self._check()
-        if "@" not in email:
-            raise AuthError("Enter a valid email address.")
-        self.codes_sent.append(email)
-
-    def verify_code(self, email, code):
-        if code != "123456":
-            raise AuthError("That code is wrong or has expired.")
-        return Session("at-trial", "rt-trial", 3600)
+    def release_demo(self, code, kind):
+        self.demo[code][kind] -= 1
+        self.releases.append((code, kind))
 
     def sign_in(self, login, password):
         if password != "correct-horse":
@@ -155,7 +128,6 @@ class FakeAccounts:
 def store(monkeypatch):
     fake = FakeAccounts()
     monkeypatch.setattr(main, "_ACCOUNTS", fake)
-    monkeypatch.setenv("FORMFILL_IP_SECRET", SECRET)
     return fake
 
 
@@ -207,120 +179,129 @@ def bearer(token):
     return {"Authorization": f"Bearer {token}"}
 
 
-def map_form(token=None):
-    headers = bearer(token) if token else {}
+def demo(code=CODE):
+    return {"X-Demo-Code": code}
+
+
+def map_form(token=None, code=None):
+    headers = {**(bearer(token) if token else {}), **(demo(code) if code else {})}
     return client.post("/map", json={"form_id": FORM, "patient": PATIENT}, headers=headers)
 
 
 # ---------------------------------------------------------------------------
-# The trial gate on /map
+# The gate on /map: a subscription or a demo code, and no free forms
 # ---------------------------------------------------------------------------
 
 
-class TestTrialGate:
-    def test_no_credential_is_the_anonymous_trial(self, gate, stub_rows):
-        # 2026-12-21: no sign-up to try. Three forms per network, then 402.
-        for n in range(1, TRIAL_FORM_LIMIT + 1):
-            response = map_form()
-            assert response.status_code == 200
-            assert response.headers["X-Trial-Used"] == str(n)
-        refused = map_form()
-        assert refused.status_code == 402
-        assert refused.json()["detail"]["code"] == "trial_exhausted"
-        assert len(stub_rows) == TRIAL_FORM_LIMIT
-        assert gate.claims[0][0] == "anon"
+class TestDemoGate:
+    def test_no_credential_is_refused_there_is_no_free_trial(self, gate, stub_rows):
+        # 2026-12-24, the owner's call: the public trial is gone.
+        assert map_form().status_code == 401
+        assert (stub_rows, gate.claims) == ([], [])
 
-    def test_anonymous_status_counts_this_network(self, gate, stub_rows):
-        assert client.get("/trial/status").json() == {"used": 0, "limit": TRIAL_FORM_LIMIT}
-        map_form()
-        assert client.get("/trial/status").json() == {"used": 1, "limit": TRIAL_FORM_LIMIT}
+    def test_a_demo_code_maps_and_is_counted(self, gate, stub_rows):
+        for _ in range(5):
+            assert map_form(code=CODE).status_code == 200
+        assert gate.demo[CODE]["map"] == 5
+        assert len(stub_rows) == 5
 
-    def test_a_bad_token_is_still_refused_not_treated_as_anonymous(self, gate, stub_rows):
-        assert map_form("not-a-token").status_code == 401
+    @pytest.mark.parametrize("typed", ["7k4m-q2xp", " 7K4M Q2XP ", "7k4mq2xp"])
+    def test_a_code_is_forgiven_its_case_and_spacing(self, gate, stub_rows, typed):
+        assert client.post("/demo/check", json={"code": typed}).status_code == 204
+        assert map_form(code=typed).status_code == 200
+
+    @pytest.mark.parametrize("wrong", ["AAAA-AAAA", "nope", "7K4M-Q2XP-9", "x" * 500])
+    def test_a_wrong_code_is_refused_before_the_model(self, gate, stub_rows, wrong):
+        response = map_form(code=wrong)
+        assert response.status_code == 403
+        assert response.json()["detail"]["code"] == "demo_code"
+        assert client.post("/demo/check", json={"code": wrong}).status_code == 403
         assert stub_rows == []
 
-    def test_a_trial_doctor_gets_three_forms(self, gate, stub_rows):
-        for n in range(1, TRIAL_FORM_LIMIT + 1):
-            response = map_form("at-trial")
-            assert response.status_code == 200
-            assert response.headers["X-Trial-Used"] == str(n)
-            assert response.headers["X-Trial-Limit"] == str(TRIAL_FORM_LIMIT)
+    def test_the_hundredth_form_is_the_last(self, gate, stub_rows):
+        gate.demo[CODE]["map"] = DEMO_FORM_LIMIT - 1
+        assert map_form(code=CODE).status_code == 200
+        assert map_form(code=CODE).status_code == 403
+        assert client.post("/demo/check", json={"code": CODE}).status_code == 403
+        assert len(stub_rows) == 1
 
-    def test_the_fourth_form_is_refused_before_the_model(self, gate, stub_rows):
-        for _ in range(TRIAL_FORM_LIMIT):
-            map_form("at-trial")
-        assert len(stub_rows) == TRIAL_FORM_LIMIT
-        response = map_form("at-trial")
-        assert response.status_code == 402
-        assert response.json()["detail"]["code"] == "trial_exhausted"
-        assert len(stub_rows) == TRIAL_FORM_LIMIT
+    @pytest.mark.parametrize("reason, says", [("expired", "expired"), ("off", "switched off")])
+    def test_an_ended_code_says_which(self, gate, stub_rows, reason, says):
+        gate.refusal = reason
+        response = map_form(code=CODE)
+        assert response.status_code == 403
+        assert says in response.json()["detail"]["message"]
+        assert stub_rows == []
 
-    def test_coming_back_later_counts_what_was_already_used(self, gate, stub_rows):
-        # Two forms yesterday. The count is the store's, not the browser's.
-        gate.uses[("u-trial", "map")] = 2
-        assert map_form("at-trial").headers["X-Trial-Used"] == "3"
-        assert map_form("at-trial").status_code == 402
-
-    def test_the_ip_is_hashed_before_it_reaches_the_store(self, gate, stub_rows):
-        client.post("/map", json={"form_id": FORM, "patient": PATIENT},
-                    headers={**bearer("at-trial"), "x-real-ip": "203.0.113.7"})
-        _, digest, kind = gate.claims[0]
-        assert kind == "map"
-        assert "203.0.113.7" not in digest and len(digest) == 64
+    def test_checking_a_code_spends_nothing(self, gate):
+        assert client.post("/demo/check", json={"code": CODE}).status_code == 204
+        assert gate.claims == []
 
     def test_a_failed_mapping_gives_the_form_back(self, gate, monkeypatch):
         def boom(schema, patient, website=False):
             raise main.HTTPException(status_code=503, detail="LLM call failed")
 
         monkeypatch.setattr(main, "_review_rows", boom)
-        assert map_form("at-trial").status_code == 503
-        assert gate.releases == [("u-trial", "map")]
-        assert gate.trial_used("u-trial") == 0
+        assert map_form(code=CODE).status_code == 503
+        assert gate.releases == [(CODE, "map")]
+        assert gate.demo[CODE]["map"] == 0
 
-    def test_a_paid_account_token_is_not_counted_either(self, gate, stub_rows, stripe):
-        assert map_form("at-paid").status_code == 200
+    def test_a_subscriber_never_spends_a_code_left_in_the_browser(self, gate, stub_rows, stripe):
+        assert map_form("at-paid", CODE).status_code == 200
         assert gate.claims == []
 
-    def test_a_cancelled_subscription_falls_back_to_402(self, gate, stub_rows, stripe):
+    def test_an_account_with_no_subscription_needs_a_code(self, gate, stub_rows, stripe):
+        refused = map_form("at-unpaid")
+        assert refused.status_code == 402
+        assert refused.json()["detail"]["code"] == "subscription_inactive"
+        assert map_form("at-unpaid", CODE).status_code == 200
         stripe.subs["sub_paid"] = {"status": "canceled"}
-        response = map_form("at-paid")
-        assert response.status_code == 402
-        assert response.json()["detail"]["code"] == "subscription_inactive"
+        assert map_form("at-paid").status_code == 402
+        assert map_form("at-paid", CODE).status_code == 200
 
     def test_a_forged_token_is_401(self, gate, stub_rows):
         assert map_form("not-a-real-token").status_code == 401
+        assert stub_rows == []
 
     def test_supabase_down_fails_closed(self, gate, stub_rows):
         gate.unavailable = True
-        assert map_form("at-trial").status_code == 503
+        assert map_form("at-paid").status_code == 503
+        assert map_form(code=CODE).status_code == 503
+        assert client.post("/demo/check", json={"code": CODE}).status_code == 503
         assert stub_rows == []
 
     def test_gate_on_without_supabase_fails_closed(self, monkeypatch, stub_rows):
         monkeypatch.setenv("FORMFILL_REQUIRE_ACCOUNT", "1")
-        monkeypatch.setenv("FORMFILL_IP_SECRET", SECRET)
         monkeypatch.setattr(main, "_ACCOUNTS", main.NullAccounts())
-        assert map_form("at-trial").status_code == 503
+        assert map_form("at-paid").status_code == 503
+        assert map_form(code=CODE).status_code == 503
 
     def test_gate_off_behaves_as_before(self, store, stub_rows, monkeypatch):
         monkeypatch.delenv("FORMFILL_REQUIRE_ACCOUNT", raising=False)
         assert map_form().status_code == 200
         assert store.claims == []
 
+    @pytest.mark.parametrize("path, method", [
+        ("/trial/status", "get"), ("/trial/code", "post"), ("/auth/verify", "post"),
+    ])
+    def test_the_old_trial_routes_are_gone(self, store, path, method):
+        assert getattr(client, method)(path).status_code in (404, 405)
+
 
 class TestUploadGate:
-    def test_a_rejected_upload_costs_the_trial_nothing(self, gate):
+    def test_a_rejected_upload_costs_the_code_nothing(self, gate):
         # Counted only when the model is about to read the form: a file refused
         # on arrival, or a form already in the bank, is not a form read.
         response = client.post("/forms/upload", json={"pdf_base64": "!!!not base64", "filename": "x.pdf"},
-                               headers=bearer("at-trial"))
+                               headers=demo())
         assert response.status_code == 422
         assert gate.claims == []
 
-    def test_a_trial_upload_that_reaches_the_model_is_counted(self, gate, monkeypatch):
+    def test_a_demo_upload_that_reaches_the_model_is_counted(self, gate, monkeypatch):
         import base64
         pdf = (Path(__file__).resolve().parent.parent / "forms" / "dev_sample.pdf").read_bytes()
         # Not byte-identical to the curated copy, so the bank cannot answer it.
-        pdf = pdf + b"\n% trial test"
+        pdf = pdf + b"\n% demo test"
         monkeypatch.setattr(main, "_known_form", lambda key: None)
 
         def boom(*args, **kwargs):
@@ -330,15 +311,15 @@ class TestUploadGate:
         monkeypatch.setattr(main, "derive_overlay_schema", boom)
         response = client.post("/forms/upload",
                                json={"pdf_base64": base64.b64encode(pdf).decode(), "filename": "x.pdf"},
-                               headers=bearer("at-trial"))
+                               headers=demo())
         assert response.status_code in (502, 503)
-        assert gate.claims[0][2] == "upload"
+        assert gate.claims == [(CODE, "upload")]
         # The read failed, so it is given back.
-        assert gate.releases == [("u-trial", "upload")]
+        assert gate.releases == [(CODE, "upload")]
 
-    def test_no_credential_bad_upload_spends_nothing(self, gate):
+    def test_no_credential_cannot_have_a_form_read(self, gate):
         response = client.post("/forms/upload", json={"pdf_base64": "", "filename": "x.pdf"})
-        assert response.status_code in (400, 422)
+        assert response.status_code == 401
         assert gate.claims == []
 
 
@@ -363,26 +344,25 @@ def stub_live(monkeypatch):
     return calls
 
 
-def map_live(token=None):
-    return client.post("/map-redacted", json=LIVE, headers=bearer(token) if token else {})
+def map_live(token=None, code=None):
+    headers = {**(bearer(token) if token else {}), **(demo(code) if code else {})}
+    return client.post("/map-redacted", json=LIVE, headers=headers)
 
 
 class TestExtensionGate:
     """Payment is enforced HERE (2026-12-24). The store listing is public and
     curl reaches this route, so nothing the panel does or omits may matter."""
 
-    def test_signed_out_gets_three_forms_then_402(self, gate, stub_live):
-        for n in range(1, TRIAL_FORM_LIMIT + 1):
-            response = map_live()
-            assert response.status_code == 200
-            assert response.headers["X-Trial-Used"] == str(n)
-        refused = map_live()
-        assert refused.status_code == 402
-        assert refused.json()["detail"]["code"] == "trial_exhausted"
-        assert len(stub_live) == TRIAL_FORM_LIMIT
+    def test_signed_out_is_refused(self, gate, stub_live):
+        assert map_live().status_code == 401
+        assert (stub_live, gate.claims) == ([], [])
+
+    def test_a_demo_code_is_counted_here_too(self, gate, stub_live):
+        assert map_live(code=CODE).status_code == 200
+        assert gate.claims == [(CODE, "map")]
 
     def test_a_subscriber_is_never_counted(self, gate, stub_live, stripe):
-        for _ in range(TRIAL_FORM_LIMIT + 2):
+        for _ in range(3):
             assert map_live("at-paid").status_code == 200
         assert gate.claims == []
 
@@ -393,13 +373,12 @@ class TestExtensionGate:
         assert response.json()["detail"]["code"] == "subscription_inactive"
         assert stub_live == []
 
-    def test_an_account_that_never_paid_is_counted(self, gate, stub_live):
-        for _ in range(TRIAL_FORM_LIMIT):
-            assert map_live("at-trial").status_code == 200
-        assert map_live("at-trial").status_code == 402
+    def test_an_account_that_never_paid_is_refused(self, gate, stub_live):
+        assert map_live("at-unpaid").status_code == 402
+        assert stub_live == []
 
     def test_the_owner_is_never_counted(self, gate, stub_live):
-        for _ in range(TRIAL_FORM_LIMIT + 2):
+        for _ in range(3):
             assert map_live("at-owner").status_code == 200
         assert gate.claims == []
 
@@ -410,7 +389,7 @@ class TestExtensionGate:
     def test_accounts_down_fails_closed(self, gate, stub_live):
         gate.unavailable = True
         assert map_live("at-paid").status_code == 503
-        assert map_live().status_code == 503
+        assert map_live(code=CODE).status_code == 503
         assert stub_live == []
 
     def test_a_failed_mapping_gives_the_form_back(self, gate, stub_live, monkeypatch):
@@ -418,19 +397,14 @@ class TestExtensionGate:
             raise RuntimeError("model down")
 
         monkeypatch.setattr(main, "map_fields", boom)
-        assert map_live().status_code in (502, 503)
-        assert client.get("/trial/status").json()["used"] == 0
-
-    def test_the_extension_and_the_website_share_one_count(self, gate, stub_live, stub_rows):
-        map_live()
-        map_form()
-        assert client.get("/trial/status").json()["used"] == 2
+        assert map_live(code=CODE).status_code in (502, 503)
+        assert gate.demo[CODE]["map"] == 0
 
     def test_map_live_is_for_subscribers_only(self, gate, stub_rows, stripe):
         # No client calls it, and it spends the same money.
         body = {"fields": LIVE["fields"], "patient": PATIENT}
-        for headers in ({}, bearer("at-trial")):
-            assert client.post("/map-live", json=body, headers=headers).status_code == 402
+        for headers, status in (({}, 401), (demo(), 402), (bearer("at-unpaid"), 402)):
+            assert client.post("/map-live", json=body, headers=headers).status_code == status
         assert client.post("/map-live", json=body, headers=bearer("nope")).status_code == 401
         assert stub_rows == []
         assert client.post("/map-live", json=body, headers=bearer("at-paid")).status_code == 200
@@ -441,33 +415,11 @@ class TestExtensionGate:
 
 
 # ---------------------------------------------------------------------------
-# Trial sign-up and sessions
+# Sessions
 # ---------------------------------------------------------------------------
 
 
 class TestSessions:
-    def test_trial_code_is_sent(self, store):
-        assert client.post("/trial/code", json={"email": "doc@example.com"}).status_code == 204
-        assert store.codes_sent == ["doc@example.com"]
-
-    def test_a_bad_email_is_400_with_the_reason(self, store):
-        response = client.post("/trial/code", json={"email": "nope"})
-        assert response.status_code == 400
-        assert "email" in response.json()["detail"].lower()
-
-    def test_accounts_down_is_503(self, store):
-        store.unavailable = True
-        assert client.post("/trial/code", json={"email": "doc@example.com"}).status_code == 503
-
-    def test_verify_returns_a_session(self, store):
-        response = client.post("/auth/verify", json={"email": "doc@example.com", "code": "123456"})
-        assert response.status_code == 200
-        assert response.json()["access_token"] == "at-trial"
-
-    def test_a_wrong_code_is_401(self, store):
-        response = client.post("/auth/verify", json={"email": "doc@example.com", "code": "000000"})
-        assert response.status_code == 401
-
     def test_login_and_refresh(self, store):
         login = client.post("/auth/login", json={"login": "drtan", "password": "correct-horse"})
         assert login.status_code == 200
@@ -497,11 +449,9 @@ class TestSessions:
 
 
 class TestAccount:
-    def test_a_trial_user_sees_their_count(self, store):
-        store.uses[("u-trial", "map")] = 2
-        body = client.get("/account", headers=bearer("at-trial")).json()
-        assert body == {"email": "trial@example.com", "username": None, "paid": False,
-                        "trial_used": 2, "trial_limit": TRIAL_FORM_LIMIT}
+    def test_an_account_with_no_subscription_is_not_paid(self, store):
+        body = client.get("/account", headers=bearer("at-unpaid")).json()
+        assert body == {"email": "unpaid@example.com", "username": None, "paid": False}
 
     def test_a_paid_user_is_paid_and_gets_no_key(self, store, stripe):
         body = client.get("/account", headers=bearer("at-paid")).json()
@@ -559,20 +509,14 @@ class TestCreate:
 
 class TestMasterAccess:
     def test_the_owner_maps_without_limit_or_stripe(self, gate, stub_rows):
-        for _ in range(TRIAL_FORM_LIMIT + 3):
+        for _ in range(3):
             response = map_form("at-owner")
             assert response.status_code == 200
-            assert "X-Trial-Used" not in response.headers
         assert gate.claims == []
 
     def test_the_owner_account_is_paid(self, store):
         body = client.get("/account", headers=bearer("at-owner")).json()
         assert body["paid"] is True
-
-    def test_a_trial_account_is_still_counted(self, gate, stub_rows):
-        for _ in range(TRIAL_FORM_LIMIT):
-            assert map_form("at-trial").status_code == 200
-        assert map_form("at-trial").status_code == 402
 
 
 # ---------------------------------------------------------------------------
@@ -598,8 +542,8 @@ def test_details_need_a_session(store):
         assert client.put("/account/details", json=DETAILS, headers=headers).status_code == 401
 
 
-def test_a_trial_session_has_no_account_to_keep_details_on(store):
-    assert client.put("/account/details", json=DETAILS, headers=bearer("at-trial")).status_code == 403
+def test_an_unpaid_session_has_no_account_to_keep_details_on(store):
+    assert client.put("/account/details", json=DETAILS, headers=bearer("at-unpaid")).status_code == 403
 
 
 def test_a_missing_detail_is_named_and_never_quoted(store):
