@@ -1,84 +1,80 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import TrialPage from "./Trial";
 
-function status(used: number) {
-  vi.spyOn(globalThis, "fetch").mockImplementation(() =>
-    Promise.resolve(
-      new Response(JSON.stringify({ used, limit: 3 }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      }),
-    ),
-  );
-}
-
-afterEach(() => vi.restoreAllMocks());
-
-test("the real panel, alone, with the forms left", async () => {
-  status(1);
-  render(<TrialPage />);
-  expect((await screen.findByText(/2/, { selector: ".trial-count strong" })).textContent).toBe("2");
-  expect(screen.getByTitle("BreezeFill panel").getAttribute("src")).toBe("/ext/panel/panel.html");
-  expect(screen.queryByTitle("Sample claim portal")).toBeNull();
-  expect(screen.queryByRole("dialog")).toBeNull();
-});
-
-test("on the free trial, the insurer-website option is for subscribers only", async () => {
-  status(0);
-  render(<TrialPage />);
-  await screen.findByText(/3/, { selector: ".trial-count strong" });
-  act(() => window.__breezefillTrial!.install());
-  expect(screen.getByRole("heading", { name: /available after you subscribe/i })).toBeDefined();
-  expect(screen.getAllByRole("link", { name: /^subscribe$/i }).length).toBe(2);
-  expect(screen.queryByRole("link", { name: /download breezefill/i })).toBeNull();
-});
-
-test("the third form counts but does not end the trial mid-fill; a refusal does", async () => {
-  status(2);
-  render(<TrialPage />);
-  await screen.findByText(/1/, { selector: ".trial-count strong" });
-  act(() => window.__breezefillTrial!.counted(3));
-  expect(screen.queryByRole("dialog")).toBeNull();
-  act(() => window.__breezefillTrial!.exhausted());
-  expect(screen.getByRole("dialog").textContent).toMatch(/that was your free trial/i);
-});
-
-test("arriving with no forms left shows the end of the trial", async () => {
-  status(3);
-  render(<TrialPage />);
-  expect((await screen.findByRole("dialog")).textContent).toMatch(/subscribe/i);
-});
-
-test("signed in with master access, the trial is unlimited and never ends", async () => {
-  const data = new Map<string, string>([
-    [
-      "breezefill.session",
-      JSON.stringify({ access_token: "at", refresh_token: "rt", expires_at: Date.now() + 3_600_000 }),
-    ],
-  ]);
+/** A browser holding `saved`, and a server that answers every call the same. */
+function setup(saved: Record<string, string>, status: number, body: unknown = null) {
+  const data = new Map(Object.entries(saved));
   vi.stubGlobal("localStorage", {
     getItem: (k: string) => data.get(k) ?? null,
     setItem: (k: string, v: string) => void data.set(k, v),
     removeItem: (k: string) => void data.delete(k),
-    clear: () => data.clear(),
   });
-  vi.spyOn(globalThis, "fetch").mockImplementation((input) =>
+  vi.spyOn(globalThis, "fetch").mockImplementation(() =>
     Promise.resolve(
-      new Response(
-        JSON.stringify(
-          String(input).endsWith("/account")
-            ? { email: "owner@example.com", username: "owner", paid: true, trial_used: 0, trial_limit: 3 }
-            : { used: 3, limit: 3 },
-        ),
-        { status: 200, headers: { "Content-Type": "application/json" } },
-      ),
+      new Response(body === null ? null : JSON.stringify(body), {
+        status,
+        headers: { "Content-Type": "application/json" },
+      }),
     ),
+  );
+  return data;
+}
+
+const CODE = { "breezefill.demo": "7K4M-Q2XP" };
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+test("with no code, the gate and not the panel; the right code opens the panel", async () => {
+  setup({}, 204);
+  render(<TrialPage />);
+  const box = await screen.findByLabelText(/demo code/i);
+  expect(screen.queryByTitle("BreezeFill panel")).toBeNull();
+  fireEvent.change(box, { target: { value: "7K4M-Q2XP" } });
+  fireEvent.click(screen.getByRole("button", { name: /open the demo/i }));
+  expect((await screen.findByTitle("BreezeFill panel")).getAttribute("src")).toBe("/ext/panel/panel.html");
+});
+
+test("coming back with a saved code goes straight to the panel, with no count and no push to pay", async () => {
+  setup(CODE, 204);
+  render(<TrialPage />);
+  expect(await screen.findByTitle("BreezeFill panel")).toBeDefined();
+  expect(document.body.textContent).not.toMatch(/subscribe|forms left|trial/i);
+});
+
+test("a saved code that has ended says so at the gate", async () => {
+  const data = setup(CODE, 403, { detail: { code: "demo_code", message: "This demo code has expired." } });
+  render(<TrialPage />);
+  expect((await screen.findByRole("alert")).textContent).toMatch(/expired/i);
+  expect(screen.queryByTitle("BreezeFill panel")).toBeNull();
+  expect(data.has("breezefill.demo")).toBe(false);
+});
+
+test("in the demo, the insurer-website option explains itself and leads back", async () => {
+  setup(CODE, 204);
+  render(<TrialPage />);
+  await screen.findByTitle("BreezeFill panel");
+  act(() => window.__breezefillTrial!.install());
+  expect(screen.getByRole("heading", { name: /happens in chrome/i })).toBeDefined();
+  expect(screen.queryByRole("link", { name: /download breezefill/i })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /back to the panel/i }));
+  expect(screen.queryByRole("heading", { name: /happens in chrome/i })).toBeNull();
+});
+
+test("a subscriber signed in needs no code", async () => {
+  setup(
+    {
+      "breezefill.session": JSON.stringify({
+        access_token: "at", refresh_token: "rt", expires_at: Date.now() + 3_600_000,
+      }),
+    },
+    200,
+    { email: "owner@example.com", username: "owner", paid: true },
   );
   render(<TrialPage />);
   expect(await screen.findByText(/unlimited/i)).toBeDefined();
   expect(await window.__breezefillTrial!.token!()).toBe("at");
-  act(() => window.__breezefillTrial!.exhausted());
-  expect(screen.queryByRole("dialog")).toBeNull();
-  vi.unstubAllGlobals();
 });
