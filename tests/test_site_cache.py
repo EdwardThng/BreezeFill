@@ -100,7 +100,7 @@ def test_the_site_s_screens_are_served_at_real_paths(tmp_path: Path) -> None:
 def test_each_landing_section_has_a_path_under_product(tmp_path: Path) -> None:
     # /product/how replaced /#how on 2026-12-04. Same page; React scrolls.
     client = _site(tmp_path)
-    for section in ("how", "privacy", "pricing", "faq"):
+    for section in ("how", "privacy", "try", "pricing", "faq"):
         response = client.get(f"/product/{section}")
         assert response.status_code == 200, section
         assert "<script" in response.text, section
