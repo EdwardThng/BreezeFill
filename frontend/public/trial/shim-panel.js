@@ -1,5 +1,5 @@
 /*
- * The free trial's stand-in for Chrome, loaded into the REAL extension panel
+ * The demo's stand-in for Chrome, loaded into the REAL extension panel
  * (dist/ext/panel/panel.html, copied by vite.config.ts) when it runs inside
  * breezefill.com/try instead of Chrome's side panel.
  *
@@ -11,9 +11,9 @@
  *                      Chrome: that route needs the insurer's own page, which
  *                      only the installed extension can reach
  *   tabs.create      -> the host page navigates (the panel's PDF route)
- *   storage.local    -> memory only; nothing about the trial reaches disk
+ *   storage.local    -> memory only; nothing about the claim reaches disk
  *   fetch            -> api.breezefill.com becomes this site, and
- *                       a subscriber signed in on the site is not counted
+ *                       a subscriber signed in on the site is recognised
  */
 (function () {
   "use strict";
@@ -30,23 +30,12 @@
     var token = null;
     if (path === "/map-redacted") {
       // Signed in on the site with a subscription or master access: the host
-      // hands over that session, and the mapping is not counted.
+      // hands over that session.
       if (bus && bus.token && !headers.has("Authorization")) token = bus.token();
     }
     return Promise.resolve(token).then(function (value) {
       if (value) headers.set("Authorization", "Bearer " + value);
       return realFetch(url, Object.assign({}, init, { headers: headers }));
-    }).then(function (res) {
-      if (bus) {
-        var used = res.headers.get("X-Trial-Used");
-        if (used) bus.counted(Number(used));
-        if (res.status === 402) {
-          res.clone().json().then(function (body) {
-            if (body && body.detail && body.detail.code === "trial_exhausted") bus.exhausted();
-          }, function () {});
-        }
-      }
-      return res;
     });
   };
 
@@ -103,7 +92,7 @@
         return Promise.resolve([]);
       },
       sendMessage: function () {
-        return Promise.reject(new Error("no insurer page in the trial"));
+        return Promise.reject(new Error("no insurer page in the demo"));
       },
       create: function (opts) {
         if (bus) bus.openUrl(opts && opts.url);
@@ -112,7 +101,7 @@
     },
     scripting: {
       executeScript: function () {
-        return Promise.reject(new Error("no insurer page in the trial"));
+        return Promise.reject(new Error("no insurer page in the demo"));
       },
     },
   };
