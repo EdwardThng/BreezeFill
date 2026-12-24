@@ -71,18 +71,8 @@ export const DEMO_VIDEO = "";
 /** A still shown under the video before it plays. Optional. */
 export const DEMO_VIDEO_POSTER = "";
 
-/**
- * Where the Subscribe button sends a doctor.
- *
- * A Stripe Payment Link, set at build time the way `VITE_API_URL` is, so the
- * link can be created, replaced or repriced in the Stripe dashboard without a
- * code change. Until it is set the button points at the pricing section
- * itself, which is inert rather than broken — a dead `href` on the one control
- * that takes money is worse than a button that visibly does nothing yet.
- */
-export function subscribeUrl(): string {
-  return (import.meta.env.VITE_STRIPE_PAYMENT_LINK as string | undefined) || "";
-}
-
 /** 259.99 SGD/month (was 200 until 2026-12-04), stated once so the page and the tests cannot drift apart. The charge itself is the Stripe price STRIPE_PRICE_ID names — change both. */
 export const PRICE = { amount: "259.99", currency: "SGD", period: "month" };
+
+/** Where "Talk to us" writes to: the site's one public mailbox. */
+export const CONTACT_EMAIL = "privacy@breezefill.com";
