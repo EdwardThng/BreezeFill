@@ -11,6 +11,8 @@ import type { PatientInput, UploadedForm } from "./types";
 import "./claimflow.css";
 
 interface Props {
+  /** Where the logo leads; see Brand. */
+  home?: string;
   onSubmit: (
     formId: string,
     patient: PatientInput,
@@ -174,7 +176,21 @@ const prefersReducedMotion = () =>
   typeof window.matchMedia === "function" &&
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export default function PatientForm({ onSubmit, busy = false, error = null, initial, onDraft }: Props) {
+/**
+ * The logo, leading to `home` when there is one. Only a form that is being
+ * saved gets one: a demo's notes are not kept, so a stray click would lose them.
+ */
+export function Brand({ home }: { home?: string }) {
+  const mark = (
+    <>
+      <Logo />
+      <span>BreezeFill</span>
+    </>
+  );
+  return home ? <a href={home}>{mark}</a> : mark;
+}
+
+export default function PatientForm({ onSubmit, busy = false, error = null, initial, onDraft, home }: Props) {
   const was = initial?.input;
   const [index, setIndex] = useState(was?.screen ?? 0);
   const [phase, setPhase] = useState<"idle" | "exit" | "enter">("idle");
@@ -666,11 +682,8 @@ export default function PatientForm({ onSubmit, busy = false, error = null, init
         <div className="tf-progress-rest" />
       </div>
 
-      {/* Not a link: a demo's notes are not saved, so a stray click would lose
-          them. The reference's logo is not a link either. */}
       <header className="tf-header">
-        <Logo />
-        <span>BreezeFill</span>
+        <Brand home={home} />
       </header>
 
       {/* Mirrors the logo on the right, on the same line: how far along, and
