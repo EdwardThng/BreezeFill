@@ -63,6 +63,45 @@ test.each(["/", "/product/pricing", "/signin", "/try"])("signed in, %s opens the
   expect(document.body.textContent).not.toMatch(/extension|download/i);
 });
 
+const signInForPanel = async (chrome: unknown) => {
+  vi.stubGlobal("chrome", chrome);
+  const posts: [string, string | null][] = [];
+  let n = 0;
+  vi.mocked(globalThis.fetch).mockImplementation(async (input, init) => {
+    const url = String(input).replace(/^https?:\/\/[^/]+/, "");
+    posts.push([url, new Headers(init?.headers).get("Authorization")]);
+    if (url === "/auth/logout") return new Response(null, { status: 204 });
+    n += 1;
+    return new Response(JSON.stringify({ access_token: `at-${n}`, refresh_token: `rt-${n}`, expires_in: 3600 }));
+  });
+  const user = userEvent.setup();
+  // Signed in on the site already, and the form is still shown: the extension
+  // needs a sign-in of its own.
+  at("/signin?for=extension");
+  await user.type(screen.getByLabelText("Username or email"), "drtan");
+  await user.type(screen.getByLabelText("Password"), "correct-horse");
+  await user.click(screen.getByRole("button", { name: "Sign in" }));
+  return posts;
+};
+
+test("signing in for the extension gives the panel a session of its own, never the password", async () => {
+  const sent = vi.fn((_id: string, _message: unknown, reply: (r: unknown) => void) => reply({ signedIn: true }));
+  const posts = await signInForPanel({ runtime: { sendMessage: sent } });
+  expect(await screen.findByRole("heading", { name: "The extension is ready" })).toBeDefined();
+  expect(sent.mock.calls[0].slice(0, 2)).toEqual([
+    STORE_ID,
+    { type: "signed-in", session: { access_token: "at-2", refresh_token: "rt-2", expires_in: 3600 } },
+  ]);
+  expect(JSON.parse(storage.get("breezefill.session")!).refresh_token).toBe("rt-1");
+  expect(posts.map(([url]) => url)).toEqual(["/auth/login", "/auth/login"]);
+});
+
+test("a panel that doesn't answer is reported, and its unused session ended", async () => {
+  const posts = await signInForPanel(undefined);
+  expect(await screen.findByRole("heading", { name: "The extension isn't signed in yet" })).toBeDefined();
+  expect(posts[posts.length - 1]).toEqual(["/auth/logout", "Bearer at-2"]);
+});
+
 test("signed out, the landing page is still the landing page", () => {
   storage.clear();
   at("/");

@@ -646,7 +646,7 @@ details.signin {
   margin: 0 16px 16px;
 }
 
-#signin-form,
+#signin-ask,
 #signin-done {
   display: flex;
   flex-direction: column;
@@ -654,12 +654,12 @@ details.signin {
   margin-top: 12px;
 }
 
-#signin-form[hidden],
+#signin-ask[hidden],
 #signin-done[hidden] {
   display: none;
 }
 
-#signin-form .back,
+#signin-ask .back,
 #signin-done .back {
   margin: 0;
 }

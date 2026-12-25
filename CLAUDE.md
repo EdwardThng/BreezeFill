@@ -92,8 +92,9 @@ constrain what you may do. The history and the reasoning behind them live in
   every route that spends money on the model: a live subscription's session is
   never counted, `X-Demo-Code` spends one of that code's forms, neither is 401,
   and so is a dead session. The
-  licence key is gone; the extension signs in with the account's email and
-  password.
+  licence key is gone. The extension never takes a password (2026-12-26, the
+  owner's call): its Sign in opens `/signin?for=extension`, and the site hands
+  the waiting panel a session of its own.
   **`doctor_details` joined it on 2026-12-23, the owner's call**
   (`004_doctor_details.sql`): the doctor's own name, MCR number, clinic name,
   address, phone and an OPTIONAL e-signature, asked one per screen after paying

@@ -2127,15 +2127,17 @@ function toggleNote() {
 // Signing in
 // ---------------------------------------------------------------------------
 //
-// With the email and password of the doctor's BreezeFill account (2026-12-24;
-// it replaced a licence key they had to paste).
+// On breezefill.com, in a tab of its own, and never in here (2026-12-26, the
+// owner's call): no password is typed into the extension. Once the doctor has
+// signed in there, the site hands this panel a session made for it alone. It is
+// not the site's own session: renewing one spends it, so a shared one would
+// have each end signing the other out.
 //
 // `chrome.storage.local` exists in this extension for ONE string, and the rule
 // is worth stating where somebody would come to add a second: the ban on
 // storage was never about disk in the abstract, it was about the consultation
 // note. A doctor cannot sign in again between every patient, and the token
-// that saves them from it names a doctor, never a patient. The password is
-// sent once and kept nowhere.
+// that saves them from it names a doctor, never a patient.
 //
 // So: this is the only writer, and it writes one key. If anything else ever
 // needs to survive a panel close, it does not belong here — it belongs in a
@@ -2237,34 +2239,36 @@ function revealSignIn() {
  */
 function showSignIn() {
   const signedIn = Boolean(state.session);
-  $("signin-form").hidden = signedIn;
+  $("signin-ask").hidden = signedIn;
   $("signin-done").hidden = !signedIn;
   $("signin-open").textContent = signedIn ? "Your account" : "Already subscribed? Sign in";
 }
 
-async function onSignIn(event) {
-  event.preventDefault();
-  const status = $("signin-status");
-  const login = $("signin-login").value.trim();
-  const password = $("signin-password").value;
-  if (!login || !password) return;
-  $("signin-submit").disabled = true;
-  setStatus(status, "Signing in…", "busy");
-  try {
-    const response = await postAuth("/auth/login", { login, password });
-    if (response.status === 401) {
-      setStatus(status, "Wrong username, email or password.", "error");
-      return;
-    }
-    if (!response.ok) throw new Error();
-    await adoptSession(await response.json());
-    $("signin-password").value = "";
-    setStatus(status, "", "");
-  } catch {
-    setStatus(status, "Could not sign in just now. Try again in a minute.", "error");
-  } finally {
-    $("signin-submit").disabled = false;
-  }
+/** True from the click on Sign in until a session arrives. */
+let signInAsked = false;
+
+/** Opens the site's sign-in page; "for=extension" is what sends a session back. */
+function askSignIn() {
+  signInAsked = true;
+  revealSignIn();
+  setStatus($("signin-status"), "Sign in on the tab that just opened. This panel updates by itself.", "busy");
+  chrome.tabs?.create?.({ url: `${SITE_URL}/signin?for=extension` });
+}
+
+/**
+ * The site's answer to askSignIn. Taken from breezefill.com only, and only by
+ * a panel that asked, once: a session nobody here asked for could be somebody
+ * else's account. Listened for here rather than in background.js so that
+ * keepSession stays the one writer.
+ */
+function onSiteMessage(message, sender, reply) {
+  const session = message?.type === "signed-in" ? message.session : null;
+  if (sender.origin !== SITE_URL || !signInAsked) return undefined;
+  if (!session?.access_token || !session.refresh_token) return undefined;
+  signInAsked = false;
+  setStatus($("signin-status"), "");
+  adoptSession(session).then(() => reply({ signedIn: true }));
+  return true; // Keeps the channel open for the reply.
 }
 
 async function onSignOut() {
@@ -2627,11 +2631,8 @@ document.querySelector(".head")?.addEventListener("click", (event) => {
 });
 
 $("api-base").value = DEFAULT_API_BASE;
-$("signin-form").addEventListener("submit", onSignIn);
+$("signin-go").addEventListener("click", askSignIn);
 $("signout").addEventListener("click", onSignOut);
-$("signin-forgot").addEventListener("click", () => {
-  chrome.tabs?.create?.({ url: `${SITE_URL}/signin` });
-});
 loadSession();
 $("api-base").addEventListener("change", () => loadForms().then(detectForm));
 $("paste").addEventListener("input", scheduleParse);
@@ -2683,9 +2684,9 @@ function chooseRoute(kind) {
 $("route-portal").addEventListener("click", () => chooseRoute("portal"));
 // The way to sign in before a refusal brings it out.
 $("signin-open").addEventListener("click", () => {
-  revealSignIn();
+  if (state.session) revealSignIn();
+  else askSignIn();
   $("signin-box").scrollIntoView?.({ block: "nearest" });
-  if (!state.session) $("signin-login").focus();
 });
 $("route-pdf").addEventListener("click", () => chooseRoute("pdf"));
 
@@ -2774,6 +2775,10 @@ if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.onMessage)
     // Nothing is sent back, so the channel must not be held open.
     return undefined;
   });
+}
+
+if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.onMessageExternal) {
+  chrome.runtime.onMessageExternal.addListener(onSiteMessage);
 }
 
 updateFound();

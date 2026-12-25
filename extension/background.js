@@ -76,8 +76,10 @@ chrome.action.onClicked.addListener((tab) => {
  * This grants NO access to any page: the doctor still clicks the icon on the
  * insurer's tab, which keeps this same panel and whatever is typed in it.
  *
- * The message is a request to open and nothing more. Never accept a note, a
- * demographic or a token through here, and never answer with one.
+ * The message is a request to open and nothing more. The one other message the
+ * site may send is the session for a sign-in the panel asked for, and the panel
+ * takes that itself (panel.js, onSiteMessage). Never accept a note or a
+ * demographic from the site, and never answer it with one.
  */
 chrome.runtime.onMessageExternal.addListener((message, sender, reply) => {
   if (sender.origin !== "https://breezefill.com" || !sender.tab) return false;

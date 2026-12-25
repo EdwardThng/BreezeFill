@@ -1285,3 +1285,16 @@ the same panel. Skipping that icon click would take standing access to every
 website, so it stays. `manifest.json` carries the store item's public `key` so a
 copy installed by hand has the id the site messages; a copy installed before
 this has another id and must be installed again.
+
+**Signing in happens on the site, never in the extension (2026-12-26, the
+owner's call).** The panel's Sign in opens `/signin?for=extension` in a new tab;
+after the doctor signs in there the site sends the panel a session over the same
+`externally_connectable` door. This widens the rule above ("no token goes
+through it") by exactly one message: the panel takes a session only from
+breezefill.com, only after its own Sign in was clicked, and once. The session is
+a second `/auth/login`, not a copy of the site's: refresh tokens are spent on
+use, so two holders of one would sign each other out. That is also why a doctor
+already signed in on the site is asked for the password again. The panel listens
+itself rather than through the worker, so `keepSession` is still the only thing
+that writes to `chrome.storage`, and the panel stays loaded, notes and all,
+while the sign-in tab is in front (tried in Chromium 159).

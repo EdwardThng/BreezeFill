@@ -466,30 +466,15 @@
       Signing in, with the BreezeFill account. Kept out of the way (the owner's
       call, 2026-12-04: the panel should be as simple as it can be): it comes
       out from the link on the first step, or when the server refuses a
-      mapping, because the doctor must then have somewhere to sign in.
+      mapping, because the doctor must then have somewhere to sign in. That is
+      breezefill.com, in a new tab: no password is typed in here.
     -->
     <details class="signin" id="signin-box" hidden>
       <summary>Your BreezeFill account</summary>
-      <form id="signin-form">
-        <label class="field">
-          <span>Email or username</span>
-          <input
-            id="signin-login"
-            type="text"
-            autocomplete="username"
-            autocapitalize="off"
-            spellcheck="false"
-            required
-          />
-        </label>
-        <label class="field">
-          <span>Password</span>
-          <input id="signin-password" type="password" autocomplete="current-password" required />
-        </label>
-        <button id="signin-submit" class="primary" type="submit">Sign in</button>
+      <div id="signin-ask">
+        <button id="signin-go" class="primary" type="button">Sign in on breezefill.com</button>
         <p class="status" id="signin-status" role="status"></p>
-        <button id="signin-forgot" class="back" type="button">Forgot your password?</button>
-      </form>
+      </div>
       <div id="signin-done" hidden>
         <p class="note">Signed in on this computer.</p>
         <button id="signout" class="back" type="button">Sign out</button>

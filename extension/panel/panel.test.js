@@ -74,6 +74,9 @@ const PARSED = {
 let routes;
 /** What the injected script answers, per action. */
 let page;
+/** Its handler for messages from breezefill.com (chrome.runtime.onMessageExternal). */
+let siteListener;
+
 /** The panel's chrome.runtime.onMessage handler, once it registers one. */
 let pageListener;
 
@@ -154,6 +157,11 @@ function loadPanel() {
       onMessage: {
         addListener: vi.fn((fn) => {
           pageListener = fn;
+        }),
+      },
+      onMessageExternal: {
+        addListener: vi.fn((fn) => {
+          siteListener = fn;
         }),
       },
     },
@@ -3441,7 +3449,8 @@ describe("the screen where answers are checked", () => {
 });
 
 /**
- * Signing in, with the email and password of the doctor's BreezeFill account.
+ * Signing in, which happens on breezefill.com in a tab of its own; the site then
+ * hands this panel a session. No password is ever typed in the extension.
  *
  * chrome.storage holds one string, the token that keeps them signed in. The
  * tests that matter keep it that way: never the password, never the note.
@@ -3463,14 +3472,18 @@ describe("signing in", () => {
   };
   const signIn = async () => {
     $("signin-open").click();
-    $("signin-login").value = " drtan ";
-    $("signin-password").value = "correct-horse";
-    $("signin-form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    const reply = fromSite();
     await settleLoad();
+    return reply;
+  };
+  /** What breezefill.com sends once the doctor has signed in there. */
+  const fromSite = (message = { type: "signed-in", session: session(1) }, origin = "https://breezefill.com") => {
+    const reply = vi.fn();
+    siteListener(message, { origin, tab: { id: 9 } }, reply);
+    return reply;
   };
 
   beforeEach(() => {
-    routes["/auth/login"] = () => respond(session(1));
     routes["/auth/refresh"] = () => respond(session(2));
     routes["/auth/logout"] = () => respond(null, true, 204);
   });
@@ -3485,13 +3498,26 @@ describe("signing in", () => {
     expect("licence" in storageBacking).toBe(false);
   });
 
-  test("email or username and password sign in, and mapping carries the session", async () => {
+  test("signing in opens the site's sign-in page, and asks for nothing here", async () => {
+    loadPanel();
+    await settleLoad();
+    $("signin-open").click();
+    expect(chrome.tabs.create).toHaveBeenCalledWith({ url: "https://breezefill.com/signin?for=extension" });
+    expect(document.querySelector("input[type=password]")).toBeNull();
+    expect($("signin-status").textContent).toMatch(/tab that just opened/i);
+    // The refusal that brings the box out has the same way in.
+    chrome.tabs.create.mockClear();
+    $("signin-go").click();
+    expect(chrome.tabs.create).toHaveBeenCalledTimes(1);
+  });
+
+  test("the site's sign-in reaches the panel, and mapping carries the session", async () => {
     const panel = loadPanel();
     await settleLoad();
     expect($("signin-box").hidden).toBe(true);
-    await signIn();
-    expect(JSON.parse(calls("/auth/login")[0][1].body)).toEqual({ login: "drtan", password: "correct-horse" });
-    expect($("signin-form").hidden).toBe(true);
+    const reply = await signIn();
+    expect(reply).toHaveBeenCalledWith({ signedIn: true });
+    expect($("signin-ask").hidden).toBe(true);
     expect($("signin-done").hidden).toBe(false);
 
     claim();
@@ -3499,21 +3525,20 @@ describe("signing in", () => {
     expect(sent("/map-redacted")).toEqual(["Bearer at-1"]);
   });
 
-  test("the password is never kept, and only the token reaches the disk", async () => {
+  test("only the token reaches the disk", async () => {
     const panel = loadPanel();
     await settleLoad();
     await signIn();
     claim();
     await panel.onMap();
     await settle();
-    expect($("signin-password").value).toBe("");
     expect(storageBacking).toEqual({ session: "rt-1" });
     for (const write of storageWrites) {
       expect(Object.keys(write)).toHaveLength(1);
       expect(Object.keys(write)[0]).toMatch(/^(session|removed)$/);
     }
     const written = JSON.stringify(storageWrites);
-    for (const never of ["correct-horse", "drtan", "Chua Beng Huat", "S7211043C", "Ward class"]) {
+    for (const never of ["at-1", "Chua Beng Huat", "S7211043C", "Ward class"]) {
       expect(written).not.toContain(never);
     }
   });
@@ -3540,14 +3565,23 @@ describe("signing in", () => {
     expect(JSON.parse(calls("/auth/refresh")[0][1].body)).toEqual({ refresh_token: "rt-other-window" });
   });
 
-  test("a wrong password says so and keeps nothing", async () => {
-    routes["/auth/login"] = () => respond({ detail: "x" }, false, 401);
+  test("a session is taken only from breezefill.com, and only while one was asked for", async () => {
     loadPanel();
     await settleLoad();
-    await signIn();
-    expect($("signin-status").textContent).toMatch(/wrong/i);
-    expect($("signin-form").hidden).toBe(false);
+    expect(fromSite()).not.toHaveBeenCalled(); // nobody clicked Sign in
+    $("signin-open").click();
+    expect(fromSite(undefined, "https://example.com")).not.toHaveBeenCalled();
+    expect(fromSite({ type: "signed-in" })).not.toHaveBeenCalled();
+    expect(fromSite({ type: "open-panel" })).not.toHaveBeenCalled();
+    await settleLoad();
     expect(storageBacking).toEqual({});
+    // The one that was asked for is taken, once.
+    const reply = fromSite();
+    await settleLoad();
+    expect(reply).toHaveBeenCalledWith({ signedIn: true });
+    expect(fromSite({ type: "signed-in", session: session(7) })).not.toHaveBeenCalled();
+    await settleLoad();
+    expect(storageBacking).toEqual({ session: "rt-1" });
   });
 
   test("signed out, a mapping carries no credential at all", async () => {
@@ -3560,7 +3594,7 @@ describe("signing in", () => {
     expect(calls("/auth/refresh")).toHaveLength(0);
   });
 
-  test("a session the server has ended asks for the password, and sends no note", async () => {
+  test("a session the server has ended asks to sign in again, and sends no note", async () => {
     // The doctor pays, and should be told.
     storageBacking.session = "rt-dead";
     routes["/auth/refresh"] = () => respond({}, false, 401);
@@ -3571,7 +3605,7 @@ describe("signing in", () => {
     expect(calls("/map-redacted")).toHaveLength(0);
     expect($("map-status").textContent).toMatch(/sign in again/i);
     expect($("signin-box").hidden).toBe(false);
-    expect($("signin-form").hidden).toBe(false);
+    expect($("signin-ask").hidden).toBe(false);
     expect("session" in storageBacking).toBe(false);
   });
 
@@ -3607,7 +3641,7 @@ describe("signing in", () => {
     await settleLoad();
     expect(sent("/auth/logout")).toEqual(["Bearer at-1"]);
     expect(storageBacking).toEqual({});
-    expect($("signin-form").hidden).toBe(false);
+    expect($("signin-ask").hidden).toBe(false);
   });
 
   test("signed out, a refusal asks for the sign-in rather than saying one ended", async () => {

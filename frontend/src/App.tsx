@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { hasSession, InstallPage, ResetPage, SignInPage } from "./Account";
+import { hasSession, InstallPage, isForExtension, ResetPage, SignInPage } from "./Account";
 import { DetailsPage, SignUpPage } from "./Onboarding";
 import TrialPage from "./Trial";
 import ClaimApp from "./ClaimApp";
@@ -93,10 +93,12 @@ function adoptLegacyUrl(): boolean {
 /**
  * A signed-in doctor's home is their forms, not the page that sells BreezeFill
  * (2026-12-25, the owner's call), so every way to the landing page or the
- * sign-in form leads there. The demo (/try) sends subscribers on itself.
+ * sign-in form leads there. The demo (/try) sends subscribers on itself. Not
+ * when the extension asked: it needs a sign-in of its own.
  */
 function settle(path: string): string {
   const route = routeOf(path);
+  if (route === "signin" && isForExtension()) return path;
   if ((route !== "landing" && route !== "signin") || !hasSession()) return path;
   window.history.replaceState(null, "", "/my-forms");
   return "/my-forms";

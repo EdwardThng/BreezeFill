@@ -204,7 +204,7 @@ No remote code is involved. Every script injected ships inside this package.
 use this if a reviewer asks.
 
 ```
-Only https://breezefill.com can send the extension a message, and the only message accepted is a request to open the side panel, sent when the signed-in user clicks "On the insurer's website" on our site. It carries no data and grants no access to any page.
+Only https://breezefill.com can send the extension a message, and only two are accepted. One is a request to open the side panel, sent when the signed-in user clicks "On the insurer's website" on our site. The other is the user's own sign-in token, accepted only after they click Sign in in the panel and sign in on our site. Neither carries health information or grants access to any page.
 ```
 
 **`sidePanel`**
@@ -221,9 +221,9 @@ The panel holds the claim in memory only. The `storage` permission is used for e
 answered here in the same terms as the others.
 
 ```
-BreezeFill is a paid subscription. The user signs in to the panel with the email and password of their breezefill.com account, and the panel needs to remember that they are signed in so they do not have to type their password again between patients.
+BreezeFill is a paid subscription. The user signs in on breezefill.com, in a normal browser tab, and our site passes the panel a sign-in token. No password is ever typed into the extension. The panel needs to remember that they are signed in so they do not have to type their password again between patients.
 
-A sign-in token is the only thing BreezeFill writes to storage. The password is never stored, and signing out removes the token. It contains no health information. The consultation note the user pastes, the patient details read from it, and every proposed answer are all held in memory for as long as the panel is open and discarded when it closes. None of them is ever written to disk.
+A sign-in token is the only thing BreezeFill writes to storage. Signing out removes the token. It contains no health information. The consultation note the user pastes, the patient details read from it, and every proposed answer are all held in memory for as long as the panel is open and discarded when it closes. None of them is ever written to disk.
 ```
 
 ### Remote code
@@ -253,7 +253,7 @@ Tick these four:
 |---|---|---|
 | Personally identifiable information | **Yes** | Name, address, phone, ID number and date of birth are read from the pasted note |
 | Health information | **Yes** | The consultation note is clinical text |
-| **Authentication information** | **Yes** | New in 0.4.0: the user signs in to the panel with an email or username and a password |
+| **Authentication information** | **Yes** | New in 0.4.0: the user signs in on breezefill.com and the site passes the extension a sign-in token; the extension never sees the password |
 | **Website content** | **Yes** | The question labels on the claim form are sent so the answers can be matched to the right fields |
 
 Leave unticked: personal communications, financial

@@ -6,6 +6,7 @@ import {
   requestPasswordReset,
   setNewPassword,
   signIn,
+  signInExtension,
 } from "./api";
 import { DOWNLOAD_URL, STORE_READY, STORE_URL } from "./landing/config";
 import { Arrow } from "./landing/Hero";
@@ -34,6 +35,9 @@ export function go(path: string): void {
   window.history.pushState(null, "", path);
   window.dispatchEvent(new PopStateEvent("popstate"));
 }
+
+/** Whether the extension's panel sent the doctor to sign in. */
+export const isForExtension = () => new URLSearchParams(window.location.search).get("for") === "extension";
 
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -158,7 +162,14 @@ export function DemoGate({ notice = "", onOpen }: { notice?: string; onOpen: () 
 // /signin
 // ---------------------------------------------------------------------------
 
+/**
+ * With ?for=extension the panel's Sign in button opened this page, so the form
+ * is shown even to a doctor already signed in here (App.tsx), and signing in
+ * reaches the panel as well.
+ */
 export function SignInPage() {
+  const forExtension = isForExtension();
+  const [panel, setPanel] = useState<"" | "ready" | "missed">("");
   const [login, setLogin] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -172,7 +183,9 @@ export function SignInPage() {
     setError("");
     try {
       await signIn(login, password);
-      go("/my-forms");
+      if (!forExtension) return go("/my-forms");
+      setPanel((await signInExtension(login, password)) ? "ready" : "missed");
+      setPassword("");
     } catch (e) {
       setError(errorText(e));
       setBusy(false);
@@ -193,8 +206,43 @@ export function SignInPage() {
     }
   }
 
+  if (panel) {
+    return (
+      <Shell title={panel === "ready" ? "You're signed in." : "One more step."} lede={null}>
+        <div className="account-form" role="status">
+          {panel === "ready" ? (
+            <>
+              <h2>The extension is ready</h2>
+              <p>Go back to the tab with your insurer's form and carry on in the BreezeFill panel. You can close this tab.</p>
+            </>
+          ) : (
+            <>
+              <h2>The extension isn't signed in yet</h2>
+              <p>
+                You're signed in on this website, but the BreezeFill panel didn't answer. Open it from its icon at the top
+                right of Chrome, then click <strong>Sign in</strong> in the panel again.
+              </p>
+            </>
+          )}
+          <a className="account-link" href="/my-forms">
+            Go to My forms
+          </a>
+        </div>
+      </Shell>
+    );
+  }
+
   return (
-    <Shell title="Sign in." lede={<p>The same account works here and in the extension.</p>}>
+    <Shell
+      title="Sign in."
+      lede={
+        <p>
+          {forExtension
+            ? "Sign in here and the BreezeFill extension is signed in too."
+            : "The same account works here and in the extension."}
+        </p>
+      }
+    >
       {forgot ? (
         <form className="account-form" onSubmit={reset}>
           <h2>Reset your password</h2>

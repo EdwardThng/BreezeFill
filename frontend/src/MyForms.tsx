@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { go } from "./Account";
 import { type Account, clearSession, type DoctorDetails, getAccount, getDetails, SignInRequiredError, signOut } from "./api";
+import { openPanel } from "./extension";
 import { Arrow } from "./landing/Hero";
-import { STORE_ID } from "./landing/config";
 import Logo from "./landing/Logo";
 import { deleteForm, filledPdf, listForms, openVault, type SavedForm, type Vault } from "./savedForms";
 import "./myforms.css";
@@ -136,35 +136,6 @@ export default function MyForms({ accountOpen = false }: { accountOpen?: boolean
   );
 }
 
-type Extension = {
-  runtime?: {
-    lastError?: unknown;
-    sendMessage?: (id: string, message: unknown, reply: (answer?: { opened?: boolean }) => void) => void;
-  };
-};
-
-/**
- * Ask the extension to open its panel beside this page. False when it is not
- * installed, too old to listen (before extension/background.js took this
- * message), or Chrome refused. Call it straight from a click: Chrome opens the
- * panel for nothing less.
- */
-function openExtension(): Promise<boolean> {
-  return new Promise((resolve) => {
-    const runtime = (globalThis as { chrome?: Extension }).chrome?.runtime;
-    if (!runtime?.sendMessage) return resolve(false);
-    setTimeout(() => resolve(false), 2000);
-    try {
-      runtime.sendMessage(STORE_ID, { type: "open-panel" }, (answer) => {
-        void runtime.lastError; // Read, or Chrome logs it as unhandled.
-        resolve(answer?.opened === true);
-      });
-    } catch {
-      resolve(false);
-    }
-  });
-}
-
 /**
  * Where the form is decides which half of BreezeFill fills it, so it is asked
  * first, as the extension's panel does. A PDF is filled here. For a form on an
@@ -178,7 +149,7 @@ function NewForm() {
 
   const website = () => {
     setPanel("opening");
-    void openExtension().then((opened) => setPanel(opened ? "open" : "failed"));
+    void openPanel().then((opened) => setPanel(opened ? "open" : "failed"));
   };
 
   return (

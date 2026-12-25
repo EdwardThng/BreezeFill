@@ -1,3 +1,4 @@
+import { givePanelSession } from "./extension";
 import { loadPdfJs } from "./pdfReader";
 import type { ClaimResponse, FormInfo, FormLayout, UploadedForm } from "./types";
 
@@ -215,6 +216,25 @@ export async function getAccount(): Promise<Account | null> {
 export async function signIn(login: string, password: string): Promise<void> {
   const res = await ensureOk(await postJson("/auth/login", { login, password }));
   saveSession(await res.json());
+}
+
+/**
+ * Sign the extension in too, for the panel that sent the doctor here. It gets a
+ * session of its own: renewing one spends it, so sharing this site's would have
+ * each end signing the other out. False if no panel took it.
+ */
+export async function signInExtension(login: string, password: string): Promise<boolean> {
+  try {
+    const { access_token, refresh_token, expires_in }: SessionBody = await (
+      await ensureOk(await postJson("/auth/login", { login, password }))
+    ).json();
+    if (await givePanelSession({ access_token, refresh_token, expires_in })) return true;
+    // Nobody holds it, so end it.
+    await postJson("/auth/logout", {}, access_token);
+  } catch {
+    /* the doctor is told it did not reach the panel */
+  }
+  return false;
 }
 
 export async function signOut(): Promise<void> {
