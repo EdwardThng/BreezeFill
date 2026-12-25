@@ -20,6 +20,7 @@ export default function MyForms({ accountOpen = false }: { accountOpen?: boolean
   const [forms, setForms] = useState<SavedForm[] | null>(null);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
+  const [starting, setStarting] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -82,12 +83,13 @@ export default function MyForms({ accountOpen = false }: { accountOpen?: boolean
         <div className="forms-head">
           <h1>My forms</h1>
           {account?.paid ? (
-            <a className="act act-navy" href="/app?new=1">
+            <button type="button" className="act act-navy" aria-expanded={starting} onClick={() => setStarting(!starting)}>
               Fill a new form
               <Arrow />
-            </a>
+            </button>
           ) : null}
         </div>
+        {starting ? <NewForm /> : null}
         {account && !account.paid ? (
           <div className="forms-notice">
             <p>
@@ -130,6 +132,47 @@ export default function MyForms({ accountOpen = false }: { accountOpen?: boolean
         ) : null}
       </main>
     </div>
+  );
+}
+
+/**
+ * Where the form is decides which half of BreezeFill fills it, so it is asked
+ * first, as the extension's panel does. A PDF is filled here. A form on an
+ * insurer's website is filled by the extension, which a page cannot open for
+ * the doctor, so that choice says how.
+ */
+function NewForm() {
+  const [website, setWebsite] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), []);
+
+  return (
+    <section className="forms-new" aria-labelledby="new-form-title">
+      <h2 id="new-form-title" ref={heading} tabIndex={-1}>Where is the form?</h2>
+      <div className="forms-ways">
+        <button type="button" aria-expanded={website} onClick={() => setWebsite(!website)}>
+          <strong>On the insurer's website</strong>
+          <span>Fill it on their page, with the BreezeFill extension in Chrome.</span>
+        </button>
+        <a href="/app?new=1">
+          <strong>It's a PDF</strong>
+          <span>Upload the blank form here and download it filled.</span>
+        </a>
+      </div>
+      {website ? (
+        <div className="forms-website">
+          <ol>
+            <li>In Chrome on your computer, open the claim form on the insurer's website.</li>
+            <li>Click the BreezeFill icon at the top right of Chrome. If you can't see it, click the puzzle piece first.</li>
+            <li>Paste your notes in the panel that opens, and check each answer before it goes on the form.</li>
+          </ol>
+          <p>
+            Don't have the extension yet? <a href="/install">Add it to Chrome</a>
+          </p>
+          <p>Forms filled this way stay on the insurer's website and aren't saved in My forms.</p>
+        </div>
+      ) : null}
+    </section>
   );
 }
 

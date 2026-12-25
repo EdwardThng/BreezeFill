@@ -1,5 +1,5 @@
 /** The signed-in site: where a doctor lands, and the account summary. */
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import App from "./App";
@@ -105,8 +105,35 @@ test("an account with no subscription is offered one, not a new form", async () 
   account.paid = false;
   at("/");
   expect((await screen.findByRole("link", { name: "Subscribe" })).getAttribute("href")).toBe("/get");
-  expect(screen.queryByRole("link", { name: /fill a new form/i })).toBeNull();
+  expect(screen.queryByRole("button", { name: /fill a new form/i })).toBeNull();
   expect(document.body.textContent).not.toMatch(/free/i);
+});
+
+test("a new form asks where the form is before opening anything", async () => {
+  const user = userEvent.setup();
+  at("/my-forms");
+  const start = await screen.findByRole("button", { name: "Fill a new form" });
+  expect(screen.queryByRole("region", { name: "Where is the form?" })).toBeNull();
+  await user.click(start);
+  const choice = screen.getByRole("region", { name: "Where is the form?" });
+  expect(window.location.pathname).toBe("/my-forms");
+  expect(document.activeElement).toBe(within(choice).getByRole("heading", { name: "Where is the form?" }));
+  expect(within(choice).getByRole("link", { name: /it's a pdf/i }).getAttribute("href")).toBe("/app?new=1");
+  await user.click(start);
+  expect(screen.queryByRole("region", { name: "Where is the form?" })).toBeNull();
+});
+
+test("a form on the insurer's website gets the steps for the extension", async () => {
+  const user = userEvent.setup();
+  at("/my-forms");
+  await user.click(await screen.findByRole("button", { name: "Fill a new form" }));
+  const website = screen.getByRole("button", { name: /on the insurer's website/i });
+  expect(website.getAttribute("aria-expanded")).toBe("false");
+  await user.click(website);
+  expect(website.getAttribute("aria-expanded")).toBe("true");
+  expect(screen.getByText(/click the breezefill icon/i)).toBeDefined();
+  expect(screen.getByRole("link", { name: "Add it to Chrome" }).getAttribute("href")).toBe("/install");
+  expect(window.location.pathname).toBe("/my-forms");
 });
 
 test("signing out goes back to the landing page", async () => {
