@@ -9,7 +9,7 @@ export const STORE_URL = `https://chromewebstore.google.com/detail/${STORE_ID}`;
 
 /**
  * Whether the store serves a build the server accepts. It still serves 0.2.1,
- * which the server refuses, so finishing onboarding leads to /account until
+ * which the server refuses, so finishing onboarding leads to /my-forms until
  * this is true, and to /install (the store button) after. Turn it on the day
  * 0.4.0 is approved.
  */
