@@ -173,31 +173,7 @@
   line-height: 1.55;
 }
 
-.home.forms .forms-extension {
-  margin-top: 40px;
-  padding: 16px 20px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  color: var(--ink-2);
-  line-height: 1.6;
-}
-
-.home.forms .forms-extension summary {
-  color: var(--ink);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.home.forms .forms-extension p {
-  margin: 10px 0;
-}
-
-.home.forms .forms-extension ol {
-  margin: 12px 0 0;
-  padding-left: 1.3em;
-}
-
-.home.forms :is(.forms-extension, .forms-notice p, .forms-account-do) a {
+.home.forms :is(.forms-notice p, .forms-account-do) a {
   color: #1a6fb8;
   font-weight: 600;
 }
