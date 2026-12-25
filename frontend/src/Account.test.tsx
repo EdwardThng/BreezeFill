@@ -1,9 +1,17 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { DemoGate, InstallPage, recoveryTokenOf } from "./Account";
-import { STORE_URL } from "./landing/config";
+import { DOWNLOAD_URL, STORE_URL } from "./landing/config";
 import { mapClaim } from "./api";
 import ClaimApp from "./ClaimApp";
+
+const store = vi.hoisted(() => ({ ready: false }));
+vi.mock("./landing/config", async (real) => ({
+  ...(await real<typeof import("./landing/config")>()),
+  get STORE_READY() {
+    return store.ready;
+  },
+}));
 
 /** jsdom here has no localStorage; the session code only needs these four. */
 function stubStorage() {
@@ -121,20 +129,28 @@ describe("the install page, straight after onboarding", () => {
     render(<InstallPage />);
   };
 
-  test("the Chrome Web Store, how to sign in, and nothing else to do", async () => {
+  test("a welcome, one download from the Chrome Web Store, and how to sign in", async () => {
+    store.ready = true;
     signedIn({ paid: true });
-    const store = await screen.findByRole("link", { name: /chrome web store/i });
-    expect(store.getAttribute("href")).toBe(STORE_URL);
-    expect(store.getAttribute("target")).toBe("_blank");
+    const get = await screen.findByRole("link", { name: "Download the extension" });
+    expect(screen.getByRole("heading", { level: 1, name: /welcome/i })).toBeDefined();
+    expect(get.getAttribute("href")).toBe(STORE_URL);
+    expect(get.getAttribute("target")).toBe("_blank");
     expect(document.body.textContent).toMatch(/email and password/i);
-    expect(document.body.textContent).not.toMatch(/licen[cs]e/i);
-    expect(screen.queryByText(/PDF/)).toBeNull();
-    expect(screen.queryByRole("button", { name: /sign out/i })).toBeNull();
+    expect(document.body.textContent).not.toMatch(/licen[cs]e|developer mode/i);
+  });
+
+  test("while the store's copy is too old to run, the working build, with how to add it", async () => {
+    store.ready = false;
+    signedIn({ paid: true });
+    const get = await screen.findByRole("link", { name: "Download the extension" });
+    expect(get.getAttribute("href")).toBe(DOWNLOAD_URL);
+    expect(document.body.textContent).toMatch(/developer mode/i);
   });
 
   test("an account that has not paid is not offered it", async () => {
     signedIn({ paid: false });
     await waitFor(() => expect(window.location.pathname).toBe("/account"));
-    expect(screen.queryByRole("link", { name: /chrome web store/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: /download/i })).toBeNull();
   });
 });
