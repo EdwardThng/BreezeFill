@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import Logo from "./landing/Logo";
+import { Brand } from "./PatientForm";
 import NotesPane, { revealIn, type NoteDoc } from "./NotesPane";
 import type { ReviewState } from "./savedForms";
 import "./claimflow.css";
@@ -147,7 +147,10 @@ export default function FormReview({
   error = null,
   initial = null,
   onChange,
+  home,
 }: {
+  /** Where the logo leads; see Brand. */
+  home?: string;
   pages: FormPage[];
   occupied?: Record<string, string>;
   boxes: ReviewBox[];
@@ -506,8 +509,7 @@ export default function FormReview({
       <div className="fr-scroll">
         <div className="fr-top">
           <header className="tf-header fr-brand">
-            <Logo />
-            <span>BreezeFill</span>
+            <Brand home={home} />
           </header>
           <ul className="fr-legend" aria-label="What the colours mean">
             <li><i className="fr-key is-green" />Confident</li>
