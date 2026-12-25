@@ -1,13 +1,11 @@
 import { useEffect, useState } from "react";
 import {
-  type Account,
   getAccount,
   getSession,
   openDemo,
   requestPasswordReset,
   setNewPassword,
   signIn,
-  signOut,
 } from "./api";
 import { STORE_URL } from "./landing/config";
 import { Arrow } from "./landing/Hero";
@@ -18,13 +16,14 @@ import WindMark from "./landing/WindMark";
  * Accounts and the demo code, in the /get page's world: one sky tile, the
  * copy on the left, a white card on the right.
  *
- * Five screens, all small (/signup and /details are in Onboarding.tsx):
+ * Four screens, all small (/signup and /details are in Onboarding.tsx):
  *   /try      a demo code -> the demo (Trial.tsx shows this until one works)
  *   /signin   username or email + password, and a forgotten-password form
- *   /account  who is signed in, and whether they have paid
- *             (their saved forms are at /my-forms, MyForms.tsx)
  *   /install  straight after onboarding: the extension
  *   /reset    the new-password form the reset email links to
+ *
+ * Signed in, a doctor is on the dashboard instead (/my-forms and /account,
+ * MyForms.tsx).
  *
  * What these screens store is about the doctor, never a patient: see
  * docs/decisions/system-design-open.md (2026-12-19).
@@ -173,8 +172,7 @@ export function SignInPage() {
     setError("");
     try {
       await signIn(login, password);
-      const account = await getAccount().catch(() => null);
-      go(account?.paid && account.saves_forms ? "/my-forms" : "/account");
+      go("/my-forms");
     } catch (e) {
       setError(errorText(e));
       setBusy(false);
@@ -246,119 +244,18 @@ export function SignInPage() {
           <button type="button" className="account-link" onClick={() => setForgot(true)}>
             Forgot your password?
           </button>
-          <p className="get-note">
-            New here? <a href="/get">Subscribe</a> or{" "}
-            <a href="/try">use a demo code</a>.
-          </p>
+          <div className="account-new">
+            <p>New to BreezeFill?</p>
+            <a className="act act-sky" href="/get">
+              Create an account
+              <Arrow />
+            </a>
+            <p className="get-note">
+              Or <a href="/try">try the demo</a> with a code.
+            </p>
+          </div>
         </form>
       )}
-    </Shell>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// /account
-// ---------------------------------------------------------------------------
-
-export function AccountPage() {
-  const [account, setAccount] = useState<Account | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    let live = true;
-    getAccount()
-      .then((found) => {
-        if (!live) return;
-        if (!found) go("/signin");
-        else setAccount(found);
-      })
-      .catch((e) => live && setError(errorText(e)))
-      .finally(() => live && setLoading(false));
-    return () => {
-      live = false;
-    };
-  }, []);
-
-  async function leave() {
-    await signOut();
-    go("/");
-  }
-
-  if (loading || (!account && !error)) {
-    return (
-      <Shell title="Your account." lede={null}>
-        <p className="get-note">Loading…</p>
-      </Shell>
-    );
-  }
-
-  if (!account) {
-    return (
-      <Shell title="Your account." lede={null}>
-        <div className="account-form">
-          <p className="get-error">{error}</p>
-          <a className="act act-navy" href="/signin">
-            Sign in
-            <Arrow />
-          </a>
-        </div>
-      </Shell>
-    );
-  }
-
-  return (
-    <Shell
-      title={account.username ? `Hello, ${account.username}.` : "Your account."}
-      lede={<p>{account.email}</p>}
-    >
-      <div className="account-form">
-        {account.paid ? (
-          <>
-            <h2>Your subscription is active</h2>
-            <p>
-              In the BreezeFill extension, sign in with this same email and
-              password.
-            </p>
-            <a className="act act-navy" href="/app">
-              Fill a PDF form
-              <Arrow />
-            </a>
-            {account.saves_forms ? (
-              <p className="get-note">
-                <a href="/my-forms">My forms</a>, unfinished and finished
-              </p>
-            ) : null}
-            <p className="get-note">
-              <a href="/details">Your clinic details and signature</a>, used on
-              PDF forms
-            </p>
-            <p className="get-note">
-              Need the extension? <a href="/get">Install BreezeFill</a>
-            </p>
-          </>
-        ) : (
-          <>
-            <h2>No active subscription</h2>
-            <p>Subscribe to use BreezeFill here and in the Chrome extension.</p>
-            <a className="act act-navy" href="/get">
-              Subscribe
-              <Arrow />
-            </a>
-            {account.saves_forms ? (
-              <p className="get-note">
-                <a href="/my-forms">My forms</a> are still here to open or delete
-              </p>
-            ) : null}
-            <p className="get-note">
-              Have a demo code? <a href="/try">Open the demo</a>
-            </p>
-          </>
-        )}
-        <button type="button" className="account-link" onClick={leave}>
-          Sign out
-        </button>
-      </div>
     </Shell>
   );
 }
