@@ -314,8 +314,8 @@ export function SignInPage() {
 
 /**
  * The welcome, and one thing to do: get the extension. The only place the site
- * offers it (2026-12-25, the owner's call). The by-hand steps show only until
- * the store's copy works; see STORE_READY.
+ * offers it (2026-12-25, the owner's call). Just the button, with no steps for
+ * adding it by hand (2026-12-26, the owner's call); see STORE_READY.
  */
 export function InstallPage() {
   const [paid, setPaid] = useState(false);
@@ -348,36 +348,15 @@ export function InstallPage() {
     >
       <div className="account-form">
         {paid ? (
-          <>
-            {STORE_READY ? (
-              <a className="act act-navy" href={STORE_URL} target="_blank" rel="noopener noreferrer">
-                Download the extension
-                <Arrow />
-              </a>
-            ) : (
-              <>
-                <a className="act act-navy" href={DOWNLOAD_URL}>
-                  Download the extension
-                  <Arrow />
-                </a>
-                <ol className="install-steps">
-                  <li>Unzip the download.</li>
-                  <li>
-                    Open <code>chrome://extensions</code> and turn on{" "}
-                    <strong>Developer mode</strong>, top right.
-                  </li>
-                  <li>
-                    Click <strong>Load unpacked</strong> and choose the
-                    unzipped folder.
-                  </li>
-                </ol>
-              </>
-            )}
-            <p>
-              Then open it and sign in with <strong>the email and password you
-              just made</strong>.
-            </p>
-          </>
+          <a
+            className="act act-navy"
+            {...(STORE_READY
+              ? { href: STORE_URL, target: "_blank", rel: "noopener noreferrer" }
+              : { href: DOWNLOAD_URL })}
+          >
+            Download the extension
+            <Arrow />
+          </a>
         ) : (
           <p className={error ? "get-error" : "get-note"}>{error || "Loading…"}</p>
         )}

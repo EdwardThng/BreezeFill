@@ -10,8 +10,8 @@ export const STORE_URL = `https://chromewebstore.google.com/detail/${STORE_ID}`;
 /**
  * Whether the store serves a build the server accepts. It still serves 0.2.1
  * (checked 2026-12-25) and the server refuses anything under 0.3.0, so until
- * this is true the welcome page (/install) hands out DOWNLOAD_URL with the
- * by-hand steps, and after it, one button to STORE_URL. Turn it on the day the
+ * this is true the button on the welcome page (/install) is DOWNLOAD_URL, and
+ * after it, STORE_URL. Turn it on the day the
  * store's own page shows 0.4.0; nothing else needs changing.
  */
 export const STORE_READY: boolean = false;

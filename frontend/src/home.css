@@ -2161,39 +2161,6 @@ html:has(.home) {
   transform: none;
 }
 
-.home .install-steps {
-  display: grid;
-  gap: 10px;
-  counter-reset: install;
-  width: 100%;
-}
-
-/* A block with the number positioned, not a grid: each step mixes text,
-   <code> and <strong>, and a grid makes every one of those its own cell. */
-.home .install-steps li {
-  position: relative;
-  padding-left: 38px;
-  counter-increment: install;
-  color: var(--ink-2);
-  line-height: 1.6;
-}
-
-.home .install-steps li::before {
-  content: counter(install);
-  position: absolute;
-  top: 0;
-  left: 0;
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: var(--sky-tint);
-  color: var(--link-blue);
-  font-weight: 700;
-  font-size: 0.8rem;
-}
-
 .home.get code {
   padding: 1px 5px;
   border-radius: 5px;

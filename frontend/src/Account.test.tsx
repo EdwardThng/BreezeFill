@@ -136,16 +136,15 @@ describe("the install page, straight after onboarding", () => {
     expect(screen.getByRole("heading", { level: 1, name: /welcome/i })).toBeDefined();
     expect(get.getAttribute("href")).toBe(STORE_URL);
     expect(get.getAttribute("target")).toBe("_blank");
-    expect(document.body.textContent).toMatch(/email and password/i);
     expect(document.body.textContent).not.toMatch(/licen[cs]e|developer mode/i);
   });
 
-  test("while the store's copy is too old to run, the working build, with how to add it", async () => {
+  test("while the store's copy is too old to run, the working build, and still only the button", async () => {
     store.ready = false;
     signedIn({ paid: true });
     const get = await screen.findByRole("link", { name: "Download the extension" });
     expect(get.getAttribute("href")).toBe(DOWNLOAD_URL);
-    expect(document.body.textContent).toMatch(/developer mode/i);
+    expect(document.querySelector(".account-card")!.textContent!.trim()).toBe("Download the extension");
   });
 
   test("an account that has not paid is not offered it", async () => {
