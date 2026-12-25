@@ -321,6 +321,8 @@ html:has(.home) {
   top: 22px;
   left: 50%;
   z-index: 50;
+  /* left: 50% alone caps the bar at half the window, and its labels wrap. */
+  width: max-content;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -374,6 +376,24 @@ html:has(.home) {
   background: rgba(255, 255, 255, 0.07);
 }
 
+/* Outside .topbar-links, which small screens hide. */
+.home .topbar-signin {
+  margin-left: auto;
+  padding: 8px 16px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
+  color: var(--on-navy);
+  font-weight: 600;
+  font-size: 0.92rem;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.2s;
+}
+
+.home .topbar-signin:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
 .home .topbar-cta {
   margin-left: 8px;
   padding: 9px 18px;
@@ -383,6 +403,7 @@ html:has(.home) {
   font-weight: 650;
   font-size: 0.92rem;
   text-decoration: none;
+  white-space: nowrap;
   transition: box-shadow 0.25s var(--ease-out);
 }
 
@@ -2304,5 +2325,36 @@ html:has(.home) {
   .home .notfound-breeze path {
     stroke-dashoffset: 0;
     animation: none;
+  }
+}
+
+/* Phones: the bar holds the logo, Sign in and Get BreezeFill on one line. */
+@media (max-width: 480px) {
+  .home .topbar {
+    gap: 6px;
+  }
+
+  .home .topbar-brand {
+    margin-right: 0;
+  }
+
+  .home .topbar-signin {
+    padding: 8px 12px;
+  }
+
+  .home .topbar-cta {
+    margin-left: 0;
+    padding: 9px 14px;
+  }
+}
+
+@media (max-width: 380px) {
+  /* The name stays for screen readers; the button beside it says it too. */
+  .home .topbar-brand span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }

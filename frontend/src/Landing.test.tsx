@@ -485,6 +485,13 @@ describe("pricing", () => {
     );
   });
 
+  test("a doctor with an account can sign in from the nav", () => {
+    const { container } = render(<Landing />);
+    const nav = container.querySelector("nav")!;
+    const link = within(nav).getByRole("link", { name: "Sign in" });
+    expect(link.getAttribute("href")).toBe("/signin");
+  });
+
   test("pricing is reachable from the nav", () => {
     const { container } = render(<Landing />);
     const nav = container.querySelector("nav")!;

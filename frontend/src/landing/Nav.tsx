@@ -26,6 +26,9 @@ export default function Nav() {
         <a href="/product/pricing">Pricing</a>
         <a href="/product/faq">FAQ</a>
       </div>
+      <a className="topbar-signin" href="/signin">
+        Sign in
+      </a>
       <a className="topbar-cta" href={GET_ROUTE}>
         Get BreezeFill
       </a>
