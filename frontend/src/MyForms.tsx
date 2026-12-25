@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { go } from "./Account";
-import { getSession, SignInRequiredError } from "./api";
+import { type Account, clearSession, type DoctorDetails, getAccount, getDetails, SignInRequiredError, signOut } from "./api";
+import { DOWNLOAD_URL, STORE_READY, STORE_URL } from "./landing/config";
 import { Arrow } from "./landing/Hero";
 import Logo from "./landing/Logo";
 import { deleteForm, filledPdf, listForms, openVault, type SavedForm, type Vault } from "./savedForms";
@@ -10,17 +11,25 @@ import "./myforms.css";
  * /my-forms: every form the doctor has worked on. The ones left halfway come
  * first, each a click from where it was left, then the finished ones, to
  * download again or open. A form stays until it is deleted here.
+ *
+ * This is the signed-in home: "/" leads here too (App.tsx). /account is the
+ * same page with the account summary open.
  */
-export default function MyForms() {
+export default function MyForms({ accountOpen = false }: { accountOpen?: boolean }) {
+  const [account, setAccount] = useState<Account | null>(null);
   const [vault, setVault] = useState<Vault | null>(null);
   const [forms, setForms] = useState<SavedForm[] | null>(null);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
 
   useEffect(() => {
-    if (!getSession()) return go("/signin");
     let live = true;
     (async () => {
+      const who = await getAccount();
+      if (!live) return;
+      if (!who) return go("/signin");
+      setAccount(who);
+      if (!who.saves_forms) return;
       const key = await openVault();
       const found = await listForms(key);
       if (!live) return;
@@ -28,8 +37,11 @@ export default function MyForms() {
       setForms(found);
     })().catch((e) => {
       if (!live) return;
-      if (e instanceof SignInRequiredError) go("/signin");
-      else setError(e instanceof Error ? e.message : String(e));
+      if (e instanceof SignInRequiredError) {
+        // Dropped first: with a session, /signin leads straight back here.
+        clearSession();
+        go("/signin");
+      } else setError(e instanceof Error ? e.message : String(e));
     });
     return () => {
       live = false;
@@ -61,22 +73,36 @@ export default function MyForms() {
   return (
     <div className="home forms">
       <header className="forms-top">
-        <a className="forms-brand" href="/">
+        <a className="forms-brand" href="/my-forms">
           <Logo />
           <span>BreezeFill</span>
         </a>
-        <a href="/account">My account</a>
+        <AccountMenu account={account} startOpen={accountOpen} />
       </header>
       <main className="forms-main">
         <div className="forms-head">
           <h1>My forms</h1>
-          <a className="act act-navy" href="/app?new=1">
-            Fill a new form
-            <Arrow />
-          </a>
+          {account?.paid ? (
+            <a className="act act-navy" href="/app?new=1">
+              Fill a new form
+              <Arrow />
+            </a>
+          ) : null}
         </div>
+        {account && !account.paid ? (
+          <div className="forms-notice">
+            <p>
+              <strong>No active subscription.</strong> Subscribe to fill forms here and in the Chrome extension. Have a
+              demo code? <a href="/try">Open the demo</a>
+            </p>
+            <a className="act act-navy" href="/get">
+              Subscribe
+              <Arrow />
+            </a>
+          </div>
+        ) : null}
         {error ? <p className="get-error" role="alert">{error}</p> : null}
-        {!forms && !error ? <p className="forms-quiet" role="status">Loading your forms…</p> : null}
+        {!forms && !error && (!account || account.saves_forms) ? <p className="forms-quiet" role="status">Loading your forms…</p> : null}
         {forms && forms.length > 5 ? (
           <input
             className="forms-search"
@@ -89,6 +115,9 @@ export default function MyForms() {
         ) : null}
         {list("draft", "Unfinished")}
         {list("done", "Finished")}
+        {account?.paid && !account.saves_forms ? (
+          <p className="forms-quiet">Saved forms aren't available on this account, so download each form when you finish it.</p>
+        ) : null}
         {forms && !forms.length ? (
           <p className="forms-quiet">
             No forms yet. Each PDF form you fill is saved here as you go, so you can stop and carry on later.
@@ -100,7 +129,135 @@ export default function MyForms() {
             Forms are encrypted and stay in your account until you delete them. Sign out on a shared computer.
           </p>
         ) : null}
+        {account?.paid ? <Extension /> : null}
       </main>
+    </div>
+  );
+}
+
+/** Closed until wanted: most visits are from someone who already has it. */
+function Extension() {
+  return (
+    <details className="forms-extension">
+      <summary>Fill forms on an insurer's website</summary>
+      <p>That happens in the BreezeFill extension for Chrome. Sign in there with this same email and password.</p>
+      {STORE_READY ? (
+        <a href={STORE_URL} target="_blank" rel="noopener noreferrer">Get it on the Chrome Web Store</a>
+      ) : (
+        <>
+          <a href={DOWNLOAD_URL}>Download the extension</a>
+          <ol>
+            <li>Unzip it. You get a <code>breezefill-extension</code> folder.</li>
+            <li>Open <code>chrome://extensions</code> and turn on <strong>Developer mode</strong>, top right.</li>
+            <li>Click <strong>Load unpacked</strong> and choose that folder.</li>
+            <li>Open your insurer's claim form and click the BreezeFill icon in the toolbar.</li>
+          </ol>
+        </>
+      )}
+    </details>
+  );
+}
+
+/** The top-right button, and what the doctor told us when they set up. */
+function AccountMenu({ account, startOpen }: { account: Account | null; startOpen: boolean }) {
+  const [open, setOpen] = useState(startOpen);
+  const [details, setDetails] = useState<DoctorDetails | null>();
+  const [error, setError] = useState("");
+  const box = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open || !account || details !== undefined) return;
+    let live = true;
+    setError("");
+    getDetails()
+      .then((found) => live && setDetails(found))
+      .catch((e) => live && setError(e instanceof Error ? e.message : String(e)));
+    return () => {
+      live = false;
+    };
+  }, [open, account, details]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      button.current?.focus();
+    };
+    const onPress = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPress);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPress);
+    };
+  }, [open]);
+
+  async function leave() {
+    await signOut();
+    go("/");
+  }
+
+  const plan = !account ? "" : account.unlimited ? "Unlimited" : account.paid ? "Monthly subscription" : "No active subscription";
+  const rows = (pairs: [string, React.ReactNode][]) => (
+    <dl>
+      {pairs.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value || "Not given"}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+
+  return (
+    <div className="forms-account" ref={box}>
+      <button
+        type="button"
+        ref={button}
+        className="forms-account-button"
+        aria-expanded={open}
+        aria-controls="account-summary"
+        onClick={() => setOpen(!open)}
+      >
+        <svg viewBox="0 0 20 20" aria-hidden="true">
+          <circle cx="10" cy="6.5" r="3.5" />
+          <path d="M3 17.5c.6-3.6 3.4-5.5 7-5.5s6.4 1.9 7 5.5" />
+        </svg>
+        Account
+      </button>
+      {open ? (
+        <section className="forms-account-panel" id="account-summary" aria-label="Your account">
+          {account ? (
+            <>
+              {rows([["Plan", plan], ["Email", account.email], ["Username", account.username]])}
+              <h2>Your details</h2>
+              {error ? <p className="get-error" role="alert">{error}</p> : null}
+              {details === undefined ? (
+                error ? null : <p role="status">Loading…</p>
+              ) : (
+                rows([
+                  ["Name", details?.full_name],
+                  ["MCR number", details?.mcr_number],
+                  ["Clinic", details?.clinic_name],
+                  ["Address", details?.clinic_address],
+                  ["Phone", details?.clinic_phone],
+                  ["Signature", details?.signature ? <img src={`data:image/png;base64,${details.signature}`} alt="Your signature" /> : null],
+                ])
+              )}
+            </>
+          ) : (
+            <p role="status">Loading…</p>
+          )}
+          <div className="forms-account-do">
+            <a href="/details">Edit details</a>
+            <button type="button" onClick={leave}>Sign out</button>
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }
