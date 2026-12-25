@@ -195,6 +195,8 @@ export type Account = {
   email: string;
   username: string | null;
   paid: boolean;
+  /** Master access: no subscription behind it. */
+  unlimited?: boolean;
   /** Forms are saved to this account (savedForms.ts). */
   saves_forms?: boolean;
 };
