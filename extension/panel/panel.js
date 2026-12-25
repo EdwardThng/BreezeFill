@@ -2262,8 +2262,16 @@ function askSignIn() {
  * keepSession stays the one writer.
  */
 function onSiteMessage(message, sender, reply) {
+  if (sender.origin !== SITE_URL) return undefined;
+  if (message?.type === "open-panel") {
+    // background.js answers this one. A panel already open only moves on.
+    ownWindow().then((id) => {
+      if (id !== null && id === sender.tab?.windowId) skipRoute();
+    });
+    return undefined;
+  }
   const session = message?.type === "signed-in" ? message.session : null;
-  if (sender.origin !== SITE_URL || !signInAsked) return undefined;
+  if (!signInAsked) return undefined;
   if (!session?.access_token || !session.refresh_token) return undefined;
   signInAsked = false;
   setStatus($("signin-status"), "");
@@ -2682,6 +2690,39 @@ function chooseRoute(kind) {
 }
 
 $("route-portal").addEventListener("click", () => chooseRoute("portal"));
+
+/**
+ * "On the insurer's website", clicked in My forms, has already answered the
+ * fork, so it is not asked again (2026-12-26, the owner's call). Only the fork
+ * is skipped: a claim already under way stays on the step it is on.
+ */
+function skipRoute() {
+  if (!$("step-route").hidden) chooseRoute("portal");
+}
+
+async function ownWindow() {
+  try {
+    return (await chrome.windows.getCurrent()).id;
+  } catch {
+    return null;
+  }
+}
+
+/** On load, ask the worker whether the site opened this panel. */
+async function skipRouteIfFromSite() {
+  const windowId = await ownWindow();
+  if (windowId === null) return;
+  try {
+    const yes = await chrome.runtime.sendMessage({
+      target: "breezefill-worker",
+      action: "opened-from-site",
+      windowId,
+    });
+    if (yes === true) skipRoute();
+  } catch {
+    // No answer: the fork stays, and one click passes it.
+  }
+}
 // The way to sign in before a refusal brings it out.
 $("signin-open").addEventListener("click", () => {
   if (state.session) revealSignIn();
@@ -2782,6 +2823,7 @@ if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.onMessageE
 }
 
 updateFound();
+skipRouteIfFromSite();
 loadForms().then(detectForm);
 
 /**

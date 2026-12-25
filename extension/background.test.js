@@ -16,13 +16,17 @@ const MANIFEST = JSON.parse(read("manifest.json"));
 
 let onIcon;
 let onExternal;
+let onPanel;
 let open;
 
 beforeEach(() => {
   open = vi.fn(() => Promise.resolve());
   const chrome = {
     action: { onClicked: { addListener: (f) => (onIcon = f) } },
-    runtime: { onMessageExternal: { addListener: (f) => (onExternal = f) } },
+    runtime: {
+      onMessageExternal: { addListener: (f) => (onExternal = f) },
+      onMessage: { addListener: (f) => (onPanel = f) },
+    },
     sidePanel: { open },
   };
   new Function("chrome", read("background.js"))(chrome);
@@ -41,6 +45,39 @@ test("the site's click opens the panel for the window, before anything is awaite
   expect(onExternal({ type: "open-panel" }, SITE, reply)).toBe(true);
   expect(open).toHaveBeenCalledWith({ windowId: 3 });
   await vi.waitFor(() => expect(reply).toHaveBeenCalledWith({ opened: true }));
+});
+
+/** What the panel is told when it loads and asks whether the site opened it. */
+const askedBy = (windowId) => {
+  const reply = vi.fn();
+  onPanel({ target: "breezefill-worker", action: "opened-from-site", windowId }, {}, reply);
+  return reply.mock.calls[0][0];
+};
+
+test("a panel the site opened is told so once, in that window only", () => {
+  expect(askedBy(3)).toBe(false);
+  onExternal({ type: "open-panel" }, SITE, vi.fn());
+  expect(askedBy(4)).toBe(false);
+  expect(askedBy(3)).toBe(true);
+  expect(askedBy(3)).toBe(false);
+});
+
+test("a panel opened from the icon, or long after the site's click, is not", () => {
+  onExternal({ type: "open-panel" }, SITE, vi.fn());
+  onIcon({ id: 7 });
+  expect(askedBy(3)).toBe(false);
+
+  vi.useFakeTimers();
+  onExternal({ type: "open-panel" }, SITE, vi.fn());
+  vi.advanceTimersByTime(60_000);
+  expect(askedBy(3)).toBe(false);
+  vi.useRealTimers();
+});
+
+test("a message meant for the panel is not answered by the worker", () => {
+  const reply = vi.fn();
+  onPanel({ target: "breezefill-panel", action: "page-changed" }, {}, reply);
+  expect(reply).not.toHaveBeenCalled();
 });
 
 test("a panel Chrome would not open is reported, not claimed", async () => {

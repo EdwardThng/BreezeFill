@@ -76,6 +76,8 @@ let routes;
 let page;
 /** Its handler for messages from breezefill.com (chrome.runtime.onMessageExternal). */
 let siteListener;
+/** What the worker answers when the panel asks whether the site opened it. */
+let openedFromSite;
 
 /** The panel's chrome.runtime.onMessage handler, once it registers one. */
 let pageListener;
@@ -152,8 +154,10 @@ function loadPanel() {
     // The injected script reports a wizard step rendering through here. The
     // listener is captured so a test can deliver a message the way Chrome
     // would, rather than calling the handler directly.
+    windows: { getCurrent: vi.fn().mockResolvedValue({ id: 3 }) },
     runtime: {
       getManifest: () => manifest,
+      sendMessage: vi.fn(async () => openedFromSite),
       onMessage: {
         addListener: vi.fn((fn) => {
           pageListener = fn;
@@ -229,6 +233,7 @@ beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   storageBacking = {};
   storageWrites = [];
+  openedFromSite = false;
   // A Web Store install, which is what a doctor has.
   // Version matches the `/health` floor below: a mock that reads as out of date
   // makes every test in the file refuse to send, which is its own bug hunt.
@@ -3701,6 +3706,46 @@ describe("the fork between a portal form and a PDF", () => {
     await settle();
     expect($("step-route").hidden).toBe(false);
     expect($("step-name").hidden).toBe(true);
+  });
+
+  /** The site's click, as a panel already open hears it. */
+  const siteOpens = async (windowId = 3, origin = "https://breezefill.com") => {
+    siteListener({ type: "open-panel" }, { origin, tab: { id: 9, windowId } }, vi.fn());
+    await settle();
+  };
+
+  test("a panel the site opened starts at the patient's name", async () => {
+    openedFromSite = true;
+    loadPanel();
+    await settle();
+    expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({
+      target: "breezefill-worker", action: "opened-from-site", windowId: 3,
+    });
+    expect($("step-route").hidden).toBe(true);
+    expect($("step-name").hidden).toBe(false);
+  });
+
+  test("a panel already open on the fork moves on when the site asks", async () => {
+    loadPanel();
+    await settle();
+    await siteOpens(4); // another window's click
+    await siteOpens(3, "https://example.com");
+    expect($("step-route").hidden).toBe(false);
+    await siteOpens();
+    expect($("step-route").hidden).toBe(true);
+    expect($("step-name").hidden).toBe(false);
+  });
+
+  test("a claim already under way is not moved by the site", async () => {
+    loadPanel();
+    await settle();
+    $("route-portal").click();
+    $("full-name").value = "Synthetic Patient";
+    $("name-next").click();
+    await siteOpens();
+    expect($("step-note").hidden).toBe(false);
+    expect($("step-name").hidden).toBe(true);
+    expect($("full-name").value).toBe("Synthetic Patient");
   });
 
   test("the panel carries no step counter at all", async () => {

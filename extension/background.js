@@ -55,7 +55,17 @@
  * panel ever opens without the listener below running, that flag is the reason.
  */
 
+/**
+ * The window the site last opened the panel in, until that panel loads and
+ * asks: a moment later, with this worker still awake from the click. If the
+ * worker is gone by then the panel shows its first question, as it does for the
+ * icon. A window id and a time, and it must never hold more than that.
+ */
+let openedFromSite = null;
+const SITE_OPEN_MS = 10_000;
+
 chrome.action.onClicked.addListener((tab) => {
+  openedFromSite = null;
   // Must stay synchronous with the click: `sidePanel.open` requires the user
   // gesture, and awaiting anything first can spend it. This listener firing at
   // all is also the signal that `activeTab` was granted.
@@ -84,9 +94,19 @@ chrome.action.onClicked.addListener((tab) => {
 chrome.runtime.onMessageExternal.addListener((message, sender, reply) => {
   if (sender.origin !== "https://breezefill.com" || !sender.tab) return false;
   if (!message || message.type !== "open-panel") return false;
+  openedFromSite = { windowId: sender.tab.windowId, at: Date.now() };
   chrome.sidePanel.open({ windowId: sender.tab.windowId }).then(
     () => reply({ opened: true }),
     () => reply({ opened: false }),
   );
   return true;
+});
+
+/** The panel, on loading: did the site open me? Answered yes once per click. */
+chrome.runtime.onMessage.addListener((message, _sender, reply) => {
+  if (message?.target !== "breezefill-worker" || message.action !== "opened-from-site") return;
+  const yes =
+    openedFromSite?.windowId === message.windowId && Date.now() - openedFromSite.at < SITE_OPEN_MS;
+  if (yes) openedFromSite = null;
+  reply(yes);
 });
