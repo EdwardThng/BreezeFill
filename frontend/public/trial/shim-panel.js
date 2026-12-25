@@ -26,17 +26,7 @@
     var url = typeof input === "string" ? input : input.url;
     if (url.indexOf(PRODUCTION_API) === 0) url = location.origin + url.slice(PRODUCTION_API.length);
     var headers = new Headers(init.headers || (typeof input === "string" ? undefined : input.headers));
-    var path = new URL(url, location.href).pathname;
-    var token = null;
-    if (path === "/map-redacted") {
-      // Signed in on the site with a subscription or master access: the host
-      // hands over that session.
-      if (bus && bus.token && !headers.has("Authorization")) token = bus.token();
-    }
-    return Promise.resolve(token).then(function (value) {
-      if (value) headers.set("Authorization", "Bearer " + value);
-      return realFetch(url, Object.assign({}, init, { headers: headers }));
-    });
+    return realFetch(url, Object.assign({}, init, { headers: headers }));
   };
 
   var manifest = { version: "0.0.0", name: "BreezeFill" };
@@ -106,16 +96,36 @@
     },
   };
 
-  // Ahead of the panel's own handler (capture, on the document): the website
-  // route continues in Chrome, not here.
+  // The demo is for people with no account, so nobody signs in inside it: the
+  // panel's own sign-in box is hidden, and its link leads to the site's page.
+  document.addEventListener("DOMContentLoaded", function () {
+    var style = document.createElement("style");
+    style.textContent = "#signin-box { display: none !important; }";
+    document.head.appendChild(style);
+    var link = document.getElementById("signin-open");
+    if (!link) return;
+    var words = "Have an account? Sign in";
+    var reword = function () {
+      if (link.textContent !== words) link.textContent = words;
+    };
+    reword();
+    // The panel writes its own words here whenever it checks for a session.
+    new MutationObserver(reword).observe(link, { childList: true, characterData: true, subtree: true });
+  });
+
+  // Ahead of the panel's own handlers (capture, on the document): the website
+  // route continues in Chrome, and signing in on the site, not here.
   document.addEventListener(
     "click",
     function (event) {
       var target = event.target;
-      if (!bus || !target || !target.closest || !target.closest("#route-portal")) return;
+      if (!bus || !target || !target.closest) return;
+      var website = target.closest("#route-portal");
+      if (!website && !target.closest("#signin-open")) return;
       event.preventDefault();
       event.stopPropagation();
-      bus.install();
+      if (website) bus.install();
+      else bus.openUrl(location.origin + "/signin");
     },
     true
   );
