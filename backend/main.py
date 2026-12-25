@@ -894,7 +894,10 @@ def map_redacted(
             ) from exc
         raise HTTPException(status_code=502, detail="LLM call failed") from exc
 
-    return MapResponse(form_id=schema.form_id, fields=assemble_redacted(schema, answers))
+    return MapResponse(
+        form_id=schema.form_id,
+        fields=assemble_redacted(schema, answers, redacted_note=text),
+    )
 
 
 @app.post("/map-live", response_model=MapResponse)
