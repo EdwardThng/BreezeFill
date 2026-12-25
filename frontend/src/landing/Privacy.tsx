@@ -20,8 +20,11 @@ const GUARANTEES = [
     // and blank insurer forms are kept so the same form is not read twice. The
     // promise worth making is the patient one. privacy.html carries the same
     // correction and the two have to agree for the store listing.
-    title: "Your patient's data is never kept",
-    body: "No patient record, no claim record, no copy of your note. The claim lives in the panel while it is open and is gone when you close it — there is nothing to export and nothing to delete, because nothing about a patient was stored.",
+    //
+    // NOT "never kept" either, since 2026-12-24: PDF forms filled signed in
+    // are saved to the account (savedForms.ts). Only the extension keeps none.
+    title: "You decide what is kept",
+    body: "The Chrome extension keeps nothing about a patient: the claim is gone when you close the panel. PDF forms you fill here are saved to your account so you can come back to them, encrypted in your browser before they are sent, and they stay until you delete them.",
     art: "gone",
   },
   {

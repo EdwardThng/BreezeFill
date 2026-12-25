@@ -14,7 +14,7 @@ export class DemoCodeError extends Error {}
 /** No credential, or one that no longer works (401). */
 export class SignInRequiredError extends Error {}
 
-async function ensureOk(res: Response): Promise<Response> {
+export async function ensureOk(res: Response): Promise<Response> {
   if (!res.ok) {
     let detail = `${res.status} ${res.statusText}`;
     let code = "";
@@ -151,7 +151,7 @@ export async function accessToken(force = false): Promise<string | null> {
  * fetch with the doctor's session and demo code, if there are any. One retry after a refresh,
  * for a token that expired in flight.
  */
-async function sessionFetch(path: string, init: RequestInit = {}): Promise<Response> {
+export async function sessionFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const send = async (token: string | null) => {
     const headers = new Headers(init.headers);
     if (token) headers.set("Authorization", `Bearer ${token}`);
@@ -195,6 +195,8 @@ export type Account = {
   email: string;
   username: string | null;
   paid: boolean;
+  /** Forms are saved to this account (savedForms.ts). */
+  saves_forms?: boolean;
 };
 
 /** Who is signed in, or null. */
@@ -249,6 +251,28 @@ export async function createAccount(input: {
       username: input.username,
       email: input.email,
       password: input.password,
+    }),
+  );
+  saveSession(await res.json());
+}
+
+/** Correct what the doctor signs in with, using their current password. */
+export async function changeSignIn(input: {
+  password: string;
+  email: string;
+  username: string;
+  newPassword: string;
+}): Promise<void> {
+  const res = await ensureOk(
+    await sessionFetch("/account/sign-in", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        password: input.password,
+        email: input.email,
+        username: input.username,
+        new_password: input.newPassword,
+      }),
     }),
   );
   saveSession(await res.json());

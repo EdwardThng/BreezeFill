@@ -498,7 +498,7 @@ class TestSessions:
 class TestAccount:
     def test_an_account_with_no_subscription_is_not_paid(self, store):
         body = client.get("/account", headers=bearer("at-unpaid")).json()
-        assert body == {"email": "unpaid@example.com", "username": None, "paid": False}
+        assert body == {"email": "unpaid@example.com", "username": None, "paid": False, "saves_forms": False}
 
     def test_a_paid_user_is_paid_and_gets_no_key(self, store, stripe):
         body = client.get("/account", headers=bearer("at-paid")).json()

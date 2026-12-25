@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Logo from "./landing/Logo";
 import NotesPane, { revealIn, type NoteDoc } from "./NotesPane";
+import type { ReviewState } from "./savedForms";
 import "./claimflow.css";
 import "./formreview.css";
 
@@ -144,6 +145,8 @@ export default function FormReview({
   onDownload,
   busy = false,
   error = null,
+  initial = null,
+  onChange,
 }: {
   pages: FormPage[];
   occupied?: Record<string, string>;
@@ -158,22 +161,37 @@ export default function FormReview({
   /** The filled PDF is being made: download is shut meanwhile. */
   busy?: boolean;
   error?: string | null;
+  /** What was done on this form before it was closed. */
+  initial?: ReviewState | null;
+  /** Called with the doctor's answers as they change, to be saved. */
+  onChange?: (review: ReviewState) => void;
 }) {
   const keyOf = (b: ReviewBox) => b.field ?? b.id;
-  const [vals, setVals] = useState<Record<string, string>>({});
-  const [conf, setConf] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(boxes.filter((b) => b.kind === "answer" && b.confident).map((b) => [keyOf(b), true])),
-  );
+  const [vals, setVals] = useState<Record<string, string>>(initial?.vals ?? {});
+  const [conf, setConf] = useState<Record<string, boolean>>(() => {
+    const confident = Object.fromEntries(
+      boxes.filter((b) => b.kind === "answer" && b.confident).map((b) => [keyOf(b), true]),
+    );
+    if (!initial) return confident;
+    // A confirmation counts for the answer it was given to. If the box says
+    // something else now (the doctor changed their clinic's address since),
+    // it starts again.
+    const kept = boxes
+      .map((b) => [keyOf(b), initial.vals[keyOf(b)] ?? b.value ?? ""] as const)
+      .filter(([k, now]) => k in initial.conf && (!initial.conf[k] || initial.shown[k] === now))
+      .map(([k]) => [k, initial.conf[k]]);
+    return { ...confident, ...Object.fromEntries(kept) };
+  });
   // Left blank on purpose, from a side note's "Leave blank". Grey, like a box
   // that is someone else's: answered by nobody, and not holding up download.
-  const [blank, setBlank] = useState<Record<string, boolean>>({});
+  const [blank, setBlank] = useState<Record<string, boolean>>(initial?.blank ?? {});
   // Signature lines the doctor clicked. Starts empty on every form: signing is
   // their act, so a saved signature is never put on by itself.
   const [signed, setSigned] = useState<Record<string, boolean>>({});
   // Follow-ups the doctor opened by hand while their parent said otherwise.
   // Closing is worked out from the parent each render, never written into the
   // answer, so a parent flipped back brings the follow-up's answer back too.
-  const [reopened, setReopened] = useState<Record<string, boolean>>({});
+  const [reopened, setReopened] = useState<Record<string, boolean>>(initial?.reopened ?? {});
   // The answer whose choices are open by hand, whatever its colour.
   const [picking, setPicking] = useState<string | null>(null);
   // What a typed answer was before editing began, for Escape.
@@ -190,6 +208,24 @@ export default function FormReview({
   }, [hoverSrc]);
   const [editing, setEditing] = useState<string | null>(null);
   const [zoom, setZoom] = useState(100);
+
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const untouched = useRef(true);
+  useEffect(() => {
+    if (untouched.current) {
+      untouched.current = false;
+      return;
+    }
+    // Half-typed is not confirmed, whatever the box said before.
+    const open = boxes.find((b) => b.id === editing);
+    const held = open ? { ...conf, [keyOf(open)]: false } : conf;
+    const shown = Object.fromEntries(boxes.map((b) => [keyOf(b), vals[keyOf(b)] ?? b.value ?? ""]));
+    onChangeRef.current?.({ vals, conf: held, blank, reopened, shown });
+    // `boxes` is rebuilt on every render of the page above; only the doctor's
+    // own changes are worth saving.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vals, conf, blank, reopened, editing]);
 
   const closedOf = (b: ReviewBox): boolean => {
     if (!b.dependsOn || reopened[keyOf(b)]) return false;

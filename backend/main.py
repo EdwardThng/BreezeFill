@@ -1,9 +1,10 @@
 """FastAPI app: map a note onto a form's fields, and fill the form.
 
-**Every route here is stateless.** The server holds nothing between requests —
-no claim store, no session, no id to purge — so patient data exists only for
-the duration of the request that carried it in. Retention is zero rather than
-bounded.
+**Every route here is stateless about patients, with one exception.** The
+routes that read a note or fill a form hold nothing between requests, so what
+they are sent exists only for that request. The exception is a signed-in
+doctor's saved forms (saved_forms.py, 2026-12-24, the owner's call), which
+arrive already encrypted by the browser and are kept until they are deleted.
 
 It was not always so. The website used to review on one screen and download
 from another, and something had to hold the rows in between: an in-memory
@@ -16,13 +17,12 @@ The extension never needed it (the panel that reviews the rows is the panel
 that writes them), and the website does not either: the review screen already
 holds every value, so it can send them all to `POST /forms/{id}/pdf` in one
 request. Removing the store deleted the retention window, the HA trap and the
-purge timer together. Do not reintroduce it — a shared store would be a
-database holding patient data, which is a thing this product says publicly it
-does not have.
+purge timer together. Do not reintroduce it: mapping and filling must keep
+working for a doctor with nothing saved.
 
 Other rules enforced here:
 - No patient data in logs or error messages.
-- Nothing patient-related touches disk, ever.
+- Nothing patient-related is stored readable. Saved forms are ciphertext.
 """
 
 from __future__ import annotations
@@ -92,6 +92,7 @@ from vision_intake import derive_overlay_schema, vision_available
 from overlay_fill import OverlayFillError, overlay_fill, stamp_signature
 from form_layout import SignatureError, form_layout, overlay_plan, signature_boxes
 from pdf_fill import PdfFillError, fill_pdf
+from saved_forms import install_saved_forms, saving_is_on
 from redaction import PatientRecord, redact, scrub_patterns
 from redaction import _pass2_patterns, _pass3_llm_sweep
 
@@ -1570,6 +1571,8 @@ class AccountResponse(BaseModel):
     email: str
     username: str | None
     paid: bool
+    # Whether forms are saved to the account (saved_forms.py).
+    saves_forms: bool = False
 
 
 class CreateAccountRequest(BaseModel):
@@ -1686,6 +1689,7 @@ def get_account(
         email=user.email,
         username=profile.username if profile else None,
         paid=paid,
+        saves_forms=profile is not None and saving_is_on(),
     )
 
 
@@ -1734,6 +1738,24 @@ def put_details(request: DoctorDetailsBody, authorization: str | None = Header(d
         raise HTTPException(status_code=422, detail=str(exc)) from None
     _accounts_call(store.save_details, user.id, details)
     return Response(status_code=204)
+
+
+class SignInChange(BaseModel):
+    password: str  # the current one
+    email: str
+    username: str
+    new_password: str
+
+
+@app.put("/account/sign-in", response_model=SessionResponse)
+def change_sign_in(request: SignInChange, authorization: str | None = Header(default=None)) -> SessionResponse:
+    """Correct the email, username or password, from the last page of sign-up."""
+    store = accounts_store()
+    user = _accounts_call(store.user_for_token, _bearer(authorization))
+    _accounts_call(store.change_sign_in, user, request.password, request.email,
+                   request.username, request.new_password)
+    # A changed password ends the old session.
+    return _session_response(_accounts_call(store.sign_in, request.email, request.new_password))
 
 
 @app.get("/account/checkout-email")
@@ -1877,7 +1899,7 @@ class SiteFiles(StaticFiles):
     # (they were /#how and so on). Keep SECTION in step with SECTIONS in
     # frontend/src/App.tsx.
     # Keep in step with SCREENS in frontend/src/App.tsx.
-    SCREENS = frozenset({"get", "demo", "app", "try", "signin", "signup", "account", "details", "install", "reset"})
+    SCREENS = frozenset({"get", "demo", "app", "try", "signin", "signup", "account", "details", "install", "reset", "my-forms"})
     SECTION = re.compile(r"product/(how|privacy|try|pricing|faq)")
 
     async def get_response(self, path, scope):
@@ -1917,6 +1939,7 @@ class SiteFiles(StaticFiles):
 
 from admin_console import install_admin
 install_admin(app, bank, FRONTEND_DIR)
+install_saved_forms(app, accounts_store)
 
 if FRONTEND_DIR.is_dir():
     app.mount("/", SiteFiles(directory=FRONTEND_DIR, html=True), name="frontend")

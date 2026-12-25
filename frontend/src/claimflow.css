@@ -1107,3 +1107,98 @@
     transition: none;
   }
 }
+
+/* ---- Saved to the account: bottom centre, over every claim screen ------ */
+
+.save-note {
+  position: fixed;
+  z-index: 35;
+  bottom: 20px;
+  left: 50%;
+  display: flex;
+  gap: 10px;
+  max-width: min(560px, calc(100vw - 340px));
+  margin: 0;
+  padding: 7px 14px;
+  border: 1px solid rgba(10, 34, 56, 0.1);
+  border-radius: 18px;
+  background: #fff;
+  color: #0a2238;
+  font-family: "Figtree", ui-sans-serif, system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 20px;
+  transform: translateX(-50%);
+}
+
+/* On the review page, under the notes: the middle is the form itself. */
+.tf.fr ~ .save-note {
+  left: 24px;
+  max-width: 420px;
+  transform: none;
+}
+
+.save-note span:empty {
+  display: none;
+}
+
+.save-note a {
+  flex: none;
+  color: #1a6fb8;
+  font-weight: 600;
+}
+
+.save-note.is-failed,
+.save-note.is-conflict {
+  border-color: #b3261e;
+  color: #b3261e;
+}
+
+@media (max-width: 720px) {
+  .save-note {
+    bottom: 84px;
+    max-width: calc(100vw - 40px);
+  }
+}
+
+/* ---- The last page of sign-up: every answer at once -------------------- */
+
+.tf .tf-check {
+  display: grid;
+  margin: 0;
+}
+
+.tf .tf-check > div {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--tf-ink-10);
+}
+
+.tf .tf-check dt {
+  color: var(--tf-ink-60);
+  font-size: 15px;
+}
+
+.tf .tf-check dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.tf .tf-check img {
+  display: block;
+  max-width: 180px;
+  max-height: 56px;
+}
+
+@media (max-width: 720px) {
+  .tf .tf-check > div {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .tf .tf-check dt {
+    grid-column: 1 / -1;
+  }
+}

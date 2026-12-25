@@ -219,7 +219,7 @@
   <div class="tile-inner">
     <a class="brand" href="/"><img src="/website-logo-128.png" alt="" width="26" height="26">BreezeFill</a>
     <h1>BreezeFill Privacy Policy</h1>
-    <p class="updated">Last updated 23 December 2026</p>
+    <p class="updated">Last updated 24 December 2026</p>
   </div>
 </header>
 <main>
@@ -232,15 +232,18 @@
   that stripping happens <strong>inside your own browser</strong>, before
   anything is sent anywhere; on the website it happens on the BreezeFill server
   the moment the note arrives. Both are described in full below.</p>
-  <p><strong>Nothing about a patient is kept.</strong> There is no patient
-  record and no claim record: a note exists only for the seconds it takes to
-  answer one request, and is gone when that request finishes. There is nothing
-  to export and nothing to delete, because nothing about a patient was stored.
-  The patient's name, NRIC, date of birth, phone, address and policy number are
+  <p><strong>What is kept about a patient depends on how you use it.</strong>
+  With the Chrome extension or a demo code, nothing is: a note exists only for
+  the seconds it takes to answer one request. When you fill a PDF form on this
+  website signed in to your account, that form <strong>is saved to your
+  account</strong>, notes and patient details included, so you can carry on
+  later or open it again from any computer. It is encrypted in your browser
+  before it is sent, and it stays until you delete it. The patient's name, NRIC, date of birth, phone, address and policy number are
   <strong>never</strong> sent to the model that answers the form.</p>
-  <p>Some things that are <em>not</em> about a patient are kept, and they are
-  listed plainly under <a href="#retention">Retention</a> rather than left for
-  you to discover: what keeps you signed in, your account, and blank insurer forms.</p>
+  <p>Everything that is kept is listed plainly under
+  <a href="#retention">Retention</a> rather than left for you to discover: your
+  saved forms, what keeps you signed in, your account, and blank insurer
+  forms.</p>
 </div>
 
 <h2>Who this covers</h2>
@@ -487,8 +490,7 @@ reversible.</p>
 
 <p><strong>No such agreement is currently in place between BreezeFill and the
 AI provider.</strong> What protects this transfer today is the
-de-identification described above, the fact that nothing is retained anywhere,
-and the provider's own standard terms. That is a real reduction in what is
+de-identification described above and the provider's own standard terms. That is a real reduction in what is
 exposed. It is not the same as the contractual protection the Act contemplates,
 and we would rather state that here than leave you to assume otherwise when
 deciding whether to use BreezeFill for a given patient.</p>
@@ -499,14 +501,41 @@ taken. This section will be updated when that lands — openly, not quietly.</p>
 
 <h2 id="retention">Retention</h2>
 
-<p><strong>Nothing about a patient is retained.</strong> No patient record, no
-claim record, no consultation note and no filled form is written to a database
-or to a disk. A note exists in server memory for the duration of the one request
-that carried it, and is gone when the response is sent. There is nothing to
-export and nothing to delete, because nothing about a patient was stored.</p>
+<h3 id="saved-forms">Forms saved to your account</h3>
 
-<p>Some things <strong>are</strong> kept. None of them is about a patient, and all
-are listed here rather than described as nothing:</p>
+<p>When you are signed in to your account and fill a PDF form on this website,
+BreezeFill saves it as you work. This is patient data, and it is kept
+<strong>until you delete it</strong>.</p>
+
+<ul>
+  <li><strong>What is saved:</strong> the consultation notes you pasted or
+  uploaded, the patient's name, date of birth and any other details in them, the
+  insurer's form, the answers, and the finished PDF.</li>
+  <li><strong>Where:</strong> with your account, at Supabase in Singapore.</li>
+  <li><strong>How it is protected:</strong> your browser encrypts all of it
+  before sending it, so what is stored cannot be read from the database. What
+  can be read there is that your account saved a form, when, and whether it is
+  finished. The key is kept apart from the database and is given only to your
+  signed-in account. BreezeFill runs the server that holds the key, so this
+  protects against a leaked database; it does not make it technically impossible
+  for BreezeFill to read a saved form.</li>
+  <li><strong>Who can open it:</strong> anyone signed in to your account, on any
+  computer. If you share your login, you share your saved forms. Sign out on a
+  shared computer.</li>
+  <li><strong>Deleting it:</strong> press Delete beside the form under My forms.
+  The form and its files are removed from your account straight away. Our
+  database provider's routine backups may hold the encrypted copy for a short
+  time after that.</li>
+</ul>
+
+<p>Forms you fill with a demo code, and forms you fill with the Chrome
+extension, are not saved. For those, no note and no filled form is written to a
+database or to a disk: a note exists in server memory for the one request that
+carried it, and is gone when the response is sent.</p>
+
+<h3>Everything else that is kept</h3>
+
+<p>None of these is about a patient:</p>
 
 <ul>
   <li><strong>What keeps you signed in</strong>: a sign-in token, saved by the
@@ -542,17 +571,17 @@ are listed here rather than described as nothing:</p>
   longer collect these.</li>
 </ul>
 
-<p>None of these holds a consultation note, a patient's name or details, or a
-filled form. Signing in on the website keeps you signed in on that browser;
+<p>Signing in on the website keeps you signed in on that browser;
 the sign-in token it stores names you, never a patient. To delete your account
-demo code or trial record, email us and it is removed.</p>
+(with every form saved in it), demo code or trial record, email us and it is
+removed.</p>
 
 <p>Error logs record the <em>type</em> of a failure and nothing else — never the
 text that caused it, because that text is the clinical note.</p>
 
 <p>In the extension, the note lives in the side panel's memory while it is open,
-and closing the panel discards it. No part of a consultation note, and no
-patient detail, is ever written to your disk or to ours.</p>
+and closing the panel discards it. No part of a note used in the extension, and
+no patient detail from it, is ever written to your disk or to ours.</p>
 
 <!-- ACCOUNTS SHIPPED 2026-12-19 (the two bullets above): email, username,
      password hash, subscription reference, and the trial count (replaced by
@@ -578,7 +607,11 @@ patient detail, is ever written to your disk or to ours.</p>
      was — the extension had written a licence key to chrome.storage since
      2026-08-17 and blank forms have been bankable since 2026-08-18. The
      promise worth keeping is the PATIENT one, and it survives accounts
-     untouched. Do not restore the absolute version. -->
+     untouched. Do not restore the absolute version.
+
+     2026-12-24: the patient promise changed too, the owner's call. Forms filled
+     on the website by a signed-in account are saved, encrypted. The extension
+     and demo codes still save nothing, and that is all that may be claimed. -->
 
 
 <h2>What the extension can and cannot do</h2>

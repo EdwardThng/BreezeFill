@@ -1,5 +1,5 @@
-import { lazy, Suspense, useEffect, useState } from "react";
-import { AccessGate, hasSession } from "./Account";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { AccessGate, hasSession, Problem } from "./Account";
 import {
   DemoCodeError,
   demoIsOpen,
@@ -17,6 +17,7 @@ import FormReview from "./FormReview";
 import type { NoteDoc } from "./NotesPane";
 import PatientForm from "./PatientForm";
 import ReviewScreen from "./ReviewScreen";
+import { FormSaver, hasUnfinished, loadForm, type SaveStatus, type Snapshot } from "./savedForms";
 import Stepper from "./Stepper";
 import type { ClaimResponse, FormLayout, PatientInput } from "./types";
 
@@ -57,7 +58,10 @@ const STEP_OF: Record<Stage["name"], number> = { input: 1, form: 2, review: 2, d
  */
 export default function ClaimApp() {
   const preview = isPreview();
-  const [door, setDoor] = useState<"checking" | "open" | "shut">(preview ? "open" : "checking");
+  const [door, setDoor] = useState<"checking" | "open" | "shut" | "failed">(preview ? "open" : "checking");
+  // Set for an account whose forms are saved: its forms, and one to carry on with.
+  const [saving, setSaving] = useState(false);
+  const [resume, setResume] = useState<Resumed | null>(null);
   const [notice, setNotice] = useState("");
   // The doctor's own name, clinic and signature, for the boxes that ask.
   const [details, setDetails] = useState<DoctorDetails | null>(null);
@@ -74,7 +78,28 @@ export default function ClaimApp() {
           const found = account ? await getDetails().catch(() => null) : null;
           if (!live) return;
           setDetails(found);
-          if (account?.paid) return setDoor("open");
+          if (account?.paid) {
+            if (account.saves_forms) {
+              const query = new URLSearchParams(window.location.search);
+              const id = query.get("form");
+              if (id) {
+                const opened = await openSaved(id).catch((e) => String(e instanceof Error ? e.message : e));
+                if (!live) return;
+                if (typeof opened === "string") {
+                  setNotice(opened);
+                  return setDoor("failed");
+                }
+                setResume(opened);
+              } else if (!query.has("new") && (await hasUnfinished().catch(() => false))) {
+                // Something was left halfway: show it before starting another.
+                if (live) replace("/my-forms");
+                return;
+              }
+              if (!live) return;
+              setSaving(true);
+            }
+            return setDoor("open");
+          }
         }
         const open = await demoIsOpen();
         if (live) setDoor(open ? "open" : "shut");
@@ -96,10 +121,92 @@ export default function ClaimApp() {
 
   if (door === "checking") return null;
   if (door === "shut") return <AccessGate notice={notice} />;
-  return <ClaimFlow details={details} />;
+  if (door === "failed") return <Problem title="That form didn't open." message={notice} />;
+  return <ClaimFlow details={details} saving={saving} resume={resume} />;
 }
 
-function ClaimFlow({ details }: { details: DoctorDetails | null }) {
+/** Move without leaving this screen behind for Back to land on. */
+function replace(path: string): void {
+  window.history.replaceState(null, "", path);
+  window.dispatchEvent(new PopStateEvent("popstate"));
+}
+
+type Resumed = { snapshot: Snapshot; saver: FormSaver; stage: Stage };
+
+/** A saved form, and the screen it was left on. */
+async function openSaved(id: string): Promise<Resumed> {
+  const { snapshot, saver } = await loadForm(id);
+  const { claim, input, rows, blank, docs } = snapshot;
+  if (!claim) return { snapshot, saver, stage: { name: "input" } };
+  if (rows) return { snapshot, saver, stage: { name: "review", claim } };
+  // The pages are drawn again from the saved PDF rather than kept with it.
+  const schema = input.form?.schema ?? null;
+  const layout = await getLayout(claim.form_id, schema, schema ? blank : null).catch(() => {
+    throw new Error("The form's pages could not be loaded just now. Nothing is lost. Try again in a minute.");
+  });
+  return { snapshot, saver, stage: { name: "form", claim, layout, notes: input.text, docs } };
+}
+
+const EMPTY: Snapshot = {
+  input: { screen: 0, mode: null, text: "", name: "", dobText: "", form: null },
+  blank: null,
+  docs: [],
+  claim: null,
+  review: null,
+  rows: null,
+  filled: null,
+};
+
+function ClaimFlow({
+  details,
+  saving,
+  resume,
+}: {
+  details: DoctorDetails | null;
+  saving: boolean;
+  resume: Resumed | null;
+}) {
+  // Everything done on this form so far. A ref: it is what gets saved, and
+  // changing it draws nothing.
+  const snapshot = useRef<Snapshot>(resume?.snapshot ?? EMPTY);
+  const saver = useRef<FormSaver | null>(resume?.saver ?? null);
+  const [saved, setSaved] = useState<SaveStatus>("idle");
+
+  const record = (change: Partial<Snapshot>) => {
+    snapshot.current = { ...snapshot.current, ...change };
+    if (!saving) return;
+    if (!saver.current) {
+      // Nothing about a patient yet: nothing worth coming back to.
+      if (!snapshot.current.input.text.trim()) return;
+      saver.current = new FormSaver();
+      // A reload, or a tab the browser brings back, opens this same form.
+      window.history.replaceState(null, "", `/app?form=${saver.current.id}`);
+    }
+    saver.current.onStatus = setSaved;
+    saver.current.update(snapshot.current);
+  };
+
+  useEffect(() => {
+    if (!saving) return;
+    const onHide = () => {
+      if (document.visibilityState === "hidden") void saver.current?.flush();
+    };
+    // The browser asks before closing only while something is still unsaved.
+    const onClose = (e: BeforeUnloadEvent) => {
+      if (saver.current?.pending) e.preventDefault();
+    };
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("beforeunload", onClose);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("beforeunload", onClose);
+      if (saver.current) {
+        saver.current.onStatus = () => undefined;
+        void saver.current.flush();
+      }
+    };
+  }, [saving]);
+
   /**
    * The selected PDF, held for as long as the claim is being worked on: it is
    * filled here in the browser, so this is the only copy the answers go onto.
@@ -110,9 +217,13 @@ function ClaimFlow({ details }: { details: DoctorDetails | null }) {
     // memory with the rest of the claim; never sent.
     insurer?: string | null;
     patientName?: string;
-  }>({ blankForm: null });
+  }>({
+    blankForm: resume?.snapshot.blank ?? null,
+    insurer: resume?.snapshot.input.form?.insurer,
+    patientName: resume?.snapshot.input.name.trim(),
+  });
 
-  const [stage, setStage] = useState<Stage>({ name: "input" });
+  const [stage, setStage] = useState<Stage>(resume?.stage ?? { name: "input" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -142,6 +253,7 @@ function ClaimFlow({ details }: { details: DoctorDetails | null }) {
         mapClaim(formId, prepared.text, form.schema).then(prepared.restoreClaim),
         getLayout(formId, form.schema, form.schema ? form.blankForm : null).catch(() => null),
       ]);
+      record({ claim, review: null, rows: null });
       setStage(
         layout
           ? { name: "form", claim, layout, notes: patient.clinical_text, docs }
@@ -178,6 +290,7 @@ function ClaimFlow({ details }: { details: DoctorDetails | null }) {
       a.download = fileName;
       a.click();
       URL.revokeObjectURL(url);
+      record({ filled: new File([blob], fileName, { type: "application/pdf" }) });
       setStage({ name: "done", fileName });
       window.scrollTo({ top: 0 });
     } catch (e) {
@@ -187,17 +300,29 @@ function ClaimFlow({ details }: { details: DoctorDetails | null }) {
     }
   };
 
-  // Discarding needs no request. The server never had a copy — dropping the
-  // stage is the whole of it.
-  const handleDiscard = () => {
+  /** Let go of this form, saved or not, and face an empty one. */
+  const startFresh = () => {
+    saver.current = null;
+    snapshot.current = EMPTY;
+    setSaved("idle");
     setError(null);
+    setCarried({ blankForm: null });
+    if (saving) window.history.replaceState(null, "", "/app?new=1");
     setStage({ name: "input" });
   };
 
+  // Cancelling deletes what was saved, except a form already finished: that
+  // is a record, and goes only from My forms. A delete that fails leaves the
+  // form listed there.
+  const handleDiscard = () => {
+    if (saver.current && !snapshot.current.filled) void saver.current.discard().catch(() => undefined);
+    else void saver.current?.flush();
+    startFresh();
+  };
+
   const startAnother = () => {
-    // The next claim is a different form as often as not.
-    setCarried({ blankForm: null });
-    setStage({ name: "input" });
+    void saver.current?.flush();
+    startFresh();
   };
 
   // The question flow fills the window itself, and stays mounted while the
@@ -213,6 +338,8 @@ function ClaimFlow({ details }: { details: DoctorDetails | null }) {
       ]}
     />
   );
+
+  const saveNote = saving && <SaveNote status={saved} />;
 
   if (stage.name === "form-sample" && FormReviewSample) {
     return (
@@ -243,7 +370,10 @@ function ClaimFlow({ details }: { details: DoctorDetails | null }) {
           onDownload={(answers, signed) =>
             handleApprove(stage.claim, reviewToValues(stage.claim, answers), signed)
           }
+          initial={snapshot.current.review}
+          onChange={(review) => record({ review })}
         />
+        {saveNote}
         {previewBar}
       </>
     );
@@ -252,7 +382,14 @@ function ClaimFlow({ details }: { details: DoctorDetails | null }) {
   if (stage.name === "input") {
     return (
       <>
-        <PatientForm onSubmit={handleCreate} busy={busy} error={error} />
+        <PatientForm
+          onSubmit={handleCreate}
+          busy={busy}
+          error={error}
+          initial={snapshot.current}
+          onDraft={(input, blank, docs) => record({ input, blank, docs })}
+        />
+        {saveNote}
         {previewBar}
       </>
     );
@@ -271,6 +408,8 @@ function ClaimFlow({ details }: { details: DoctorDetails | null }) {
           error={error}
           onApprove={(values) => handleApprove(stage.claim, values)}
           onDiscard={handleDiscard}
+          initial={snapshot.current.rows}
+          onChange={(rows) => record({ rows })}
         />
       )}
 
@@ -280,7 +419,26 @@ function ClaimFlow({ details }: { details: DoctorDetails | null }) {
           <button onClick={startAnother}>Start another claim</button>
         </div>
       )}
+      {saveNote}
     </main>
+  );
+}
+
+const SAVE_WORDS: Record<SaveStatus, string> = {
+  idle: "",
+  saving: "Saving…",
+  saved: "Saved",
+  failed: "Not saved. Trying again…",
+  conflict: "No longer saving: this form was changed or deleted somewhere else. Open it again from",
+};
+
+/** Whether the work is safe to walk away from, and the way back to the rest. */
+function SaveNote({ status }: { status: SaveStatus }) {
+  return (
+    <p className={`save-note is-${status}`}>
+      <span role="status">{SAVE_WORDS[status]}</span>
+      <a href="/my-forms">My forms</a>
+    </p>
   );
 }
 

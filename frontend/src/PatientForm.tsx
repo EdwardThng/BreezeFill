@@ -6,6 +6,7 @@ import NotesPane, { type NoteDoc } from "./NotesPane";
 import { dobSpans, markSpans, nameSpans } from "./noteFind";
 import { prepareNote } from "./patientPrivacy";
 import Logo from "./landing/Logo";
+import type { InputState } from "./savedForms";
 import type { PatientInput, UploadedForm } from "./types";
 import "./claimflow.css";
 
@@ -24,6 +25,10 @@ interface Props {
   busy?: boolean;
   /** Why the last mapping failed, shown on the last question. */
   error?: string | null;
+  /** A saved form to carry on with. */
+  initial?: { input: InputState; blank: File | null; docs: NoteDoc[] };
+  /** Called with every answer as it changes, to be saved. */
+  onDraft?: (input: InputState, blank: File | null, docs: NoteDoc[]) => void;
 }
 
 /**
@@ -35,8 +40,9 @@ interface Props {
  * enter slide, Enter to advance, A/B keys on a choice), in the homepage's
  * colours and type.
  *
- * Nothing here is persisted. The reference form saves answers to localStorage;
- * this one must not, because the answers are a patient's notes.
+ * Nothing here is written to this computer: the answers are a patient's notes.
+ * A signed-in doctor's are saved to their account, encrypted, through `onDraft`
+ * (savedForms.ts).
  */
 
 type Screen = "form" | "how" | "notes" | "name" | "dob";
@@ -168,34 +174,52 @@ const prefersReducedMotion = () =>
   typeof window.matchMedia === "function" &&
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export default function PatientForm({ onSubmit, busy = false, error = null }: Props) {
-  const [index, setIndex] = useState(0);
+export default function PatientForm({ onSubmit, busy = false, error = null, initial, onDraft }: Props) {
+  const was = initial?.input;
+  const [index, setIndex] = useState(was?.screen ?? 0);
   const [phase, setPhase] = useState<"idle" | "exit" | "enter">("idle");
   const [dir, setDir] = useState<1 | -1>(1);
   const [flag, setFlag] = useState<string | null>(null);
   const timers = useRef<number[]>([]);
 
   // Question 1: the blank form.
-  const [form, setForm] = useState<UploadedForm | null>(null);
+  const [form, setForm] = useState<UploadedForm | null>(was?.form ?? null);
   // Kept because the fill needs the blank PDF back and this browser is the
   // only thing that reliably still has it.
-  const [blankForm, setBlankForm] = useState<File | null>(null);
+  const [blankForm, setBlankForm] = useState<File | null>(initial?.blank ?? null);
   const [reading, setReading] = useState<{ phase: UploadPhase; done: boolean } | null>(null);
   const pending = useRef<{ form: UploadedForm; file: File } | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
   // Questions 2 and 3: the notes.
-  const [mode, setMode] = useState<NotesMode | null>(null);
+  const [mode, setMode] = useState<NotesMode | null>(was?.mode ?? null);
   const [blink, setBlink] = useState<NotesMode | null>(null);
-  const [text, setText] = useState("");
-  const [attached, setAttached] = useState<Attached[]>([]);
+  const [text, setText] = useState(was?.text ?? "");
+  const [attached, setAttached] = useState<Attached[]>(initial?.docs ?? []);
   const [attaching, setAttaching] = useState<string | null>(null);
   const [attachErrors, setAttachErrors] = useState<string[]>([]);
 
   // Questions 4 and 5: who it is for.
-  const [name, setName] = useState("");
-  const [dobText, setDobText] = useState("");
+  const [name, setName] = useState(was?.name ?? "");
+  const [dobText, setDobText] = useState(was?.dobText ?? "");
   const dob = dmyToIso(dobText);
+
+  const onDraftRef = useRef(onDraft);
+  onDraftRef.current = onDraft;
+  const untouched = useRef(true);
+  useEffect(() => {
+    // Opening a form is not a change to it.
+    if (untouched.current) {
+      untouched.current = false;
+      return;
+    }
+    // A form without its PDF cannot be filled, so the two are saved together.
+    onDraftRef.current?.(
+      { screen: index, mode, text, name, dobText, form: blankForm ? form : null },
+      blankForm,
+      attached,
+    );
+  }, [index, mode, text, name, dobText, form, blankForm, attached]);
 
   // TEMPORARY (DevPreview.tsx): jump to any screen without answering.
   const [previewBusy, setPreviewBusy] = useState(false);
@@ -414,7 +438,7 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
 
   // Read inside the loop below, where state from the previous file has not
   // rendered yet.
-  const attachedRef = useRef<Attached[]>([]);
+  const attachedRef = useRef<Attached[]>(initial?.docs ?? []);
 
   const detach = (i: number) => {
     const gone = attachedRef.current[i];
@@ -642,8 +666,8 @@ export default function PatientForm({ onSubmit, busy = false, error = null }: Pr
         <div className="tf-progress-rest" />
       </div>
 
-      {/* Not a link: nothing here is saved, so a stray click would lose the
-          notes. The reference's logo is not a link either. */}
+      {/* Not a link: a demo's notes are not saved, so a stray click would lose
+          them. The reference's logo is not a link either. */}
       <header className="tf-header">
         <Logo />
         <span>BreezeFill</span>

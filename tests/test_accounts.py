@@ -388,3 +388,33 @@ def test_rate_limited_is_not_signed_out():
     accounts, _ = store((429, {"msg": "slow down"}))
     with pytest.raises(AccountsUnavailable):
         accounts.refresh("rt-1")
+
+
+# ---------------------------------------------------------------------------
+# Correcting the sign-in from the last page of sign-up
+# ---------------------------------------------------------------------------
+
+
+def test_sign_in_is_changed_only_with_the_current_password():
+    user = accounts.User("u1", "doc@example.com")
+    accts, t = store((400, {}))
+    with pytest.raises(AuthError):
+        accts.change_sign_in(user, "wrong-password", "new@example.com", "drtan", "new-password")
+    assert len(t.calls) == 1  # refused before anything was changed
+
+    accts, t = store((200, SESSION), (204, None), (200, {}))
+    accts.change_sign_in(user, "old-password", "new@example.com", "DrTan", "new-password")
+    assert t.calls[0]["body"] == {"email": "doc@example.com", "password": "old-password"}
+    assert t.calls[1]["body"] == {"username": "drtan"}
+    assert "user_id=eq.u1" in t.calls[1]["url"]
+    assert t.calls[2]["body"] == {"email": "new@example.com", "email_confirm": True, "password": "new-password"}
+
+
+def test_a_taken_username_or_email_is_refused():
+    user = accounts.User("u1", "doc@example.com")
+    accts, _ = store((200, SESSION), (409, {}))
+    with pytest.raises(AccountExists):
+        accts.change_sign_in(user, "old-password", "doc@example.com", "taken", "old-password")
+    accts, _ = store((200, SESSION), (204, None), (422, {}))
+    with pytest.raises(AccountExists):
+        accts.change_sign_in(user, "old-password", "taken@example.com", "drtan", "old-password")

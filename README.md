@@ -15,8 +15,7 @@ claim form and shows the sentence each answer came from. The doctor accepts or
 corrects each one, then submits the form themselves.
 
 BreezeFill never submits a form, never overwrites an answer already in a box,
-and keeps nothing about a patient after the request ends. A blank box is
-preferred to a guessed one.
+and prefers a blank box to a guessed one.
 
 ## Two ways a claim arrives
 
@@ -30,7 +29,8 @@ preferred to a guessed one.
 
 - Patient details (name, NRIC, date of birth, phone, address) are removed from the note before the model that answers the form sees it.
 - A final redaction check is itself a Claude call, so a name missed earlier can reach Anthropic there.
-- Nothing about a patient is stored. Only blank insurer forms are kept.
+- The extension and demo codes store nothing about a patient.
+- PDF forms filled on the website by a signed-in account are saved to it until the doctor deletes them. The browser encrypts them first; the key is kept apart from the database (`FORMFILL_FORMS_SECRET`).
 - The servers are in Singapore; the AI model runs outside it.
 
 The full policy is at [breezefill.com/privacy](https://breezefill.com/privacy).

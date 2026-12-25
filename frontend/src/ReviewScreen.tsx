@@ -1,5 +1,6 @@
-import { useState } from "react";
-import type { ClaimResponse, FieldStatus, MappedField } from "./types";
+import { useEffect, useRef, useState } from "react";
+import type { ReviewRow as RowState } from "./savedForms";
+import type { ClaimResponse, FieldStatus } from "./types";
 
 interface Props {
   claim: ClaimResponse;
@@ -7,10 +8,10 @@ interface Props {
   error: string | null;
   onApprove: (values: Record<string, string | boolean | null>) => void;
   onDiscard: () => void;
-}
-
-interface RowState extends MappedField {
-  confirmed: boolean;
+  /** The rows as they were when this form was last open. */
+  initial?: RowState[] | null;
+  /** Called with the rows as they change, to be saved. */
+  onChange?: (rows: RowState[]) => void;
 }
 
 /** Plain wording — a doctor should not have to learn what "inferred" means. */
@@ -67,10 +68,13 @@ export function readableDate(value: string | boolean | null): string {
   return `${reading} — or ${month} ${MONTH_NAMES[day - 1]} ${year} if the notes wrote the month first`;
 }
 
-export default function ReviewScreen({ claim, busy, error, onApprove, onDiscard }: Props) {
+export default function ReviewScreen({ claim, busy, error, onApprove, onDiscard, initial, onChange }: Props) {
   const [rows, setRows] = useState<RowState[]>(() =>
-    claim.fields.map((f) => ({ ...f, confirmed: !f.needs_review })),
+    initial ?? claim.fields.map((f) => ({ ...f, confirmed: !f.needs_review })),
   );
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  useEffect(() => onChangeRef.current?.(rows), [rows]);
   const [showSettled, setShowSettled] = useState(true);
 
   const setRow = (fieldId: string, patch: Partial<RowState>) =>

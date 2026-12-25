@@ -46,6 +46,7 @@ beforeEach(() => {
     const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
     if (url.startsWith("/account/checkout-email")) return json(200, { email: "doc@example.com" });
     if (url === "/account/create") return json(200, { access_token: "at", refresh_token: "rt", expires_in: 3600 });
+    if (url === "/account/sign-in") return json(200, { access_token: "at2", refresh_token: "rt2", expires_in: 3600 });
     if (url === "/account/details" && method === "PUT") {
       return detailsStatus === 204
         ? new Response(null, { status: 204 })
@@ -84,6 +85,11 @@ async function toSignature(user: ReturnType<typeof userEvent.setup>) {
   await screen.findByText(/e-signature/i, { selector: "h1" });
 }
 
+async function confirm(user: ReturnType<typeof userEvent.setup>) {
+  await screen.findByRole("heading", { name: "Check your details" });
+  await user.click(screen.getAllByRole("button", { name: "Confirm" })[0]);
+}
+
 const FULL = {
   full_name: "Dr Synthetic Tan", mcr_number: "M12345A", clinic_name: "Sample Clinic",
   clinic_address: "1 Sample Road", clinic_phone: "6000 0000",
@@ -101,6 +107,7 @@ test("one question at a time, each with a reason, and the signature can be skipp
   expect(puts()).toEqual([{ ...FULL, signature: null }]);
   expect(screen.getByText(/^Optional/)).toBeDefined();
   await user.click(screen.getByRole("button", { name: "Skip for now" }));
+  await confirm(user);
   await waitFor(() => expect(window.location.pathname).toBe("/install"));
   expect(puts()).toHaveLength(1);
 });
@@ -112,9 +119,44 @@ test("an uploaded signature is shown, then saved with the rest", async () => {
   await user.upload(screen.getByLabelText("Choose image"), new File(["x"], "sig.png", { type: "image/png" }));
   expect((await screen.findByAltText("Your signature")).getAttribute("src")).toBe("data:image/png;base64,UE5H");
   expect(screen.queryByRole("button", { name: "Skip for now" })).toBeNull();
-  await user.click(screen.getAllByRole("button", { name: "Finish" })[0]);
+  await user.click(screen.getAllByRole("button", { name: "OK" })[0]);
+  await screen.findByRole("heading", { name: "Check your details" });
+  expect(screen.getByAltText("Your signature")).toBeDefined();
+  await confirm(user);
   await waitFor(() => expect(window.location.pathname).toBe("/install"));
   expect(puts().slice(-1)[0]).toEqual({ ...FULL, signature: "UE5H" });
+});
+
+test("the last page shows every answer, and each can be changed before confirming", async () => {
+  const user = userEvent.setup();
+  render(<SignUpPage />);
+  await toSignature(user);
+  await user.click(screen.getByRole("button", { name: "Skip for now" }));
+  await screen.findByRole("heading", { name: "Check your details" });
+  const page = document.querySelector(".tf-check")!.textContent!;
+  for (const shown of ["doc@example.com", "drtan", ...Object.values(FULL), "None. You sign by hand."]) {
+    expect(page).toContain(shown);
+  }
+  expect(document.body.textContent).not.toContain("correct-horse");
+  expect(window.location.pathname).toBe("/details"); // nothing has moved on by itself
+
+  // One change, then straight back here, not through the questions after it.
+  await user.click(screen.getByRole("button", { name: "Change Clinic name" }));
+  await answer(user, "Clinic name", "Better Clinic");
+  await screen.findByText("Better Clinic");
+  await user.click(screen.getByRole("button", { name: "Change Username" }));
+  await answer(user, "Username", "drtan2");
+  await user.click(await screen.findByRole("button", { name: "Change Password" }));
+  await answer(user, "Password", "better-horse");
+  await answer(user, "Password again", "better-horse");
+  await confirm(user);
+
+  await waitFor(() => expect(window.location.pathname).toBe("/install"));
+  expect(calls.filter((c) => c.url === "/account/create")).toHaveLength(1);
+  expect(calls.find((c) => c.url === "/account/sign-in")?.body).toEqual({
+    password: "correct-horse", email: "doc@example.com", username: "drtan2", new_password: "better-horse",
+  });
+  expect(puts().slice(-1)[0]).toEqual({ ...FULL, clinic_name: "Better Clinic", signature: null });
 });
 
 test("the account is made before the clinic questions, once, and a reload carries on from there", async () => {
@@ -170,7 +212,8 @@ test("/details opens on what was saved, and a saved signature can be removed", a
   await user.keyboard("{Enter}");
   await screen.findByAltText("Your signature");
   await user.click(screen.getByRole("button", { name: "Remove" }));
-  await user.click(screen.getByRole("button", { name: "Save without a signature" }));
+  await user.click(screen.getByRole("button", { name: "Continue without a signature" }));
+  await confirm(user);
   await waitFor(() => expect(window.location.pathname).toBe("/account"));
   expect(puts().slice(-1)[0]).toEqual({ ...FULL, signature: null });
 });

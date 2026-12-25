@@ -71,6 +71,7 @@ privacy model.
 1. A blank field costs seconds; a wrong one gets signed. Design for trust in
    every answer, not fill rate.
 2. The doctor stays in control: review before write, never submit.
-3. Patient data is never kept, and that promise is stated exactly, never
-   overstated.
+3. Patient data is kept only where the doctor can see it and delete it (saved
+   PDF forms, encrypted; the extension keeps none), and that promise is stated
+   exactly, never overstated.
 4. Fit the gaps between patients. Every step has to be fast.

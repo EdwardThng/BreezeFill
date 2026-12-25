@@ -104,6 +104,17 @@ constrain what you may do. The history and the reasoning behind them live in
   account has `profiles.unlimited` (`003_unlimited.sql`, 2026-12-21) for
   demos, never counted and needing no subscription. Set by hand only; no route
   writes it, and it must never be granted to anyone else without the owner.
+  **A third exception, and the only one that holds PATIENT data: saved forms**
+  (`backend/saved_forms.py`, `frontend/src/savedForms.ts`,
+  `006_saved_forms.sql`, added 2026-12-24, the owner's call, made knowing the
+  risk and to be reviewed as the number of users grows). A signed-in account's
+  website PDF forms, notes and finished PDFs included, are kept until the doctor
+  deletes them, so they open from any computer. The lines to defend: everything
+  about a patient is encrypted in the browser before it is sent; the secret
+  (`FORMFILL_FORMS_SECRET`) never goes in the database or the repo, and changing
+  it makes every saved form unreadable; no readable column about a patient;
+  Delete removes the row and every file. The extension and demo codes save
+  nothing. Signatures are never part of what is resumed.
 - **Field assignment is a scored assignment problem with an ambiguity margin.**
   Every field is scored against every control; a field whose best control beats
   its runner-up by less than `TIE_MARGIN` is refused as ambiguous rather than
@@ -177,6 +188,8 @@ backend/
   demographics.py     Paste -> demographic fields, patterns only, never a model.
                       Also owns the label alias table both directions share
   mapping.py          Structured-output call, FormSchema/FormField, assembly
+  saved_forms.py      Persists saved website forms, as ciphertext only. The one
+                      store of patient data; see the hard rules
   schemas/*.json      The form bank
 frontend/src/         Landing, Demo (talks to nothing), ClaimApp at #/app
 ```
@@ -409,12 +422,11 @@ set on a host, so it is a deliberate not-yet rather than an oversight.
   as a live route rather than dead code — but do not point the panel back at
   it, because that request is the whole note one step before redaction has a
   dictionary to work with.
-- **The server is stateless about PATIENTS. Every route.** The token→value map
-  lives only for the duration of one request, and there is no claim store,
-  session or id behind any endpoint. Do not add one — a shared store would be a
-  database holding patient data, which this product says publicly it does not
-  have, and it would restore the two-machine trap that `--ha=false` used to
-  guard.
+- **The server is stateless about PATIENTS, except `/saved-forms`** (2026-12-24,
+  see the hard rule). The token→value map lives only for the duration of one
+  request, and mapping and filling have no claim store, session or id behind
+  them. Do not add one, and do not make either depend on a saved form: a demo
+  code has none, and saving can be down.
 
   This wording changed on 2026-08-18 and the change is narrow. The form bank
   persists blank insurer forms; it holds nothing about a patient, and the

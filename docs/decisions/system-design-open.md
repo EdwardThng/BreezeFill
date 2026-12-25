@@ -1,5 +1,30 @@
 # IMPORTANT — open system design: the cache, the database, and auth
 
+**Status update 2026-12-24 — forms are saved to the account.** The owner's
+call: a doctor who closes BreezeFill halfway must be able to carry on, and must
+be able to open every form they have filled, from any computer, until they
+delete it. Offered and turned down: keeping them only on the doctor's own
+computer (one computer only), and a list with no patient data (nothing to
+reopen). The owner accepted that BreezeFill now holds patient records, and will
+review it as the number of users grows.
+
+- Website PDF forms only, for accounts only. The extension is unchanged and
+  saves nothing; neither does a demo code.
+- The browser encrypts (AES-256-GCM) before sending. The key is
+  HMAC(`FORMFILL_FORMS_SECRET`, user id), given to the signed-in account. A
+  leaked database is unreadable without the secret; whoever holds both can read
+  it, and the privacy policy says so.
+- Rows in `saved_forms`, encrypted PDFs in the private `saved-forms` bucket.
+- To turn it on, in this order: run `backend/sql/006_saved_forms.sql`, then set
+  `FORMFILL_FORMS_SECRET` (`openssl rand -hex 32`) in Vercel and redeploy. Until
+  then `saves_forms` is false and the site behaves as it did. KEEP A COPY of the
+  secret somewhere safe: without it no saved form can ever be read again.
+- A stale tab cannot overwrite newer work: each save names the version it
+  started from.
+- NOT built: separate logins for clinic staff (a shared login shares every saved
+  form), a second sign-in step, a record of who opened what, an automatic
+  deletion date. The first two are where a review should start.
+
 **Status update 2026-12-24 — demo codes replaced the free trial.** The owner's
 call, before pitching to doctors in person: "you get three free forms, then you
 pay" puts pressure on a doctor at the end of a pitch. The public trial is gone,

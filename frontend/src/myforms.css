@@ -1,0 +1,155 @@
+/* /my-forms (MyForms.tsx), in the homepage's colours and type.
+ * Scoped under .home.forms: styles.css is global and owns bare main, header,
+ * h2, button and input. */
+
+.home.forms {
+  min-height: 100vh;
+  background: #f3f8fc;
+  color: var(--ink);
+}
+
+.home.forms .forms-top,
+.home.forms .forms-main {
+  display: block;
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 22px 20px;
+}
+
+.home.forms .forms-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.home.forms .forms-top a {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.home.forms .forms-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-family: var(--display);
+  font-size: 1.15rem;
+  text-decoration: none;
+}
+
+.home.forms .forms-brand img {
+  width: auto;
+  height: 40px;
+}
+
+.home.forms .forms-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 20px 0 28px;
+}
+
+.home.forms h1 {
+  margin: 0;
+  font-size: clamp(2rem, 4vw, 2.8rem);
+}
+
+.home.forms h2 {
+  margin: 32px 0 12px;
+  font-size: 1.25rem;
+}
+
+.home.forms .forms-search {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+}
+
+.home.forms .forms-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home.forms .forms-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+}
+
+.home.forms .forms-what {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--ink-2);
+  font-size: 0.95rem;
+}
+
+.home.forms .forms-what strong {
+  color: var(--ink);
+  font-size: 1.05rem;
+}
+
+.home.forms .forms-do {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.home.forms .forms-do a,
+.home.forms .forms-do button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  margin: 0;
+  padding: 0 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.home.forms .forms-do a:hover,
+.home.forms .forms-do button:hover {
+  border-color: var(--ink);
+}
+
+.home.forms .forms-do .is-main {
+  border-color: #1a6fb8;
+  background: #1a6fb8;
+  color: #fff;
+}
+
+.home.forms .forms-do .is-delete {
+  border-color: #b3261e;
+  background: #b3261e;
+  color: #fff;
+}
+
+.home.forms .forms-quiet {
+  max-width: 60ch;
+  margin: 24px 0 0;
+  color: var(--ink-2);
+}

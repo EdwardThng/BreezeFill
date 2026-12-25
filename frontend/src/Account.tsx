@@ -22,10 +22,11 @@ import WindMark from "./landing/WindMark";
  *   /try      a demo code -> the demo (Trial.tsx shows this until one works)
  *   /signin   username or email + password, and a forgotten-password form
  *   /account  who is signed in, and whether they have paid
+ *             (their saved forms are at /my-forms, MyForms.tsx)
  *   /install  straight after onboarding: the extension
  *   /reset    the new-password form the reset email links to
  *
- * What is stored is about the doctor, never a patient: see
+ * What these screens store is about the doctor, never a patient: see
  * docs/decisions/system-design-open.md (2026-12-19).
  */
 
@@ -172,7 +173,8 @@ export function SignInPage() {
     setError("");
     try {
       await signIn(login, password);
-      go("/account");
+      const account = await getAccount().catch(() => null);
+      go(account?.paid && account.saves_forms ? "/my-forms" : "/account");
     } catch (e) {
       setError(errorText(e));
       setBusy(false);
@@ -322,6 +324,11 @@ export function AccountPage() {
               Fill a PDF form
               <Arrow />
             </a>
+            {account.saves_forms ? (
+              <p className="get-note">
+                <a href="/my-forms">My forms</a>, unfinished and finished
+              </p>
+            ) : null}
             <p className="get-note">
               <a href="/details">Your clinic details and signature</a>, used on
               PDF forms
@@ -338,6 +345,11 @@ export function AccountPage() {
               Subscribe
               <Arrow />
             </a>
+            {account.saves_forms ? (
+              <p className="get-note">
+                <a href="/my-forms">My forms</a> are still here to open or delete
+              </p>
+            ) : null}
             <p className="get-note">
               Have a demo code? <a href="/try">Open the demo</a>
             </p>
@@ -516,6 +528,21 @@ export function AccessGate({ notice = "" }: { notice?: string }) {
         <p className="get-note">
           New here? <a href="/get">Subscribe</a>
         </p>
+      </div>
+    </Shell>
+  );
+}
+
+/** Something that should have opened did not. */
+export function Problem({ title, message }: { title: string; message: string }) {
+  return (
+    <Shell title={title} lede={null}>
+      <div className="account-form">
+        <p className="get-error" role="alert">{message}</p>
+        <a className="act act-navy" href="/my-forms">
+          My forms
+          <Arrow />
+        </a>
       </div>
     </Shell>
   );

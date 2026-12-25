@@ -6,7 +6,8 @@ subscription id), the doctor's own details (name, MCR number, clinic,
 optional e-signature) and one row per demo code (who it was given to, when it
 ends, how many forms it has filled).
 Nothing in a consultation note, a claim or a patient's demographics passes
-through this module, and nothing may be added that would. See
+through this module, and nothing may be added that would. (Saved forms are in
+saved_forms.py, encrypted by the browser before they arrive.) See
 docs/decisions/system-design-open.md (2026-12-19) and backend/sql/.
 
 WRITTEN AGAINST urllib, like form_bank's BlobBank: Supabase Auth (GoTrue) and
@@ -417,6 +418,34 @@ class SupabaseAccounts:
         if status not in (200, 201, 204):
             raise AccountsUnavailable(f"profile insert {status}")
         return User(id=user_id, email=email)
+
+
+    def change_sign_in(self, user: User, password: str, email: str, username: str,
+                       new_password: str) -> None:
+        """Correct what the doctor signs in with. Needs their current password:
+        a session alone must not be enough to take an account over."""
+        email, username = _email(email), _username(username)
+        _password(new_password)
+        self.sign_in(user.email, password)
+        status, _ = self._call(
+            "PATCH", f"/rest/v1/profiles?{urllib.parse.urlencode({'user_id': f'eq.{user.id}'})}",
+            {"username": username}, prefer="return=minimal")
+        if status == 409:
+            raise AccountExists("That username is taken. Pick another.")
+        if status not in (200, 204):
+            raise AccountsUnavailable(f"username update {status}")
+        change = {}
+        if email != user.email.lower():
+            change |= {"email": email, "email_confirm": True}
+        if new_password != password:
+            change["password"] = new_password
+        if not change:
+            return
+        status, _ = self._call("PUT", f"/auth/v1/admin/users/{user.id}", change)
+        if status == 422:
+            raise AccountExists("That email already has an account, or that password can't be used.")
+        if status != 200:
+            raise AccountsUnavailable(f"sign-in update {status}")
 
 
 class NullAccounts:

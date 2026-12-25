@@ -5,6 +5,7 @@ import TrialPage from "./Trial";
 import ClaimApp from "./ClaimApp";
 import Demo from "./Demo";
 import Landing from "./Landing";
+import MyForms from "./MyForms";
 import NotFound from "./NotFound";
 import Subscribe from "./Subscribe";
 
@@ -38,10 +39,11 @@ export type Route =
   | "details"
   | "install"
   | "reset"
+  | "my-forms"
   | "notfound";
 
 /** Keep in step with SiteFiles.SCREENS in backend/main.py. */
-const SCREENS = ["demo", "app", "get", "try", "signin", "signup", "account", "details", "install", "reset"] as const;
+const SCREENS = ["demo", "app", "get", "try", "signin", "signup", "account", "details", "install", "reset", "my-forms"] as const;
 /** Keep in step with SiteFiles.SECTION in backend/main.py. */
 export const SECTIONS = ["how", "privacy", "try", "pricing", "faq"] as const;
 
@@ -179,6 +181,7 @@ export default function App() {
   if (route === "details") return <DetailsPage />;
   if (route === "install") return <InstallPage />;
   if (route === "reset") return <ResetPage />;
+  if (route === "my-forms") return <MyForms />;
   if (route === "notfound") return <NotFound />;
   return <Landing />;
 }
