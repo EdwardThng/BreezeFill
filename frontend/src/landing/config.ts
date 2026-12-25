@@ -8,35 +8,18 @@ export const STORE_ID = "efkojikbkmdglnjljmadmoboifjbblkm";
 export const STORE_URL = `https://chromewebstore.google.com/detail/${STORE_ID}`;
 
 /**
- * Whether the store serves a build the server accepts. It still serves 0.2.1,
- * which the server refuses, so finishing onboarding leads to /my-forms until
- * this is true, and to /install (the store button) after. Turn it on the day
- * 0.4.0 is approved.
+ * Whether the store serves a build the server accepts. It still serves 0.2.1
+ * (checked 2026-12-25) and the server refuses anything under 0.3.0, so until
+ * this is true the welcome page (/install) hands out DOWNLOAD_URL with the
+ * by-hand steps, and after it, one button to STORE_URL. Turn it on the day the
+ * store's own page shows 0.4.0; nothing else needs changing.
  */
 export const STORE_READY: boolean = false;
 
 /**
- * The by-hand install — advertised again, temporarily, and under protest.
- *
- * `GET /download/breezefill-extension.zip` zips `extension/` from the source
- * tree on request, so it can never be older than the server serving it. That is
- * why it is the stopgap: it is 0.3.0 today, and 0.3.0 is what production's
- * `min_extension_version` requires.
- *
- * IT IS POINTED AT BY `#/get` STEP 2 UNTIL 0.3.0 IS APPROVED, and then it stops
- * being. The published item is 0.2.1, the floor is 0.3.0, so a store install
- * today refuses to send anything — sending a doctor to the store would hand them
- * a dead panel. This is the lesser of two bad options, not a good one:
- *
- * - It needs Developer Mode and "Load unpacked", which is the friction the store
- *   listing exists to remove and the thing a GP is least likely to finish.
- * - It does NOT auto-update. That is the stale-build trap in CLAUDE.md, walked
- *   into deliberately with a note on the page telling people to switch.
- * - An unpacked install has no `update_url`. The panel used to read that as
- *   "developer" and show the Advanced drawer; since 2026-12-04 Advanced opens
- *   only on an Option-click of the panel header, so this no longer leaks.
- *
- * Revert step 2 to STORE_URL the day the review clears.
+ * The by-hand install, and only a stopgap: it needs Developer mode and does not
+ * update itself. The server zips it from `extension/` on request, so it is
+ * always the build that server accepts.
  */
 export const DOWNLOAD_URL = "/download/breezefill-extension.zip";
 
