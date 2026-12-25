@@ -7,7 +7,7 @@ import {
   setNewPassword,
   signIn,
 } from "./api";
-import { STORE_URL } from "./landing/config";
+import { DOWNLOAD_URL, STORE_READY, STORE_URL } from "./landing/config";
 import { Arrow } from "./landing/Hero";
 import Logo from "./landing/Logo";
 import WindMark from "./landing/WindMark";
@@ -19,7 +19,7 @@ import WindMark from "./landing/WindMark";
  * Four screens, all small (/signup and /details are in Onboarding.tsx):
  *   /try      a demo code -> the demo (Trial.tsx shows this until one works)
  *   /signin   username or email + password, and a forgotten-password form
- *   /install  straight after onboarding: the extension
+ *   /install  straight after onboarding: a welcome, and the extension
  *   /reset    the new-password form the reset email links to
  *
  * Signed in, a doctor is on the dashboard instead (/my-forms and /account,
@@ -264,7 +264,11 @@ export function SignInPage() {
 // /install — straight after onboarding
 // ---------------------------------------------------------------------------
 
-/** One thing to do next. Everything else about the account is at /account. */
+/**
+ * The welcome, and one thing to do: get the extension. The only place the site
+ * offers it (2026-12-25, the owner's call). The by-hand steps show only until
+ * the store's copy works; see STORE_READY.
+ */
 export function InstallPage() {
   const [paid, setPaid] = useState(false);
   const [error, setError] = useState("");
@@ -286,21 +290,41 @@ export function InstallPage() {
 
   return (
     <Shell
-      title="Now install BreezeFill."
+      title="Welcome to BreezeFill."
       lede={
         <p>
-          Next, add BreezeFill to Chrome from the Chrome Web Store. It fills
-          claim forms right on the insurer's website.
+          Your account is ready. Now add BreezeFill to Chrome: it fills claim
+          forms on insurers' websites, and PDF forms too.
         </p>
       }
     >
       <div className="account-form">
         {paid ? (
           <>
-            <a className="act act-navy" href={STORE_URL} target="_blank" rel="noopener noreferrer">
-              Get it on the Chrome Web Store
-              <Arrow />
-            </a>
+            {STORE_READY ? (
+              <a className="act act-navy" href={STORE_URL} target="_blank" rel="noopener noreferrer">
+                Download the extension
+                <Arrow />
+              </a>
+            ) : (
+              <>
+                <a className="act act-navy" href={DOWNLOAD_URL}>
+                  Download the extension
+                  <Arrow />
+                </a>
+                <ol className="install-steps">
+                  <li>Unzip the download.</li>
+                  <li>
+                    Open <code>chrome://extensions</code> and turn on{" "}
+                    <strong>Developer mode</strong>, top right.
+                  </li>
+                  <li>
+                    Click <strong>Load unpacked</strong> and choose the
+                    unzipped folder.
+                  </li>
+                </ol>
+              </>
+            )}
             <p>
               Then open it and sign in with <strong>the email and password you
               just made</strong>.
