@@ -1571,6 +1571,8 @@ class AccountResponse(BaseModel):
     email: str
     username: str | None
     paid: bool
+    # Master access (the owner's account): there is no subscription to name.
+    unlimited: bool = False
     # Whether forms are saved to the account (saved_forms.py).
     saves_forms: bool = False
 
@@ -1689,6 +1691,7 @@ def get_account(
         email=user.email,
         username=profile.username if profile else None,
         paid=paid,
+        unlimited=profile is not None and profile.unlimited,
         saves_forms=profile is not None and saving_is_on(),
     )
 
