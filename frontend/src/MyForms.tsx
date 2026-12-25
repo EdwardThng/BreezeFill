@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { go } from "./Account";
 import { type Account, clearSession, type DoctorDetails, getAccount, getDetails, SignInRequiredError, signOut } from "./api";
-import { DOWNLOAD_URL, STORE_READY, STORE_URL } from "./landing/config";
 import { Arrow } from "./landing/Hero";
 import Logo from "./landing/Logo";
 import { deleteForm, filledPdf, listForms, openVault, type SavedForm, type Vault } from "./savedForms";
@@ -129,32 +128,8 @@ export default function MyForms({ accountOpen = false }: { accountOpen?: boolean
             Forms are encrypted and stay in your account until you delete them. Sign out on a shared computer.
           </p>
         ) : null}
-        {account?.paid ? <Extension /> : null}
       </main>
     </div>
-  );
-}
-
-/** Closed until wanted: most visits are from someone who already has it. */
-function Extension() {
-  return (
-    <details className="forms-extension">
-      <summary>Fill forms on an insurer's website</summary>
-      <p>That happens in the BreezeFill extension for Chrome. Sign in there with this same email and password.</p>
-      {STORE_READY ? (
-        <a href={STORE_URL} target="_blank" rel="noopener noreferrer">Get it on the Chrome Web Store</a>
-      ) : (
-        <>
-          <a href={DOWNLOAD_URL}>Download the extension</a>
-          <ol>
-            <li>Unzip it. You get a <code>breezefill-extension</code> folder.</li>
-            <li>Open <code>chrome://extensions</code> and turn on <strong>Developer mode</strong>, top right.</li>
-            <li>Click <strong>Load unpacked</strong> and choose that folder.</li>
-            <li>Open your insurer's claim form and click the BreezeFill icon in the toolbar.</li>
-          </ol>
-        </>
-      )}
-    </details>
   );
 }
 
