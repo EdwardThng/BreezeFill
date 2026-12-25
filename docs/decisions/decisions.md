@@ -1298,3 +1298,12 @@ already signed in on the site is asked for the password again. The panel listens
 itself rather than through the worker, so `keepSession` is still the only thing
 that writes to `chrome.storage`, and the panel stays loaded, notes and all,
 while the sign-in tab is in front (tried in Chromium 159).
+
+**Opened from My forms, the panel starts at the patient's name (2026-12-26, the
+owner's call).** The doctor has just answered "where is the form?" on the site,
+so the panel does not ask it again; opened from the icon it still does. The
+worker holds the window id of the site's click for up to ten seconds and the
+panel asks for it once on loading. A panel already open hears the site's message
+itself, and moves only if it is on that question. The steps My forms showed
+under the choice are gone; the panel's own message says to click the icon when
+it has no access to the tab.
