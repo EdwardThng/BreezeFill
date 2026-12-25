@@ -64,17 +64,11 @@ test("in the demo, the insurer-website option explains itself and leads back", a
   expect(screen.queryByRole("heading", { name: /happens in chrome/i })).toBeNull();
 });
 
-test("a subscriber signed in needs no code", async () => {
-  setup(
-    {
-      "breezefill.session": JSON.stringify({
-        access_token: "at", refresh_token: "rt", expires_at: Date.now() + 3_600_000,
-      }),
-    },
-    200,
-    { email: "owner@example.com", username: "owner", paid: true },
-  );
+test("the demo offers signing in and creating an account, each on its own page", async () => {
+  setup(CODE, 204);
   render(<TrialPage />);
-  expect(await screen.findByText(/unlimited/i)).toBeDefined();
-  expect(await window.__breezefillTrial!.token!()).toBe("at");
+  await screen.findByTitle("BreezeFill panel");
+  expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/signin");
+  expect(screen.getByRole("link", { name: "Create an account" }).getAttribute("href")).toBe("/get");
+  expect(document.body.textContent).not.toMatch(/unlimited|signed in as/i);
 });
