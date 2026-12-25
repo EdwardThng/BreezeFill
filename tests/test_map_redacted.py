@@ -271,3 +271,57 @@ def test_the_website_route_redacts_again_and_answers_in_the_browsers_words(monke
     row = next(r for r in response.json()["fields"] if r["field_id"] == "hospitalisation_details")
     assert row["value"] == sent
     assert row["spans"] == [[0, len(sent)]]
+
+
+class TestWhatHoldsAnAnswerForTheDoctor:
+    """The browser path makes the same two checks the PDF path does.
+
+    "Extracted" is the model's word that the notes say it. That does not settle
+    which way round a date is, and it is not proof the quote exists.
+    """
+
+    NOTE = "[PATIENT] admitted 03/07/2026. Discharged 25/07/2026."
+
+    def row(self, monkeypatch, *, kind="date", note=NOTE, **answer):
+        def fake_map(schema, text):
+            return {schema.fields[0].id: FieldAnswer(status="extracted", **answer)}
+
+        monkeypatch.setattr(main, "map_fields", fake_map)
+        monkeypatch.setenv("FORMFILL_DISABLE_SWEEP", "1")
+        response = post(note, fields=[{"label": "Period of stay", "type": kind}])
+        assert response.status_code == 200, response.text
+        return response.json()["fields"][0]
+
+    def test_an_ambiguous_date_is_held_with_the_reason(self, monkeypatch) -> None:
+        row = self.row(monkeypatch, value="03/07/2026", sources=["admitted 03/07/2026"])
+        assert row["value"] == "03/07/2026"
+        assert row["needs_review"] is True
+        assert "day and month" in row["recheck"]
+
+    def test_an_ambiguous_date_inside_text_is_held_too(self, monkeypatch) -> None:
+        row = self.row(monkeypatch, kind="text", value="03/07/2026 - 25/07/2026",
+                       sources=["admitted 03/07/2026", "Discharged 25/07/2026"])
+        assert row["needs_review"] is True
+        assert "day and month" in row["recheck"]
+
+    def test_a_date_with_one_reading_and_a_real_quote_is_settled(self, monkeypatch) -> None:
+        row = self.row(monkeypatch, value="25/07/2026", sources=["Discharged 25/07/2026"])
+        assert row["needs_review"] is False
+        assert row["recheck"] is None
+
+    def test_a_quote_the_note_does_not_contain_is_held(self, monkeypatch) -> None:
+        row = self.row(monkeypatch, value="25/07/2026", sources=["Sent home on 25/07/2026"])
+        assert row["value"] == "25/07/2026"
+        assert row["needs_review"] is True
+        assert "find where your notes" in row["recheck"]
+
+    def test_no_quote_at_all_is_held(self, monkeypatch) -> None:
+        assert self.row(monkeypatch, value="25/07/2026")["needs_review"] is True
+
+    def test_a_quote_is_looked_for_in_what_the_model_read(self, monkeypatch) -> None:
+        # The backstop renamed the number, so the model's true quote carries
+        # the backstop's token and is not in the text the browser sent.
+        row = self.row(monkeypatch, kind="text", value="Fever",
+                       note="Caregiver S6234567C reports fever.",
+                       sources=["Caregiver [NRIC_2] reports fever."])
+        assert row["needs_review"] is False
