@@ -20,3 +20,10 @@ reportlab>=4.0
 # No uvicorn: Vercel provides the ASGI server. It stays in
 # backend/requirements.txt because local development runs `uvicorn main:app`.
 stripe>=10.0
+# Product analytics and error tracking (backend/analytics.py). PosthogASGIMiddleware
+# needs 7.69.0 or later.
+posthog>=8,<9
+# OTLP log export to PostHog Logs (backend/analytics.py).
+opentelemetry-api
+opentelemetry-sdk
+opentelemetry-exporter-otlp

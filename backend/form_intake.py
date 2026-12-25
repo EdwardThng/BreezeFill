@@ -32,6 +32,7 @@ from typing import Any
 from pypdf import PdfReader
 from pypdf.generic import IndirectObject
 
+from analytics import anthropic_client, llm_kwargs
 from demographics import sources_for_labels
 from mapping import FormField, FormSchema
 from overlay_fill import FieldBox
@@ -520,9 +521,7 @@ def _page_prompt(widgets: list[Widget], page_text: str, page: int) -> str:
 
 
 def _default_client():
-    import anthropic
-
-    return anthropic.Anthropic()
+    return anthropic_client()
 
 
 def _describe_page(
@@ -541,6 +540,7 @@ def _describe_page(
         system=DERIVE_SYSTEM_PROMPT,
         output_config={"format": {"type": "json_schema", "schema": _derive_output_schema(refs)}},
         messages=[{"role": "user", "content": [{"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": image}}, {"type": "text", "text": _page_prompt(widgets, page_text, page)}]}],
+        **llm_kwargs(client),
     )
     if response.stop_reason in {"refusal", "max_tokens"}:
         return {}

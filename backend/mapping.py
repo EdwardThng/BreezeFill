@@ -23,6 +23,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, PrivateAttr, model_validator
 
+from analytics import anthropic_client, llm_kwargs
 from overlay_fill import FieldBox
 from redaction import PatientRecord, remerge
 
@@ -546,9 +547,7 @@ def _build_user_prompt(schema: FormSchema, redacted_text: str) -> str:
 
 
 def _default_client():
-    import anthropic
-
-    return anthropic.Anthropic()
+    return anthropic_client()
 
 
 def map_fields(
@@ -573,6 +572,7 @@ def map_fields(
         output_config={"format": {"type": "json_schema", "schema": build_output_schema(llm_fields)}},
         messages=[{"role": "user", "content": _build_user_prompt(schema, redacted_text)}],
         **_geo_kwargs(),
+        **llm_kwargs(client),
     )
 
     if response.stop_reason == "refusal":
@@ -745,6 +745,7 @@ def llm_sweep(text: str, client=None, model: str = SWEEP_MODEL) -> list[str]:
             }
         ],
         **_geo_kwargs(),
+        **llm_kwargs(client),
     )
     reply = next((b.text for b in response.content if b.type == "text"), "").strip()
     if not reply or reply.upper() == "NONE":
