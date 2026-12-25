@@ -9,7 +9,6 @@ import {
   getSession,
   saveDetails,
 } from "./api";
-import { STORE_READY } from "./landing/config";
 import Logo from "./landing/Logo";
 import { ErrorPill } from "./PatientForm";
 import { readSignature } from "./signature";
@@ -161,10 +160,9 @@ function Notice({ title, href, label }: { title: string; href: string; label: st
 
 function Questions({ checkout, saved = null }: { checkout?: string; saved?: DoctorDetails | null }) {
   const steps: readonly Step[] = checkout ? [...ACCOUNT, ...DETAILS, "review"] : [...DETAILS, "review"];
-  // Finishing for the first time leads to the extension (once the store has a
-  // working copy); a later edit goes
-  // back to the account it was opened from.
-  const onward = saved ? "/account" : STORE_READY ? "/install" : "/my-forms";
+  // Finishing for the first time leads to the welcome page and the
+  // extension; a later edit goes back to the account it was opened from.
+  const onward = saved ? "/account" : "/install";
   const [index, setIndex] = useState(0);
   // The first question Back can reach: past the account ones once it exists.
   const [floor, setFloor] = useState(0);
