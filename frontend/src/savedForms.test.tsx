@@ -105,6 +105,8 @@ test("closed halfway, then opened again: the same question, with the notes still
   fireEvent.change(await screen.findByLabelText("Clinical notes"), { target: { value: NOTE } });
   await user.click(screen.getAllByRole("button", { name: "OK" })[0]);
   await screen.findByLabelText("Patient name");
+  // The logo leads to the forms: this one is saved, so nothing is lost.
+  expect(screen.getByRole("link", { name: "BreezeFill" }).getAttribute("href")).toBe("/my-forms");
   await waitFor(() => expect(screen.getByText("Saved")).toBeDefined(), { timeout: 4000 });
   first.unmount(); // the tab is closed
 
