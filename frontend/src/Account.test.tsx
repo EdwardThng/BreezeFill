@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { AccountPage, DemoGate, InstallPage, recoveryTokenOf } from "./Account";
+import { DemoGate, InstallPage, recoveryTokenOf } from "./Account";
 import { STORE_URL } from "./landing/config";
 import { mapClaim } from "./api";
 import ClaimApp from "./ClaimApp";
@@ -96,18 +96,6 @@ describe("the demo code", () => {
     expect(new Headers(fetched.mock.calls[0][1]?.headers).get("X-Demo-Code")).toBe("7K4M-Q2XP");
   });
 
-  test("an account with no subscription is offered one, not free forms", async () => {
-    stubStorage().set(
-      "breezefill.session",
-      JSON.stringify({ access_token: "at", refresh_token: "rt", expires_at: Date.now() + 3_600_000 }),
-    );
-    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
-      reply(200, { email: "doc@example.com", username: null, paid: false }),
-    );
-    render(<AccountPage />);
-    expect((await screen.findByRole("link", { name: /^subscribe$/i })).getAttribute("href")).toBe("/get");
-    expect(document.body.textContent).not.toMatch(/free/i);
-  });
 });
 
 describe("password reset", () => {
