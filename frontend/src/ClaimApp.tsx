@@ -339,6 +339,7 @@ function ClaimFlow({
     />
   );
 
+  const home = saving ? "/my-forms" : undefined;
   const saveNote = saving && <SaveNote status={saved} />;
 
   if (stage.name === "form-sample" && FormReviewSample) {
@@ -359,6 +360,7 @@ function ClaimFlow({
     return (
       <>
         <FormReview
+          home={home}
           occupied={stage.claim.already_filled}
           pages={pages}
           boxes={boxes}
@@ -383,6 +385,7 @@ function ClaimFlow({
     return (
       <>
         <PatientForm
+          home={home}
           onSubmit={handleCreate}
           busy={busy}
           error={error}
