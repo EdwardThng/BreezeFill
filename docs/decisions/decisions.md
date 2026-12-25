@@ -1313,3 +1313,10 @@ is one link on the first question, which opens the site's sign-in page and
 changes nothing in the panel. Signed in, the same link signs out. The only other
 place it appears is a button under a mapping the server refused because nobody
 is signed in, and it goes once they are.
+
+**Browser answers are held on the same terms as PDF answers (2026-12-26).** An
+ambiguous date, or an "extracted" answer whose quote is not in the note, waits
+for the doctor's click on both paths. Until then `assemble_redacted` settled
+both and only `assemble_claim` checked. The server looks for the quote in the
+redacted text the model read; a date hidden behind a token is checked by the
+panel once it is restored.
