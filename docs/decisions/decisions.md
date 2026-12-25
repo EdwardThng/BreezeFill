@@ -1186,6 +1186,13 @@ still the real one, so its sign-in box is hidden and its link reworded by
 `shim-panel.js`, never in `extension/`. An account with no subscription can
 still use a demo code there.
 
+**The extension is offered once, on a welcome page after setup (2026-12-25, the
+owner's call).** A confirmed payment goes straight from `/get` to `/signup`, then
+the doctor's details, then `/install`: "Welcome to BreezeFill" and one download
+button. Nothing on My forms or `/get` offers it. The button goes to the Chrome
+Web Store when `STORE_READY` is on; until the store has a build the server
+accepts it hands out the zip, with the steps that needs.
+
 ## Design decisions not yet resolved
 
 *Open on purpose. Each was left rather than guessed, and each names what would
