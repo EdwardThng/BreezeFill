@@ -54,16 +54,29 @@
   border-radius: 7px;
 }
 
-/* Explicit colours: styles.css (the claim UI's, global) colours every <p>. */
-.trial-count {
-  margin: 0;
-  color: var(--on-navy);
-  font-size: 0.95rem;
+.trial-links {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
-.trial-count strong {
-  font-family: var(--display);
-  font-size: 1.15rem;
+.trial-links a {
+  padding: 8px 16px;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.trial-links a:hover {
+  text-decoration: underline;
+}
+
+.trial-links .trial-join {
+  background: var(--sky);
+  color: var(--navy);
 }
 
 .trial-stage {
@@ -148,31 +161,6 @@
   line-height: 1.55;
 }
 
-.trial-install-go {
-  padding: 12px 22px;
-  border-radius: 999px;
-  background: var(--navy);
-  color: #fff;
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.trial-install-steps {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding-left: 1.3em;
-  color: var(--navy);
-  line-height: 1.5;
-}
-
-.trial-install-steps code {
-  padding: 1px 6px;
-  border-radius: 6px;
-  background: var(--sky-tint);
-  font-size: 0.9em;
-}
-
 /* Outranks styles.css's global `button:hover:not(:disabled)` dark-blue fill. */
 .trial .trial-install-back:hover:not(:disabled) {
   background: none;
@@ -193,7 +181,11 @@
 }
 
 @media (max-width: 640px) {
-  .trial-count {
+  .trial-links a {
+    padding: 8px 11px;
+  }
+
+  .trial-home span {
     display: none;
   }
 }
