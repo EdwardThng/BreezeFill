@@ -58,6 +58,8 @@ test.each(["/", "/product/pricing", "/signin", "/try"])("signed in, %s opens the
   at(path);
   expect(await screen.findByRole("heading", { level: 1, name: "My forms" })).toBeDefined();
   expect(window.location.pathname).toBe("/my-forms");
+  // The extension is offered once, on the welcome page.
+  expect(document.body.textContent).not.toMatch(/extension|download/i);
 });
 
 test("signed out, the landing page is still the landing page", () => {
