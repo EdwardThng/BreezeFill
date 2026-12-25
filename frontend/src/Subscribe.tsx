@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { DOWNLOAD_URL, PRICE, STORE_URL } from "./Landing";
+import { PRICE } from "./Landing";
 import { checkoutEmail, openCheckout } from "./api";
 import { Arrow } from "./landing/Hero";
 import Logo from "./landing/Logo";
@@ -10,8 +10,8 @@ import WindMark from "./landing/WindMark";
  *
  * Every "get it" control on the site lands here rather than on the Chrome Web
  * Store, so the price is read before the install rather than discovered after
- * it. Step 2 stays shut until Stripe sends the doctor back with a completed
- * checkout.
+ * it. Stripe sends the doctor back here, and a confirmed payment moves them
+ * straight on: account (/signup), details, then the extension (/install).
  *
  * The page is not the gate. The store listing is public, so anyone can install
  * without seeing it; payment is enforced on the server, on the routes that
@@ -41,27 +41,14 @@ function Step({
 }: {
   index: number;
   title: string;
-  state: "open" | "shut" | "done";
+  state: "open" | "shut";
   children: React.ReactNode;
 }) {
-  // The homepage's grammar: dashed means not yet, solid navy means done.
+  // The homepage's grammar: dashed means not yet.
   return (
     <li className={`get-step is-${state}`}>
       <span className="get-step-index" aria-hidden="true">
-        {state === "done" ? (
-          <svg viewBox="0 0 16 16" focusable="false">
-            <path
-              d="M3.5 8.5 6.5 11.5 12.5 4.5"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        ) : (
-          index
-        )}
+        {index}
       </span>
       <div className="get-step-body">
         <h2>{title}</h2>
@@ -74,9 +61,6 @@ function Step({
 export default function Subscribe() {
   const session = sessionOf(window.location.search);
 
-  // Paid means the server asked Stripe and was told so. A session id in the URL
-  // is not enough on its own.
-  const [paid, setPaid] = useState(false);
   const [claiming, setClaiming] = useState(Boolean(session));
   const [failed, setFailed] = useState("");
 
@@ -84,12 +68,22 @@ export default function Subscribe() {
     if (!session) return;
     let live = true;
     checkoutEmail(session)
-      .then(() => live && setPaid(true))
+      // Paid means the server asked Stripe and was told so. Straight on to the
+      // account, then the welcome page with the extension (/install). Replaced
+      // rather than pushed, or Back would only bounce forward again.
+      .then(() => {
+        if (!live) return;
+        window.history.replaceState(null, "", `/signup?session_id=${encodeURIComponent(session)}`);
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      })
       // The message, not a generic one: the server distinguishes "not paid"
       // from "no such checkout" and a doctor who has just been charged needs
       // to be told which of those happened.
-      .catch((error) => live && setFailed(String(error.message || error)))
-      .finally(() => live && setClaiming(false));
+      .catch((error) => {
+        if (!live) return;
+        setFailed(String(error.message || error));
+        setClaiming(false);
+      });
     return () => {
       live = false;
     };
@@ -132,21 +126,8 @@ export default function Subscribe() {
         </div>
 
         <ol className="get-steps">
-          <Step index={1} title="Subscribe" state={paid ? "done" : "open"}>
-            {paid ? (
-              <>
-                <p>Thank you — your subscription is active.</p>
-                {/* The next step after paying (2026-12-19): the account the
-                    extension and the website both sign in with. */}
-                <a
-                  className="act act-navy"
-                  href={`/signup?session_id=${encodeURIComponent(session)}`}
-                >
-                  Create your account
-                  <Arrow />
-                </a>
-              </>
-            ) : claiming ? (
+          <Step index={1} title="Subscribe" state="open">
+            {claiming ? (
               <p className="get-note">Confirming your payment with Stripe…</p>
             ) : failed ? (
               <>
@@ -174,55 +155,11 @@ export default function Subscribe() {
             )}
           </Step>
 
-          {/* STOPGAP, 2026-08-17. This step pointed at the Chrome Web Store,
-              and it will again the moment the store serves a build production
-              accepts: today the published item is older than
-              `min_extension_version`, so a store install refuses before it does
-              anything. The download is the current build, zipped from source.
-              Its real conditions — Developer mode, no auto-update — are stated
-              rather than hidden under a store label. */}
-          <Step
-            index={2}
-            title="Install"
-            /* Opens on a payment Stripe confirmed, never on a session id in
-               the URL. */
-            state={paid ? "open" : "shut"}
-          >
-            {paid ? (
-              <>
-                <p>
-                  The Chrome Web Store copy is one update behind and will not
-                  run, so install this build instead. Chrome will not update it
-                  for you.
-                </p>
-                <a className="act act-navy" href={DOWNLOAD_URL}>
-                  Download BreezeFill (.zip)
-                </a>
-                <ol className="install-steps">
-                  <li>Unzip it. You get a <code>breezefill-extension</code> folder.</li>
-                  <li>
-                    Open <code>chrome://extensions</code> and turn on{" "}
-                    <strong>Developer mode</strong>, top right.
-                  </li>
-                  <li>
-                    Click <strong>Load unpacked</strong> and choose that folder.
-                  </li>
-                  <li>
-                    On an insurer's claim form, click the BreezeFill icon and
-                    sign in with the email and password of your account.
-                  </li>
-                </ol>
-                <p className="get-note">
-                  Once the store copy is updated, install from{" "}
-                  <a href={STORE_URL} target="_blank" rel="noopener noreferrer">
-                    the Chrome Web Store
-                  </a>{" "}
-                  and remove this one — the store copy updates itself.
-                </p>
-              </>
-            ) : (
-              <p className="get-note">Available once your subscription is confirmed.</p>
-            )}
+          <Step index={2} title="Install" state="shut">
+            <p className="get-note">
+              Once you have paid, you set up your account and add BreezeFill to
+              Chrome.
+            </p>
           </Step>
         </ol>
       </header>
