@@ -498,12 +498,17 @@ class TestSessions:
 class TestAccount:
     def test_an_account_with_no_subscription_is_not_paid(self, store):
         body = client.get("/account", headers=bearer("at-unpaid")).json()
-        assert body == {"email": "unpaid@example.com", "username": None, "paid": False, "saves_forms": False}
+        assert body == {"email": "unpaid@example.com", "username": None, "paid": False, "unlimited": False, "saves_forms": False}
 
     def test_a_paid_user_is_paid_and_gets_no_key(self, store, stripe):
         body = client.get("/account", headers=bearer("at-paid")).json()
         assert body["paid"] is True and body["username"] == "drtan"
         assert "licence" not in body
+
+    def test_only_the_master_account_is_unlimited(self, store, stripe):
+        owner = client.get("/account", headers=bearer("at-owner")).json()
+        assert owner["paid"] is True and owner["unlimited"] is True
+        assert client.get("/account", headers=bearer("at-paid")).json()["unlimited"] is False
 
     def test_a_cancelled_subscription_is_not_paid(self, store, stripe):
         stripe.subs["sub_paid"] = {"status": "canceled"}
