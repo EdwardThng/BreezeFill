@@ -34,6 +34,7 @@ import os
 import re
 import zipfile
 from collections import Counter
+from contextlib import asynccontextmanager
 from dataclasses import asdict
 from pathlib import Path
 
@@ -45,7 +46,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from posthog.integrations.asgi import PosthogASGIMiddleware
 
+from analytics import flush_logs, identify_user, ops_logger, posthog_client, track
 from accounts import (
     AccountExists,
     AccountsUnavailable,
@@ -104,7 +107,21 @@ FRONTEND_DIR = REPO_ROOT / "frontend" / "dist"
 # traceback can quote the clinical text that caused it.
 logger = logging.getLogger("formfill")
 
-app = FastAPI(title="FormFill", version="0.1.0")
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Emit and move on: the log batch is sent in the background, never awaited here.
+    ops_logger.info("formfill backend started", extra={"vercel_env": os.environ.get("VERCEL_ENV", "local")})
+    yield
+    # Send what is queued before the process exits; analytics never fails shutdown.
+    if posthog_client is not None:
+        try:
+            posthog_client.flush()
+        except Exception:
+            pass
+    flush_logs()
+
+
+app = FastAPI(title="FormFill", version="0.1.0", lifespan=lifespan)
 # Comma-separated list of extra allowed origins, e.g. the deployed frontend URL.
 _extra_origins = [
     o.strip()
@@ -123,6 +140,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+if posthog_client is not None:
+    app.add_middleware(PosthogASGIMiddleware, client=posthog_client)
 
 
 # ---------------------------------------------------------------------------
@@ -487,6 +506,11 @@ def map_claim(
     except BaseException:
         _release_demo(claimed)
         raise
+    track("form_fields_mapped", {
+        "route": "map",
+        "field_count": len(rows),
+        "used_demo_code": access.demo_code is not None,
+    })
     return MapResponse(form_id=schema.form_id, fields=rows)
 
 
@@ -571,6 +595,7 @@ def _model_access(authorization: str | None, typed_code: str | None = None) -> _
     store = accounts_store()
     try:
         user = store.user_for_token(token)
+        identify_user(user.id)
         profile = store.profile(user.id)
     except AuthError:
         raise HTTPException(status_code=401, detail="Sign in, or enter a demo code.") from None
@@ -602,6 +627,7 @@ def _claim_demo(access: _Access, kind: str) -> tuple[str, str] | None:
         raise _demo_refusal(exc) from None
     except AccountsUnavailable:
         raise HTTPException(status_code=503, detail="Demo codes are unavailable just now.") from None
+    track("demo_form_claimed", {"kind": kind})
     return (access.demo_code, kind)
 
 
@@ -814,6 +840,12 @@ def map_pdf_redacted(
                 detail="This server has no ANTHROPIC_API_KEY configured.",
             ) from exc
         raise HTTPException(status_code=502, detail="Clinical mapping failed") from exc
+    track("form_fields_mapped", {
+        "route": "pdf_map_redacted",
+        "field_count": len(rows),
+        "fill_mode": schema.fill_mode,
+        "used_demo_code": access.demo_code is not None,
+    })
     return {"form_id": form_id, "already_filled": occupied, "fields": rows, "fill_mode": schema.fill_mode,
             "placements": {field.id: {"box": field.box, "option_boxes": field.option_boxes,
                                       "option_states": field.option_states,
@@ -894,7 +926,13 @@ def map_redacted(
             ) from exc
         raise HTTPException(status_code=502, detail="LLM call failed") from exc
 
-    return MapResponse(form_id=schema.form_id, fields=assemble_redacted(schema, answers))
+    rows = assemble_redacted(schema, answers)
+    track("form_fields_mapped", {
+        "route": "map_redacted",
+        "field_count": len(rows),
+        "used_demo_code": access.demo_code is not None,
+    })
+    return MapResponse(form_id=schema.form_id, fields=rows)
 
 
 @app.post("/map-live", response_model=MapResponse)
@@ -1048,6 +1086,11 @@ def fill_form_pdf(form_id: str, request: FillPdfRequest) -> Response:
     except (PdfFillError, OverlayFillError, DetailsError, SignatureError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
+    track("form_pdf_filled", {
+        "fill_mode": schema.fill_mode,
+        "field_count": len(schema.fields),
+        "signed": bool(request.signed),
+    })
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
@@ -1256,6 +1299,11 @@ def upload_form(
     key = key_for(data)
     known = _known_form(key)
     if known is not None:
+        track("form_uploaded", {
+            "known": True,
+            "fill_mode": known.fill_mode,
+            "field_count": len(known.fields),
+        })
         return _upload_response(known, display_name_for(request.filename), known=True)
 
     try:
@@ -1310,6 +1358,7 @@ def upload_form(
         # Type only. A message or traceback from this path can quote the
         # form's own text, and the same rule applies to it as to a note.
         logger.error("form derivation failed: %s", type(exc).__name__)
+        ops_logger.error("form derivation failed", extra={"error_type": type(exc).__name__})
         # The usual cause of every page failing locally, and the one that was
         # being reported to the doctor as a form with nothing on it.
         if not os.environ.get("ANTHROPIC_API_KEY"):
@@ -1329,6 +1378,15 @@ def upload_form(
     else:
         _request_blank(key)
     schema = with_doctor_boxes(key, schema)
+    ops_logger.info(
+        "form derived from upload",
+        extra={"fill_mode": schema.fill_mode, "field_count": len(schema.fields)},
+    )
+    track("form_uploaded", {
+        "known": False,
+        "fill_mode": schema.fill_mode,
+        "field_count": len(schema.fields),
+    })
     return _upload_response(schema, display_name, known=False)
 
 
@@ -1528,6 +1586,7 @@ def create_checkout() -> CheckoutResponse:
         raise HTTPException(
             status_code=502, detail=f"Could not open checkout ({kind})."
         ) from exc
+    track("checkout_started")
     return CheckoutResponse(url=session.url)
 
 
@@ -1618,9 +1677,28 @@ def check_demo_code(request: DemoCodeRequest) -> Response:
     return Response(status_code=204)
 
 
+def _track_for_session(store, session, event: str) -> None:
+    """Capture `event` for the account a fresh session belongs to.
+
+    Login and sign-up return only a session, so the account id is looked up from
+    its token. Skipped without PostHog, and never fails the request.
+    """
+    if posthog_client is None:
+        return
+    try:
+        user = store.user_for_token(session.access_token)
+        identify_user(user.id)
+        track(event, distinct_id=user.id)
+    except Exception:  # noqa: BLE001 - analytics never fails sign-in
+        pass
+
+
 @app.post("/auth/login", response_model=SessionResponse)
 def auth_login(request: LoginRequest) -> SessionResponse:
-    return _session_response(_accounts_call(accounts_store().sign_in, request.login, request.password))
+    store = accounts_store()
+    session = _accounts_call(store.sign_in, request.login, request.password)
+    _track_for_session(store, session, "user_signed_in")
+    return _session_response(session)
 
 
 @app.post("/auth/refresh", response_model=SessionResponse)
@@ -1679,6 +1757,7 @@ def get_account(
     token = _bearer(authorization)
     store = accounts_store()
     user = _accounts_call(store.user_for_token, token)
+    identify_user(user.id)
     profile = _accounts_call(store.profile, user.id)
 
     # Master access (the owner's account) has no subscription to check.
@@ -1686,6 +1765,21 @@ def get_account(
         profile.unlimited
         or bool(profile.subscription_id and _subscription_active(profile.subscription_id))
     )
+
+    # Person properties for the signed-in doctor, set against the account id.
+    # The email lives on the person only, never on an event.
+    if posthog_client is not None:
+        try:
+            posthog_client.set(
+                distinct_id=str(user.id),
+                properties={
+                    "email": user.email,
+                    "username": profile.username if profile else None,
+                    "paid": paid,
+                },
+            )
+        except Exception:  # noqa: BLE001 - analytics never fails the request
+            pass
 
     return AccountResponse(
         email=user.email,
@@ -1724,6 +1818,7 @@ def get_details(authorization: str | None = Header(default=None)) -> DoctorDetai
     """
     store = accounts_store()
     user = _accounts_call(store.user_for_token, _bearer(authorization))
+    identify_user(user.id)
     found = _accounts_call(store.details, user.id)
     return DoctorDetailsBody(**asdict(found)) if found else None
 
@@ -1733,6 +1828,7 @@ def put_details(request: DoctorDetailsBody, authorization: str | None = Header(d
     """Replace the doctor's details. A null signature removes a saved one."""
     store = accounts_store()
     user = _accounts_call(store.user_for_token, _bearer(authorization))
+    identify_user(user.id)
     if _accounts_call(store.profile, user.id) is None:
         raise HTTPException(status_code=403, detail="Subscribe to save your clinic's details.")
     try:
@@ -1740,6 +1836,7 @@ def put_details(request: DoctorDetailsBody, authorization: str | None = Header(d
     except DetailsError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
     _accounts_call(store.save_details, user.id, details)
+    track("doctor_details_saved", {"has_signature": bool(details.signature)})
     return Response(status_code=204)
 
 
@@ -1755,6 +1852,7 @@ def change_sign_in(request: SignInChange, authorization: str | None = Header(def
     """Correct the email, username or password, from the last page of sign-up."""
     store = accounts_store()
     user = _accounts_call(store.user_for_token, _bearer(authorization))
+    identify_user(user.id)
     _accounts_call(store.change_sign_in, user, request.password, request.email,
                    request.username, request.new_password)
     # A changed password ends the old session.
@@ -1786,7 +1884,9 @@ def create_account(request: CreateAccountRequest) -> SessionResponse:
 
     store = accounts_store()
     _accounts_call(store.create_account, request.email, request.password, request.username, subscription)
-    return _session_response(_accounts_call(store.sign_in, request.email, request.password))
+    session = _accounts_call(store.sign_in, request.email, request.password)
+    _track_for_session(store, session, "account_created")
+    return _session_response(session)
 
 
 @app.get("/health")
@@ -1859,6 +1959,7 @@ def download_extension() -> Response:
             # the directory Chrome's "Load unpacked" wants selected.
             archive.write(path, Path("breezefill-extension") / path.relative_to(EXTENSION_DIR))
 
+    track("extension_downloaded")
     return Response(
         content=buffer.getvalue(),
         media_type="application/zip",

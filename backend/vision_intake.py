@@ -50,6 +50,7 @@ import json
 import os
 from typing import Any
 
+from analytics import anthropic_client, llm_kwargs
 from mapping import FormField, FormSchema
 from overlay_fill import FieldBox
 
@@ -243,9 +244,7 @@ def _vision_output_schema() -> dict[str, Any]:
 
 
 def _default_client():
-    import anthropic
-
-    return anthropic.Anthropic()
+    return anthropic_client()
 
 
 def describe_page(page: RenderedPage, client, model: str = VISION_MODEL) -> list[dict[str, Any]]:
@@ -276,6 +275,7 @@ def describe_page(page: RenderedPage, client, model: str = VISION_MODEL) -> list
                 ],
             }
         ],
+        **llm_kwargs(client),
     )
     if response.stop_reason in {"refusal", "max_tokens"}:
         return []
@@ -522,6 +522,7 @@ def label_page(
                 ],
             }
         ],
+        **llm_kwargs(client),
     )
     if response.stop_reason in {"refusal", "max_tokens"}:
         return []

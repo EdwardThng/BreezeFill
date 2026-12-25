@@ -19,6 +19,13 @@ numpy>=1.26
 # Subscriptions. Stripe holds the subscriber list so this backend does not
 # have to hold one — see licensing.py.
 stripe>=10.0
+# Product analytics and error tracking (backend/analytics.py). PosthogASGIMiddleware
+# needs 7.69.0 or later.
+posthog>=8,<9
+# OTLP log export to PostHog Logs (backend/analytics.py).
+opentelemetry-api
+opentelemetry-sdk
+opentelemetry-exporter-otlp
 
 # dev/test
 pytest>=8.0

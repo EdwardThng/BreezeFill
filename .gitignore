@@ -19,6 +19,8 @@ frontend/dist/
 
 # Env & secrets. `.env*` also covers what `vercel env pull` writes.
 .env*
+# The template of key names, no values — the one env file that is committed.
+!.env.example
 
 # Vercel's local project link, written by `vercel link`.
 .vercel
@@ -37,3 +39,4 @@ forms/output/
 /breezefill-store-*.zip
 
 /.local-form-bank/
+.env

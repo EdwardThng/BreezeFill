@@ -36,6 +36,7 @@ from fastapi import APIRouter, Body, Header, HTTPException, Response
 from pydantic import BaseModel, Field
 
 from accounts import AccountsUnavailable, AuthError
+from analytics import identify_user, track
 
 logger = logging.getLogger("formfill")
 
@@ -202,7 +203,9 @@ def install_saved_forms(app, accounts_store: Callable, forms_for: Callable = Sav
         if not saving_is_on():
             raise HTTPException(status_code=503, detail="Saved forms are unavailable just now.")
         scheme, _, token = (authorization or "").partition(" ")
-        return run(accounts_store().user_for_token, token.strip() if scheme.lower() == "bearer" else "").id
+        user_id = run(accounts_store().user_for_token, token.strip() if scheme.lower() == "bearer" else "").id
+        identify_user(user_id)
+        return user_id
 
     def forms():
         return forms_for(accounts_store())
@@ -240,8 +243,10 @@ def install_saved_forms(app, accounts_store: Callable, forms_for: Callable = Sav
             raise HTTPException(status_code=409, detail="Someone else has signed in on this browser.")
         if request.version == 0 and run(accounts_store().profile, user_id) is None:
             raise HTTPException(status_code=403, detail="Subscribe to save forms.")
-        return {"version": run(forms().save, user_id, str(form_id), request.version,
-                               request.status, request.summary, request.body)}
+        version = run(forms().save, user_id, str(form_id), request.version,
+                       request.status, request.summary, request.body)
+        track("saved_form_saved", {"status": request.status, "is_new": request.version == 0})
+        return {"version": version}
 
     @router.delete("/{form_id}", status_code=204)
     def delete_saved(form_id: UUID, authorization: str | None = Header(default=None)) -> Response:
