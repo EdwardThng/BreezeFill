@@ -200,6 +200,13 @@ The script does two things: it collects the form's question labels and field typ
 No remote code is involved. Every script injected ships inside this package.
 ```
 
+**`externally_connectable`** — not a permission, so the form has no box for it;
+use this if a reviewer asks.
+
+```
+Only https://breezefill.com can send the extension a message, and the only message accepted is a request to open the side panel, sent when the signed-in user clicks "On the insurer's website" on our site. It carries no data and grants no access to any page.
+```
+
 **`sidePanel`**
 
 ```

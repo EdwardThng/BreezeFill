@@ -1272,3 +1272,16 @@ considered and rejected: a blur leaves the text layer underneath, real
 redaction of a page is image-level, and pass 1/2 and the sweep can only find
 what is in text. The PDF bytes are held in the tab's memory and sent
 nowhere new; pdf.js loads only when a document is first shown.
+
+**The site can open the extension's panel, and do nothing else to it
+(2026-12-25, the owner's call).** "On the insurer's website" in My forms sends
+`{type: "open-panel"}` to the extension, which opens the panel for the window.
+This is `externally_connectable`, which the 2026-08-03 pivot avoided, but what
+it avoided was handing a claim across; no claim, note or token goes through it.
+Tried in Chromium 159: a page's click counts as the gesture `sidePanel.open`
+needs, a page asking without a click is refused, the panel survives a change of
+tab, and the icon click on the insurer's tab grants `activeTab` while keeping
+the same panel. Skipping that icon click would take standing access to every
+website, so it stays. `manifest.json` carries the store item's public `key` so a
+copy installed by hand has the id the site messages; a copy installed before
+this has another id and must be installed again.

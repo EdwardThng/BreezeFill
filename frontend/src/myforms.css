@@ -228,7 +228,7 @@
 }
 
 .home.forms .forms-ways > :hover:not(:disabled),
-.home.forms .forms-ways > [aria-expanded="true"] {
+.home.forms .forms-ways > .is-chosen {
   border-color: #1a6fb8;
   background: #f3f8fc;
   color: var(--ink-2);
@@ -241,7 +241,6 @@
 
 .home.forms .forms-website {
   max-width: 64ch;
-  margin-top: 20px;
   color: var(--ink-2);
   line-height: 1.55;
 }
@@ -249,7 +248,7 @@
 .home.forms .forms-website ol {
   display: grid;
   gap: 8px;
-  margin: 0;
+  margin: 14px 0 0;
   padding-left: 22px;
   list-style: decimal;
   color: var(--ink);

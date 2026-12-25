@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { go } from "./Account";
 import { type Account, clearSession, type DoctorDetails, getAccount, getDetails, SignInRequiredError, signOut } from "./api";
 import { Arrow } from "./landing/Hero";
+import { STORE_ID } from "./landing/config";
 import Logo from "./landing/Logo";
 import { deleteForm, filledPdf, listForms, openVault, type SavedForm, type Vault } from "./savedForms";
 import "./myforms.css";
@@ -135,43 +136,93 @@ export default function MyForms({ accountOpen = false }: { accountOpen?: boolean
   );
 }
 
+type Extension = {
+  runtime?: {
+    lastError?: unknown;
+    sendMessage?: (id: string, message: unknown, reply: (answer?: { opened?: boolean }) => void) => void;
+  };
+};
+
+/**
+ * Ask the extension to open its panel beside this page. False when it is not
+ * installed, too old to listen (before extension/background.js took this
+ * message), or Chrome refused. Call it straight from a click: Chrome opens the
+ * panel for nothing less.
+ */
+function openExtension(): Promise<boolean> {
+  return new Promise((resolve) => {
+    const runtime = (globalThis as { chrome?: Extension }).chrome?.runtime;
+    if (!runtime?.sendMessage) return resolve(false);
+    setTimeout(() => resolve(false), 2000);
+    try {
+      runtime.sendMessage(STORE_ID, { type: "open-panel" }, (answer) => {
+        void runtime.lastError; // Read, or Chrome logs it as unhandled.
+        resolve(answer?.opened === true);
+      });
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
 /**
  * Where the form is decides which half of BreezeFill fills it, so it is asked
- * first, as the extension's panel does. A PDF is filled here. A form on an
- * insurer's website is filled by the extension, which a page cannot open for
- * the doctor, so that choice says how.
+ * first, as the extension's panel does. A PDF is filled here. For a form on an
+ * insurer's website the extension's panel opens beside this page and stays open
+ * when the doctor changes tab.
  */
 function NewForm() {
-  const [website, setWebsite] = useState(false);
+  const [panel, setPanel] = useState<"" | "opening" | "open" | "failed">("");
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
+
+  const website = () => {
+    setPanel("opening");
+    void openExtension().then((opened) => setPanel(opened ? "open" : "failed"));
+  };
 
   return (
     <section className="forms-new" aria-labelledby="new-form-title">
       <h2 id="new-form-title" ref={heading} tabIndex={-1}>Where is the form?</h2>
       <div className="forms-ways">
-        <button type="button" aria-expanded={website} onClick={() => setWebsite(!website)}>
+        <button type="button" className={panel ? "is-chosen" : undefined} onClick={website}>
           <strong>On the insurer's website</strong>
-          <span>Fill it on their page, with the BreezeFill extension in Chrome.</span>
+          <span>Opens the BreezeFill extension, to fill the form on their page.</span>
         </button>
         <a href="/app?new=1">
           <strong>It's a PDF</strong>
           <span>Upload the blank form here and download it filled.</span>
         </a>
       </div>
-      {website ? (
-        <div className="forms-website">
-          <ol>
-            <li>In Chrome on your computer, open the claim form on the insurer's website.</li>
-            <li>Click the BreezeFill icon at the top right of Chrome. If you can't see it, click the puzzle piece first.</li>
-            <li>Paste your notes in the panel that opens, and check each answer before it goes on the form.</li>
-          </ol>
-          <p>
-            Don't have the extension yet? <a href="/install">Add it to Chrome</a>
-          </p>
+      <div className="forms-website" role="status">
+        {panel === "open" ? (
+          <>
+            <p><strong>BreezeFill is open beside this page.</strong> It stays open when you change tabs.</p>
+            <ol>
+              <li>Go to the tab with the insurer's form.</li>
+              <li>
+                Click the BreezeFill icon at the top right of Chrome, once. That lets BreezeFill work on that page. If
+                you can't see the icon, click the puzzle piece first.
+              </li>
+              <li>Carry on in the panel.</li>
+            </ol>
+          </>
+        ) : null}
+        {panel === "failed" ? (
+          <>
+            <p>
+              <strong>BreezeFill didn't open.</strong> The extension may not be installed in this browser, or it may be
+              an older version. <a href="/install">Get the latest version</a>
+            </p>
+            <p>
+              If you already have it, open the insurer's form in Chrome and click the BreezeFill icon at the top right.
+            </p>
+          </>
+        ) : null}
+        {panel === "open" || panel === "failed" ? (
           <p>Forms filled this way stay on the insurer's website and aren't saved in My forms.</p>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
     </section>
   );
 }

@@ -65,3 +65,26 @@ chrome.action.onClicked.addListener((tab) => {
     console.error("BreezeFill: could not open the side panel", error);
   });
 });
+
+/**
+ * "On the insurer's website", clicked in My forms on breezefill.com, opens the
+ * panel too (2026-12-25, the owner's call). It opens for the window rather
+ * than the tab, so it is still there when the doctor switches to the insurer's
+ * tab. Chrome counts the click on the site as the gesture `open` needs, and
+ * refuses a page that asks without one.
+ *
+ * This grants NO access to any page: the doctor still clicks the icon on the
+ * insurer's tab, which keeps this same panel and whatever is typed in it.
+ *
+ * The message is a request to open and nothing more. Never accept a note, a
+ * demographic or a token through here, and never answer with one.
+ */
+chrome.runtime.onMessageExternal.addListener((message, sender, reply) => {
+  if (sender.origin !== "https://breezefill.com" || !sender.tab) return false;
+  if (!message || message.type !== "open-panel") return false;
+  chrome.sidePanel.open({ windowId: sender.tab.windowId }).then(
+    () => reply({ opened: true }),
+    () => reply({ opened: false }),
+  );
+  return true;
+});

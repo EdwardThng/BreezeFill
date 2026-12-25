@@ -3,6 +3,7 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import App from "./App";
+import { STORE_ID } from "./landing/config";
 
 const DETAILS = {
   full_name: "Dr Synthetic Tan",
@@ -123,17 +124,37 @@ test("a new form asks where the form is before opening anything", async () => {
   expect(screen.queryByRole("region", { name: "Where is the form?" })).toBeNull();
 });
 
-test("a form on the insurer's website gets the steps for the extension", async () => {
+const chooseWebsite = async () => {
   const user = userEvent.setup();
   at("/my-forms");
   await user.click(await screen.findByRole("button", { name: "Fill a new form" }));
-  const website = screen.getByRole("button", { name: /on the insurer's website/i });
-  expect(website.getAttribute("aria-expanded")).toBe("false");
-  await user.click(website);
-  expect(website.getAttribute("aria-expanded")).toBe("true");
+  await user.click(screen.getByRole("button", { name: /on the insurer's website/i }));
+};
+
+test("a form on the insurer's website opens the extension, and says how to carry on", async () => {
+  const sent = vi.fn((_id: string, _message: unknown, reply: (r: unknown) => void) => reply({ opened: true }));
+  vi.stubGlobal("chrome", { runtime: { sendMessage: sent } });
+  await chooseWebsite();
+  expect(await screen.findByText(/breezefill is open beside this page/i)).toBeDefined();
+  expect(sent).toHaveBeenCalledTimes(1);
+  // Only a request to open: nothing about a doctor or a patient goes with it.
+  expect(sent.mock.calls[0].slice(0, 2)).toEqual([STORE_ID, { type: "open-panel" }]);
   expect(screen.getByText(/click the breezefill icon/i)).toBeDefined();
-  expect(screen.getByRole("link", { name: "Add it to Chrome" }).getAttribute("href")).toBe("/install");
+  expect(screen.queryByRole("link", { name: /chrome/i })).toBeNull();
   expect(window.location.pathname).toBe("/my-forms");
+});
+
+test.each([
+  ["no extension", undefined],
+  ["an extension too old to listen", { runtime: { lastError: {}, sendMessage: (_i: string, _m: unknown, r: (x?: unknown) => void) => r() } }],
+  ["a panel Chrome refused", { runtime: { sendMessage: (_i: string, _m: unknown, r: (x?: unknown) => void) => r({ opened: false }) } }],
+  ["an extension that never answers", { runtime: { sendMessage: () => undefined } }],
+])("with %s, the doctor is told it didn't open and what to do", async (_name, chrome) => {
+  vi.stubGlobal("chrome", chrome);
+  await chooseWebsite();
+  expect(await screen.findByText(/breezefill didn't open/i, undefined, { timeout: 4000 })).toBeDefined();
+  expect(screen.getByRole("link", { name: "Get the latest version" }).getAttribute("href")).toBe("/install");
+  expect(screen.getByText(/click the breezefill icon/i)).toBeDefined();
 });
 
 test("signing out goes back to the landing page", async () => {

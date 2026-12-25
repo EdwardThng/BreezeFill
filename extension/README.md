@@ -106,6 +106,12 @@ after the doctor put that script there. The visible cost is that opening the
 panel on one tab and then switching to another means clicking the icon again.
 That is the grant working, not a bug.
 
+My forms on breezefill.com can open the panel (`externally_connectable`, that
+one origin). It opens for the window, so it follows the doctor to the insurer's
+tab, where the icon is still clicked once to grant access; the same panel stays,
+with what was typed. `key` in the manifest is the store item's public key: it
+gives a copy loaded by hand the store's id, which is the one the site messages.
+
 `chrome.storage` holds the sign-in token and nothing else. The claim lives in the panel's
 memory while it is open and nowhere else, so a clinical note cannot reach disk
 by mistake. This is also why `background.js` stays empty of state: an MV3
