@@ -1837,6 +1837,36 @@ describe("the patient comes back in this tab", () => {
     expect(dob.recheck).toMatch(/right way round/i);
   });
 
+  test.each(["date", "text"])("a date restored into a %s answer is held too", async (type) => {
+    // The server saw only [DOB], so it could not tell the date was ambiguous.
+    const panel = loadPanel();
+    await settle();
+    routes["/map-redacted"] = () => respond({
+      form_id: "__live__",
+      fields: [{ ...ROWS[2], field_type: type, value: "[DOB]", source: null }],
+    });
+    $("full-name").value = "Chua Beng Huat";
+    $("nric").value = "S7211043C";
+    $("dob").value = "1972-11-04";
+    $("paste").value = "Patient: Chua Beng Huat. DOB 04/11/1972. RIF pain.";
+    await panel.onMap();
+
+    const [row] = panel.state.rows;
+    expect(row.value).toBe("04/11/1972");
+    expect(row.needs_review).toBe(true);
+    expect(row.recheck).toMatch(/right way round/i);
+  });
+
+  test("the server's reason for holding a row survives", async () => {
+    const panel = loadPanel();
+    await settle();
+    const held = { ...ROWS[2], needs_review: true, recheck: "Check it against your notes." };
+    const [row] = await mapReturning(panel, [held]);
+
+    expect(row.needs_review).toBe(true);
+    expect(row.recheck).toBe("Check it against your notes.");
+  });
+
   test("the model's tokens become the patient again, here", async () => {
     const panel = loadPanel();
     await settle();

@@ -933,6 +933,15 @@ function dateRecheck(type, value) {
   return DATE_RECHECK;
 }
 
+/** Whether a date the server saw only as a token needs a second read, now that
+ *  it is back. Text counts too, mirroring `_text_date_recheck`. */
+function restoredDateRecheck(row, value) {
+  if (value === row.value || typeof value !== "string") return null;
+  if (row.field_type !== "text") return dateRecheck(row.field_type, value);
+  const dates = value.match(/(?<![\d/])\d{1,2}\/\d{1,2}\/\d{2}(?:\d{2})?(?![\d/])/g) || [];
+  return dates.some((date) => dateRecheck("date", date)) ? DATE_RECHECK : null;
+}
+
 function localise(rows, map) {
   const stillTokenised = (text) => typeof text === "string" && /\[[A-Z][A-Z0-9_]*\]/.test(text);
 
@@ -959,9 +968,12 @@ function localise(rows, map) {
       return { ...row, value: null, status: "missing", needs_review: true, source: null };
     }
     const source = breezefillRedact.remerge(row.source, map);
+    const recheck = row.recheck || restoredDateRecheck(row, value);
     return {
       ...row,
       value,
+      recheck,
+      needs_review: row.needs_review || Boolean(recheck),
       source: stillTokenised(source) ? null : source,
       reasoning: stillTokenised(row.reasoning) ? null : breezefillRedact.remerge(row.reasoning, map),
     };

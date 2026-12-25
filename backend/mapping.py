@@ -972,6 +972,8 @@ def _demographic_value(record: PatientRecord, attr: str) -> str | None:
 def assemble_redacted(
     schema: FormSchema,
     answers: dict[str, FieldAnswer],
+    *,
+    redacted_note: str = "",
 ) -> list[MappedField]:
     """Rows for a caller that redacted the note in its own browser.
 
@@ -990,6 +992,10 @@ def assemble_redacted(
     The unresolved-token rule therefore moves to the caller too. Anything that
     still reads as a token after the panel has done its substitution is a token
     the model invented, and must be blanked and held exactly as it is here.
+
+    `redacted_note` is the text the model read, tokens included, so a quote can
+    be looked for as the model wrote it. Dates and quotes are held on the same
+    terms as in assemble_claim. A date behind a token is the caller's to check.
     """
     rows: list[MappedField] = []
     for field in schema.fields:
@@ -1013,6 +1019,15 @@ def assemble_redacted(
             continue
 
         answer = answers.get(field.id) or FieldAnswer(value=None, status="missing", source=None)
+        recheck = _date_recheck(field, answer.value) or _text_date_recheck(field, answer.value)
+        if (
+            redacted_note
+            and answer.status == "extracted"
+            and answer.value is not None
+            and recheck is None
+            and not _checked_quotes(answer.sources, redacted_note, None)[1]
+        ):
+            recheck = QUOTE_NOT_FOUND
         rows.append(
             MappedField(
                 field_id=field.id,
@@ -1024,7 +1039,8 @@ def assemble_redacted(
                 status=answer.status,
                 source=answer.source,
                 reasoning=answer.reasoning if answer.status == "inferred" else None,
-                needs_review=answer.status != "extracted",
+                needs_review=answer.status != "extracted" or recheck is not None,
+                recheck=recheck,
                 options=field.options,
                 step=field.step,
             )
