@@ -15,7 +15,6 @@ import App, { legacyUrl, routeOf, sectionOf } from "./App";
 import Landing, {
   DEMO_VIDEO,
   DEMO_VIDEO_POSTER,
-  DOWNLOAD_URL,
   GET_ROUTE,
   HERO_SHOT,
   STORE_URL,
@@ -635,10 +634,10 @@ describe("#/get", () => {
     expect(openCheckout).toHaveBeenCalled();
   });
 
-  test("the install step is shut until a payment is confirmed", async () => {
+  test("nothing to install is offered before paying", async () => {
     await at("/get");
-    expect(screen.queryByRole("link", { name: /download breezefill/i })).toBeNull();
-    expect(screen.getByText(/available once your subscription is confirmed/i)).toBeDefined();
+    expect(screen.queryByRole("link", { name: /download/i })).toBeNull();
+    expect(screen.getByText(/once you have paid/i)).toBeDefined();
   });
 
   test("a session id alone does not open it — the server has to confirm it", async () => {
@@ -647,21 +646,14 @@ describe("#/get", () => {
     vi.mocked(checkoutEmail).mockRejectedValue(new Error("That checkout has not been paid."));
     await at("/get?session_id=cs_live_forged");
 
-    expect(screen.queryByRole("link", { name: /download breezefill/i })).toBeNull();
+    expect(window.location.pathname).toBe("/get");
     expect(screen.getByText(/has not been paid/i)).toBeDefined();
   });
 
-  test("a confirmed payment leads to the account and opens the install", async () => {
+  test("a confirmed payment goes straight on to setting up the account", async () => {
     await at("/get?session_id=cs_live_ok");
-
     expect(checkoutEmail).toHaveBeenCalledWith("cs_live_ok");
-    expect(
-      screen.getByRole("link", { name: /create your account/i }).getAttribute("href"),
-    ).toBe("/signup?session_id=cs_live_ok");
-    expect(document.body.textContent).not.toMatch(/licen[cs]e/i);
-    expect(
-      screen.getByRole("link", { name: /download breezefill/i }).getAttribute("href"),
-    ).toBe(DOWNLOAD_URL);
+    expect(window.location.pathname + window.location.search).toBe("/signup?session_id=cs_live_ok");
   });
 
   test("a failed claim is never a dead end", async () => {
