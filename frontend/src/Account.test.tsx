@@ -75,6 +75,8 @@ describe("the demo code", () => {
     render(<ClaimApp />);
     expect(await screen.findByRole("heading", { level: 1, name: /consultation notes/i })).toBeDefined();
     expect(document.body.textContent).not.toMatch(/forms left|subscribe/i);
+    // Nothing is saved in the demo, so the logo must not lead away from it.
+    expect(screen.queryByRole("link", { name: "BreezeFill" })).toBeNull();
   });
 
   test("a code that ran out is forgotten, and the claim form says why it is shut", async () => {
