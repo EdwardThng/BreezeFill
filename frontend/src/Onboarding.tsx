@@ -164,7 +164,7 @@ function Questions({ checkout, saved = null }: { checkout?: string; saved?: Doct
   // Finishing for the first time leads to the extension (once the store has a
   // working copy); a later edit goes
   // back to the account it was opened from.
-  const onward = saved || !STORE_READY ? "/account" : "/install";
+  const onward = saved ? "/account" : STORE_READY ? "/install" : "/my-forms";
   const [index, setIndex] = useState(0);
   // The first question Back can reach: past the account ones once it exists.
   const [floor, setFloor] = useState(0);
