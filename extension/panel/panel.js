@@ -1145,9 +1145,6 @@ async function onMap() {
         await keepSession("");
         revealSignIn();
       }
-      // The refusal that asks the doctor for something, so the place to give
-      // it comes out with it.
-      if (response.status === 402) revealSignIn();
       // Fixed strings keyed on status, never the response body: the backend
       // keeps clinical text out of its own errors and echoing an uninspected
       // body would reintroduce it.
@@ -2227,10 +2224,9 @@ async function loadSession() {
   }
 }
 
+/** A refused mapping is the one other place a way to sign in appears. */
 function revealSignIn() {
-  const box = $("signin-box");
-  box.hidden = false;
-  box.open = true;
+  $("map-signin").hidden = false;
 }
 
 /**
@@ -2239,9 +2235,11 @@ function revealSignIn() {
  */
 function showSignIn() {
   const signedIn = Boolean(state.session);
-  $("signin-ask").hidden = signedIn;
-  $("signin-done").hidden = !signedIn;
-  $("signin-open").textContent = signedIn ? "Your account" : "Already subscribed? Sign in";
+  $("signin-open").textContent = signedIn ? "Sign out" : "Already subscribed? Sign in";
+  if (signedIn && !$("map-signin").hidden) {
+    $("map-signin").hidden = true;
+    setStatus($("map-status"), "You're signed in. You can map the page now.");
+  }
 }
 
 /** True from the click on Sign in until a session arrives. */
@@ -2250,8 +2248,6 @@ let signInAsked = false;
 /** Opens the site's sign-in page; "for=extension" is what sends a session back. */
 function askSignIn() {
   signInAsked = true;
-  revealSignIn();
-  setStatus($("signin-status"), "Sign in on the tab that just opened. This panel updates by itself.", "busy");
   chrome.tabs?.create?.({ url: `${SITE_URL}/signin?for=extension` });
 }
 
@@ -2274,7 +2270,6 @@ function onSiteMessage(message, sender, reply) {
   if (!signInAsked) return undefined;
   if (!session?.access_token || !session.refresh_token) return undefined;
   signInAsked = false;
-  setStatus($("signin-status"), "");
   adoptSession(session).then(() => reply({ signedIn: true }));
   return true; // Keeps the channel open for the reply.
 }
@@ -2639,8 +2634,7 @@ document.querySelector(".head")?.addEventListener("click", (event) => {
 });
 
 $("api-base").value = DEFAULT_API_BASE;
-$("signin-go").addEventListener("click", askSignIn);
-$("signout").addEventListener("click", onSignOut);
+$("map-signin").addEventListener("click", askSignIn);
 loadSession();
 $("api-base").addEventListener("change", () => loadForms().then(detectForm));
 $("paste").addEventListener("input", scheduleParse);
@@ -2723,12 +2717,8 @@ async function skipRouteIfFromSite() {
     // No answer: the fork stays, and one click passes it.
   }
 }
-// The way to sign in before a refusal brings it out.
-$("signin-open").addEventListener("click", () => {
-  if (state.session) revealSignIn();
-  else askSignIn();
-  $("signin-box").scrollIntoView?.({ block: "nearest" });
-});
+// One link and no account section (2026-12-26, the owner's call).
+$("signin-open").addEventListener("click", () => (state.session ? onSignOut() : askSignIn()));
 $("route-pdf").addEventListener("click", () => chooseRoute("pdf"));
 
 /**

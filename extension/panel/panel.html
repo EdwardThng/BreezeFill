@@ -408,6 +408,8 @@
         </div>
 
         <p class="status" id="map-status" role="status"></p>
+        <!-- Only when the server refused to map because nobody is signed in. -->
+        <button id="map-signin" class="primary" type="button" hidden>Sign in on breezefill.com</button>
 
         <div id="mapped" hidden>
           <!--
@@ -462,25 +464,6 @@
       doctors install the /download zip, which is unpacked. Hidden in the
       markup so that a panel whose script never ran does not flash it.
     -->
-    <!--
-      Signing in, with the BreezeFill account. Kept out of the way (the owner's
-      call, 2026-12-04: the panel should be as simple as it can be): it comes
-      out from the link on the first step, or when the server refuses a
-      mapping, because the doctor must then have somewhere to sign in. That is
-      breezefill.com, in a new tab: no password is typed in here.
-    -->
-    <details class="signin" id="signin-box" hidden>
-      <summary>Your BreezeFill account</summary>
-      <div id="signin-ask">
-        <button id="signin-go" class="primary" type="button">Sign in on breezefill.com</button>
-        <p class="status" id="signin-status" role="status"></p>
-      </div>
-      <div id="signin-done" hidden>
-        <p class="note">Signed in on this computer.</p>
-        <button id="signout" class="back" type="button">Sign out</button>
-      </div>
-    </details>
-
     <details class="advanced" id="advanced" hidden>
       <summary>Advanced</summary>
       <label class="field">

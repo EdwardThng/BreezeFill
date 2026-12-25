@@ -1307,3 +1307,9 @@ panel asks for it once on loading. A panel already open hears the site's message
 itself, and moves only if it is on that question. The steps My forms showed
 under the choice are gone; the panel's own message says to click the icon when
 it has no access to the tab.
+
+**The panel has no account section (2026-12-26, the owner's call).** Signing in
+is one link on the first question, which opens the site's sign-in page and
+changes nothing in the panel. Signed in, the same link signs out. The only other
+place it appears is a button under a mapping the server refused because nobody
+is signed in, and it goes once they are.

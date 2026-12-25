@@ -3509,21 +3509,20 @@ describe("signing in", () => {
     $("signin-open").click();
     expect(chrome.tabs.create).toHaveBeenCalledWith({ url: "https://breezefill.com/signin?for=extension" });
     expect(document.querySelector("input[type=password]")).toBeNull();
-    expect($("signin-status").textContent).toMatch(/tab that just opened/i);
-    // The refusal that brings the box out has the same way in.
-    chrome.tabs.create.mockClear();
-    $("signin-go").click();
     expect(chrome.tabs.create).toHaveBeenCalledTimes(1);
+    // Nothing appears in the panel: no account section, no second button.
+    expect(document.querySelector("details.signin, #signin-box")).toBeNull();
+    expect(document.body.textContent).not.toMatch(/your breezefill account/i);
+    expect($("map-signin").hidden).toBe(true);
   });
 
   test("the site's sign-in reaches the panel, and mapping carries the session", async () => {
     const panel = loadPanel();
     await settleLoad();
-    expect($("signin-box").hidden).toBe(true);
+    expect($("signin-open").textContent).toMatch(/sign in/i);
     const reply = await signIn();
     expect(reply).toHaveBeenCalledWith({ signedIn: true });
-    expect($("signin-ask").hidden).toBe(true);
-    expect($("signin-done").hidden).toBe(false);
+    expect($("signin-open").textContent).toBe("Sign out");
 
     claim();
     await panel.onMap();
@@ -3609,8 +3608,7 @@ describe("signing in", () => {
     await panel.onMap();
     expect(calls("/map-redacted")).toHaveLength(0);
     expect($("map-status").textContent).toMatch(/sign in again/i);
-    expect($("signin-box").hidden).toBe(false);
-    expect($("signin-ask").hidden).toBe(false);
+    expect($("map-signin").hidden).toBe(false);
     expect("session" in storageBacking).toBe(false);
   });
 
@@ -3642,11 +3640,11 @@ describe("signing in", () => {
     loadPanel();
     await settleLoad();
     await signIn();
-    $("signout").click();
+    $("signin-open").click();
     await settleLoad();
     expect(sent("/auth/logout")).toEqual(["Bearer at-1"]);
     expect(storageBacking).toEqual({});
-    expect($("signin-ask").hidden).toBe(false);
+    expect($("signin-open").textContent).toMatch(/sign in/i);
   });
 
   test("signed out, a refusal asks for the sign-in rather than saying one ended", async () => {
@@ -3659,8 +3657,14 @@ describe("signing in", () => {
     expect($("map-status").textContent).toMatch(/sign in below/i);
     expect($("map-status").textContent).toMatch(/breezefill\.com\/get/i);
     expect($("map-status").textContent).not.toMatch(/ended|free/i);
-    expect($("signin-box").hidden).toBe(false);
-    expect($("signin-box").open).toBe(true);
+    expect($("map-signin").hidden).toBe(false);
+    // Signing in from there puts the button away and says what to do next.
+    $("map-signin").click();
+    expect(chrome.tabs.create).toHaveBeenCalledWith({ url: "https://breezefill.com/signin?for=extension" });
+    fromSite();
+    await settleLoad();
+    expect($("map-signin").hidden).toBe(true);
+    expect($("map-status").textContent).toMatch(/signed in/i);
   });
 
   test("a signed-in account with no subscription is told that instead", async () => {
@@ -3680,7 +3684,7 @@ describe("signing in", () => {
     await settleLoad();
     expect($("h-page")).not.toBeNull();
     await signIn();
-    expect($("signin-done").hidden).toBe(false);
+    expect($("signin-open").textContent).toBe("Sign out");
   });
 
   test("it never claims the subscription is valid", async () => {
@@ -3688,7 +3692,7 @@ describe("signing in", () => {
     storageBacking.session = "rt-1";
     loadPanel();
     await settleLoad();
-    expect($("signin-done").textContent).not.toMatch(/active|valid|verified|subscribed/i);
+    expect($("signin-open").textContent).not.toMatch(/active|valid|verified|subscribed/i);
   });
 });
 

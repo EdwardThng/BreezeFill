@@ -633,7 +633,6 @@ button.link:hover {
 details.found,
 details.extra,
 details.advanced,
-details.signin,
 details.quiet {
   background: var(--surface);
   border: 1px solid var(--line);
@@ -641,27 +640,8 @@ details.quiet {
   padding: 10px 12px;
 }
 
-details.advanced,
-details.signin {
+details.advanced {
   margin: 0 16px 16px;
-}
-
-#signin-ask,
-#signin-done {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-top: 12px;
-}
-
-#signin-ask[hidden],
-#signin-done[hidden] {
-  display: none;
-}
-
-#signin-ask .back,
-#signin-done .back {
-  margin: 0;
 }
 
 /* The check screen's cards sit inside the drawer, so the drawer stops being a

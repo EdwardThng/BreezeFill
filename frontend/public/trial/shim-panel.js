@@ -97,11 +97,8 @@
   };
 
   // The demo is for people with no account, so nobody signs in inside it: the
-  // panel's own sign-in box is hidden, and its link leads to the site's page.
+  // panel's sign-in link leads to the site's page.
   document.addEventListener("DOMContentLoaded", function () {
-    var style = document.createElement("style");
-    style.textContent = "#signin-box { display: none !important; }";
-    document.head.appendChild(style);
     var link = document.getElementById("signin-open");
     if (!link) return;
     var words = "Have an account? Sign in";
