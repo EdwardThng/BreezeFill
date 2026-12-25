@@ -1176,6 +1176,16 @@ demographic row as `missing` with `needs_review`, so the review screen shows it
 unconfirmed instead of printing an empty box nobody looked at. `/map-live`
 shares that path, so a blank phone or policy row is held there too.
 
+**Signed in, the site is the doctor's forms, not the landing page (2026-12-25,
+the owner's call).** With a session, `/`, every `/product/…` section and
+`/signin` go to `/my-forms` (`settle` in `App.tsx`), whose Account button shows
+the plan, the sign-in and the details given at setup; `/account` is that page
+with the summary open. `/try` is for people with no account: a subscriber is
+sent to their forms, and nobody signs in inside the demo. The panel there is
+still the real one, so its sign-in box is hidden and its link reworded by
+`shim-panel.js`, never in `extension/`. An account with no subscription can
+still use a demo code there.
+
 ## Design decisions not yet resolved
 
 *Open on purpose. Each was left rather than guessed, and each names what would
