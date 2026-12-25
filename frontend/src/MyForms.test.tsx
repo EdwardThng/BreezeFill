@@ -170,16 +170,16 @@ const chooseWebsite = async () => {
   await user.click(screen.getByRole("button", { name: /on the insurer's website/i }));
 };
 
-test("a form on the insurer's website opens the extension, and says how to carry on", async () => {
+test("a form on the insurer's website opens the extension, and adds no text below the choices", async () => {
   const sent = vi.fn((_id: string, _message: unknown, reply: (r: unknown) => void) => reply({ opened: true }));
   vi.stubGlobal("chrome", { runtime: { sendMessage: sent } });
   await chooseWebsite();
-  expect(await screen.findByText(/breezefill is open beside this page/i)).toBeDefined();
-  expect(sent).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(sent).toHaveBeenCalledTimes(1));
   // Only a request to open: nothing about a doctor or a patient goes with it.
   expect(sent.mock.calls[0].slice(0, 2)).toEqual([STORE_ID, { type: "open-panel" }]);
-  expect(screen.getByText(/click the breezefill icon/i)).toBeDefined();
-  expect(screen.queryByRole("link", { name: /chrome/i })).toBeNull();
+  await new Promise((r) => setTimeout(r, 0));
+  expect(screen.getByRole("status").textContent).toBe("");
+  expect(screen.queryByText(/no forms yet/i)).toBeNull();
   expect(window.location.pathname).toBe("/my-forms");
 });
 

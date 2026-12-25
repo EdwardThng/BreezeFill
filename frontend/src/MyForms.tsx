@@ -120,7 +120,7 @@ export default function MyForms({ accountOpen = false }: { accountOpen?: boolean
         {account?.paid && !account.saves_forms ? (
           <p className="forms-quiet">Saved forms aren't available on this account, so download each form when you finish it.</p>
         ) : null}
-        {forms && !forms.length ? (
+        {forms && !forms.length && !starting ? (
           <p className="forms-quiet">
             No forms yet. Each PDF form you fill is saved here as you go, so you can stop and carry on later.
           </p>
@@ -139,8 +139,9 @@ export default function MyForms({ accountOpen = false }: { accountOpen?: boolean
 /**
  * Where the form is decides which half of BreezeFill fills it, so it is asked
  * first, as the extension's panel does. A PDF is filled here. For a form on an
- * insurer's website the extension's panel opens beside this page and stays open
- * when the doctor changes tab.
+ * insurer's website the extension's panel opens beside this page, at the
+ * patient's name, and stays open when the doctor changes tab. Nothing is said
+ * under the two choices unless the panel did not open.
  */
 function NewForm() {
   const [panel, setPanel] = useState<"" | "opening" | "open" | "failed">("");
@@ -166,19 +167,6 @@ function NewForm() {
         </a>
       </div>
       <div className="forms-website" role="status">
-        {panel === "open" ? (
-          <>
-            <p><strong>BreezeFill is open beside this page.</strong> It stays open when you change tabs.</p>
-            <ol>
-              <li>Go to the tab with the insurer's form.</li>
-              <li>
-                Click the BreezeFill icon at the top right of Chrome, once. That lets BreezeFill work on that page. If
-                you can't see the icon, click the puzzle piece first.
-              </li>
-              <li>Carry on in the panel.</li>
-            </ol>
-          </>
-        ) : null}
         {panel === "failed" ? (
           <>
             <p>
@@ -189,9 +177,6 @@ function NewForm() {
               If you already have it, open the insurer's form in Chrome and click the BreezeFill icon at the top right.
             </p>
           </>
-        ) : null}
-        {panel === "open" || panel === "failed" ? (
-          <p>Forms filled this way stay on the insurer's website and aren't saved in My forms.</p>
         ) : null}
       </div>
     </section>

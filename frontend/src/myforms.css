@@ -245,15 +245,6 @@
   line-height: 1.55;
 }
 
-.home.forms .forms-website ol {
-  display: grid;
-  gap: 8px;
-  margin: 14px 0 0;
-  padding-left: 22px;
-  list-style: decimal;
-  color: var(--ink);
-}
-
 .home.forms .forms-website p {
   margin: 14px 0 0;
 }
