@@ -98,6 +98,14 @@
   letter-spacing: -0.02em;
 }
 
+.tf-header a {
+  display: flex;
+  align-items: center;
+  gap: inherit;
+  color: inherit;
+  text-decoration: none;
+}
+
 .tf-header img {
   display: block;
   width: auto;
