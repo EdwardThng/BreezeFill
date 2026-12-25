@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AccountPage, InstallPage, ResetPage, SignInPage } from "./Account";
+import { hasSession, InstallPage, ResetPage, SignInPage } from "./Account";
 import { DetailsPage, SignUpPage } from "./Onboarding";
 import TrialPage from "./Trial";
 import ClaimApp from "./ClaimApp";
@@ -91,6 +91,18 @@ function adoptLegacyUrl(): boolean {
 }
 
 /**
+ * A signed-in doctor's home is their forms, not the page that sells BreezeFill
+ * (2026-12-25, the owner's call), so every way to the landing page or the
+ * sign-in form leads there. The demo (/try) sends subscribers on itself.
+ */
+function settle(path: string): string {
+  const route = routeOf(path);
+  if ((route !== "landing" && route !== "signin") || !hasSession()) return path;
+  window.history.replaceState(null, "", "/my-forms");
+  return "/my-forms";
+}
+
+/**
  * The link a click should be handled in the page for, or null to let the
  * browser have it: another site, /privacy (a separate page), a path this page
  * does not draw, a new tab, a download, or a plain #anchor.
@@ -117,7 +129,7 @@ type Place = { path: string; how: "arrive" | "follow" };
 export default function App() {
   const [place, setPlace] = useState<Place>(() => {
     adoptLegacyUrl();
-    return { path: window.location.pathname, how: "arrive" };
+    return { path: settle(window.location.pathname), how: "arrive" };
   });
   const route = routeOf(place.path);
 
@@ -143,7 +155,7 @@ export default function App() {
     // browser's own scroll restoration would only fight it.
     if ("scrollRestoration" in window.history) window.history.scrollRestoration = "manual";
 
-    const follow = (path: string) => setPlace({ path, how: "follow" });
+    const follow = (path: string) => setPlace({ path: settle(path), how: "follow" });
     const onClick = (event: MouseEvent) => {
       const url = pageLink(event);
       if (!url) return;
@@ -177,11 +189,12 @@ export default function App() {
   if (route === "try") return <TrialPage />;
   if (route === "signin") return <SignInPage />;
   if (route === "signup") return <SignUpPage />;
-  if (route === "account") return <AccountPage />;
+  // The dashboard with its account summary open.
+  if (route === "account") return <MyForms key="account" accountOpen />;
   if (route === "details") return <DetailsPage />;
   if (route === "install") return <InstallPage />;
   if (route === "reset") return <ResetPage />;
-  if (route === "my-forms") return <MyForms />;
+  if (route === "my-forms") return <MyForms key="forms" />;
   if (route === "notfound") return <NotFound />;
   return <Landing />;
 }
