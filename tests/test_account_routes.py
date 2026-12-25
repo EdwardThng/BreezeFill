@@ -386,7 +386,7 @@ def stub_live(monkeypatch):
         return {}
 
     monkeypatch.setattr(main, "map_fields", fake_map_fields)
-    monkeypatch.setattr(main, "assemble_redacted", lambda schema, answers: [])
+    monkeypatch.setattr(main, "assemble_redacted", lambda schema, answers, **_: [])
     monkeypatch.setenv("FORMFILL_DISABLE_SWEEP", "1")
     return calls
 
